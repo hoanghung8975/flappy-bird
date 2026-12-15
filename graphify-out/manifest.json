@@ -1,0 +1,86 @@
+{
+  "game.js": {
+    "mtime": 1797359403.8475654,
+    "seen": 1797359420.6903317,
+    "ast_hash": "aee26818584aa35c558785b6d725e574",
+    "semantic_hash": ""
+  },
+  "styles.css": {
+    "mtime": 1797357962.1340082,
+    "seen": 1797358289.2800214,
+    "ast_hash": "fa741c375b3845426def642d29669327",
+    "semantic_hash": ""
+  },
+  "index.html": {
+    "mtime": 1797360403.8560178,
+    "seen": 1797360429.950208,
+    "ast_hash": "a7f2698189ca8be2d5c9060f357341b3",
+    "semantic_hash": ""
+  },
+  "roguelike-core.js": {
+    "mtime": 1797356451.8036227,
+    "seen": 1797357269.298896,
+    "ast_hash": "4c37c01b095129a9d1f5f771410206fb",
+    "semantic_hash": ""
+  },
+  "tests/roguelike.test.js": {
+    "mtime": 1797358260.1250257,
+    "seen": 1797358289.2800238,
+    "ast_hash": "816858a3c88279274bdf3d97760e798c",
+    "semantic_hash": ""
+  },
+  "docs/superpowers/plans/2026-12-16-roguelike-streamline.md": {
+    "mtime": 1797355837.5989242,
+    "seen": 1797357269.2989085,
+    "ast_hash": "412a8957278b4840e26bb85b99adb0dc",
+    "semantic_hash": ""
+  },
+  "docs/superpowers/plans/2026-12-16-roguelike-ux-viewport-pacing.md": {
+    "mtime": 1797357943.0829961,
+    "seen": 1797358289.2800286,
+    "ast_hash": "c3b0a47cb9a5550d20ec77e051227b38",
+    "semantic_hash": ""
+  },
+  "tests/tapglide.test.js": {
+    "mtime": 1797359392.9742916,
+    "seen": 1797359420.6903474,
+    "ast_hash": "53760e9dce382d6bd7f44b38e519a4ef",
+    "semantic_hash": ""
+  },
+  "docs/superpowers/plans/2026-12-16-tapglide-optimization.md": {
+    "mtime": 1797359070.62997,
+    "seen": 1797359420.6903536,
+    "ast_hash": "f13d6f5ea3ad177c35f3576eabab1213",
+    "semantic_hash": ""
+  },
+  "manifest.json": {
+    "mtime": 1797360403.2871306,
+    "seen": 1797360429.9501822,
+    "ast_hash": "cd35fcaa36d97640e8938d5698e33b41",
+    "semantic_hash": ""
+  },
+  "sw.js": {
+    "mtime": 1797360403.5628371,
+    "seen": 1797360429.950193,
+    "ast_hash": "5d23e299566ac055642a84da0e5b2c36",
+    "semantic_hash": ""
+  },
+  "tests/pwa.test.js": {
+    "mtime": 1797360378.4100807,
+    "seen": 1797360429.9501953,
+    "ast_hash": "25c27ed5f750e221cd699b3fbcb06812",
+    "semantic_hash": ""
+  },
+  "icons/icon-192.png": {
+    "mtime": 1797360402.8186529,
+    "seen": 1797360429.9502099,
+    "ast_hash": "22d09f5c460f384c61d27776dc3db8bc",
+    "semantic_hash": ""
+  },
+  "icons/icon-512.png": {
+    "mtime": 1797360402.886654,
+    "seen": 1797360429.9502115,
+    "ast_hash": "f301ca031c8d6ef5e766088becd022c1",
+    "semantic_hash": ""
+  }
+}

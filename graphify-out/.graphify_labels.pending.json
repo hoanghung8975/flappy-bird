@@ -1,0 +1,20 @@
+{
+  "0": "game.js",
+  "1": "update",
+  "2": "draw",
+  "3": "handlePointer",
+  "4": "roundedRect",
+  "5": "drawBirdAt",
+  "6": "loadBestScore",
+  "7": "startGame",
+  "8": "spawnSkinDeathEffect",
+  "9": "_h",
+  "10": "startPortal",
+  "11": "Flappy Bird HTML Page",
+  "12": "Task 2: Wire `RogueCore` into `index.html` and `game.js`",
+  "13": "tapglide.test.js",
+  "14": "manifest.json",
+  "15": "buildBonusFormation",
+  "16": "drawPortalWall",
+  "17": "sw.js"
+}

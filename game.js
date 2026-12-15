@@ -1,0 +1,20181 @@
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+
+    let W = 420;
+    const H = 700;
+    const groundHeight = 70;
+    let groundY = H - groundHeight;
+    const pipeWidth = 72;
+    const referenceSpeed = 2.75;
+
+    // Vật lý cơ bản ở tốc độ tham chiếu.
+    const baseGravity = 0.26;
+    const baseFlapStrength = -5.8;
+    const baseMaxFallSpeed = 5.6;
+
+    // ---- Cấu hình màn thưởng & Siêu Cổng 100 ----
+    const BONUS_TRIGGER_SCORE = 20;
+    const BONUS_DURATION = 300;       // 5.0 giây (Chuẩn)
+    const MAGNET_DURATION = 270;      // 4.5 giây (Nam châm)
+    const TURBO_DURATION = 270;       // 4.5 giây (Siêu tốc)
+    const JACKPOT_DURATION = 480;     // 8.0 giây (Siêu Cổng mốc 100, 200...)
+    const PORTAL_DURATION = 72;       // 1.2 giây (0.4s Khe nứt hút ống + 0.8s Cổng quét qua)
+    const RIFT_SUCTION_TIME = 24;
+
+    const levels = {
+      easy: {
+        name: "DỄ",
+        baseSpeed: 2.35,
+        speedGain: 0.09,
+        maxSpeedBonus: 1.35,
+        gap: 195,
+        spacing: 285
+      },
+      normal: {
+        name: "VỪA",
+        baseSpeed: 2.75,
+        speedGain: 0.10,
+        maxSpeedBonus: 1.45,
+        gap: 180,
+        spacing: 285
+      },
+      hard: {
+        name: "KHÓ",
+        baseSpeed: 3.10,
+        speedGain: 0.11,
+        maxSpeedBonus: 1.55,
+        gap: 165,
+        spacing: 300
+      }
+    };
+
+    const mapOrder = [
+      "default", "hell", "heaven", "abyssalSea", "spaceStation",
+      "cyberCity", "mysticForest", "clockworkRealm"
+    ];
+
+    const maps = {
+      default: {
+        name: "MẶC ĐỊNH",
+        short: "Cổ điển",
+        hint: "Ống xanh chuẩn gốc • Xu x1",
+        accent: "#62c8ef"
+      },
+      hell: {
+        name: "ĐỊA NGỤC",
+        short: "Xu x2",
+        hint: "Nhũ đá di chuyển • Khí nóng • Xu Lửa x2",
+        accent: "#ff5a36"
+      },
+      heaven: {
+        name: "THIÊN ĐƯỜNG",
+        short: "Khiên x1",
+        hint: "Cột cẩm thạch • Vòng gió • 1 Khiên miễn tử",
+        accent: "#ffe066"
+      },
+      abyssalSea: {
+        name: "ĐÁY ĐẠI DƯƠNG",
+        short: "Lực nổi",
+        hint: "Rặng san hô • Bay êm dưới nước • Hải lưu",
+        accent: "#2dd4bf"
+      },
+      spaceStation: {
+        name: "TRẠM KHÔNG GIAN",
+        short: "Gia tốc x2",
+        hint: "Trụ Plasma • Cổng +2 điểm • Thiên thạch",
+        accent: "#818cf8"
+      },
+      cyberCity: {
+        name: "CYBERPUNK",
+        short: "Dịch chuyển",
+        hint: "Tháp Neon • Cổng +3 điểm • Nhiễu mất điện",
+        accent: "#ec4899"
+      },
+      mysticForest: {
+        name: "RỪNG MA THUẬT",
+        short: "Thu nhỏ",
+        hint: "Hoa ăn thịt co bóp • Trái phép thu nhỏ 30%",
+        accent: "#10b981"
+      },
+      clockworkRealm: {
+        name: "THỜI KHÔNG",
+        short: "Slow-Mo",
+        hint: "Trụ đồng hồ • Vùng làm chậm thời gian 55%",
+        accent: "#f59e0b"
+      }
+    };
+
+    const portalTierInfo = {
+      standard: {
+        label: "KHO BÁU",
+        sub: "5s Chuẩn",
+        title: "KHO BÁU CHUẨN",
+        color: "#ffd43b",
+        glow: "rgba(255, 212, 59, 0.72)",
+        tint: "rgba(255, 210, 60, "
+      },
+      magnet: {
+        label: "NAM CHÂM",
+        sub: "4.5s Hút xu",
+        title: "TỪ TRƯỜNG NAM CHÂM",
+        color: "#38bdf8",
+        glow: "rgba(56, 189, 248, 0.72)",
+        tint: "rgba(56, 189, 248, "
+      },
+      turbo: {
+        label: "SIÊU TỐC",
+        sub: "4.5s +25% xu",
+        title: "CƠN LỐC SIÊU TỐC",
+        color: "#f43f5e",
+        glow: "rgba(244, 63, 94, 0.75)",
+        tint: "rgba(225, 29, 72, "
+      },
+      jackpot: {
+        label: "JACKPOT x3",
+        sub: "8s Toàn năng",
+        title: "★ SIÊU THƯỞNG x3 ★",
+        color: "#ffe66d",
+        glow: "rgba(255, 230, 109, 0.85)",
+        tint: "rgba(255, 215, 70, "
+      }
+    };
+
+    const skins = {
+      classic: {
+        name: "Cơ bản",
+        price: 0,
+        body1: "#fff36b",
+        body2: "#ff9d27",
+        wing: "#f6a623",
+        beak: "#ff6b35",
+        particle: "#ffffff",
+        effect: "feather",
+        desc: "Lông vũ nhẹ nhàng",
+        tier: 0
+      },
+      ocean: {
+        name: "Đại dương",
+        price: 15,
+        body1: "#9bf8ff",
+        body2: "#0e6cc4",
+        wing: "#3ee0f5",
+        beak: "#ff9d57",
+        particle: "#8ff6ff",
+        effect: "bubble",
+        desc: "Bong bóng & vây sóng",
+        tier: 1
+      },
+      emerald: {
+        name: "Ngọc lục bảo",
+        price: 25,
+        body1: "#a8ffcb",
+        body2: "#0d8a4e",
+        wing: "#38d982",
+        beak: "#ffd166",
+        particle: "#6effb2",
+        effect: "leaf",
+        desc: "Tinh thể ngọc & lá bay",
+        tier: 1
+      },
+      sunset: {
+        name: "Hoàng hôn",
+        price: 35,
+        body1: "#ffe869",
+        body2: "#e62e53",
+        wing: "#ff8c3b",
+        beak: "#fff08a",
+        particle: "#ff7b39",
+        effect: "ember",
+        desc: "Đuôi phượng hoàng lửa",
+        tier: 2
+      },
+      frost: {
+        name: "Băng giá",
+        price: 50,
+        body1: "#ffffff",
+        body2: "#5eb8ff",
+        wing: "#bce4ff",
+        beak: "#ff9f68",
+        particle: "#d6f2ff",
+        effect: "snowflake",
+        desc: "Gai băng & bông tuyết",
+        tier: 2
+      },
+      phantom: {
+        name: "Bóng ma",
+        price: 60,
+        body1: "#d5b8ff",
+        body2: "#3b2366",
+        wing: "#8c64cc",
+        beak: "#7df9ff",
+        particle: "#b98aff",
+        effect: "wisp",
+        desc: "Tàng hình & lửa ma trơi",
+        tier: 3
+      },
+      galaxy: {
+        name: "Ngân hà",
+        price: 70,
+        body1: "#eca8ff",
+        body2: "#3c2fb8",
+        wing: "#b795ff",
+        beak: "#75eaff",
+        particle: "#e0aaff",
+        effect: "star",
+        desc: "Vành đai sao Thổ",
+        tier: 3
+      },
+      cyberpunk: {
+        name: "Cyberpunk",
+        price: 85,
+        body1: "#2a2347",
+        body2: "#120d24",
+        wing: "#ff2a85",
+        beak: "#00f5d4",
+        particle: "#00f5d4",
+        effect: "pixel",
+        desc: "Kính Neon & hạt điện tử",
+        tier: 3
+      },
+      magma: {
+        name: "Dung nham",
+        price: 95,
+        body1: "#4a2525",
+        body2: "#1c0b0b",
+        wing: "#ff4d00",
+        beak: "#ffb703",
+        particle: "#ff5400",
+        effect: "lava",
+        desc: "Vỏ đá nứt & tia nham thạch",
+        tier: 4
+      },
+      rainbow: {
+        name: "Cầu vồng",
+        price: 110,
+        body1: "#ff6b6b",
+        body2: "#4d96ff",
+        wing: "#ffd93d",
+        beak: "#ff9f1c",
+        particle: "#ffffff",
+        effect: "prism",
+        desc: "Đổi sắc & cánh thiên thần",
+        tier: 4
+      },
+      royal: {
+        name: "Hoàng kim",
+        price: 120,
+        body1: "#fff9b0",
+        body2: "#d9880f",
+        wing: "#fff099",
+        beak: "#ff5e3a",
+        particle: "#ffe66d",
+        effect: "royal",
+        desc: "Vương miện & hào quang thần",
+        tier: 5
+      },
+      // ---- 5 Skin Thần Thoại (500 xu) ----
+      shadowDragon: {
+        name: "Hắc Long",
+        price: 500,
+        body1: "#4c1d95",
+        body2: "#0f051d",
+        wing: "#9333ea",
+        beak: "#f0abfc",
+        particle: "#c084fc",
+        effect: "dragonFire",
+        desc: "Sừng đôi & cánh dơi rồng",
+        tier: 6,
+        afterimage: "#7e22ce"
+      },
+      thunderGod: {
+        name: "Thần Sấm",
+        price: 500,
+        body1: "#fef08a",
+        body2: "#b45309",
+        wing: "#38bdf8",
+        beak: "#ffffff",
+        particle: "#38bdf8",
+        effect: "lightning",
+        desc: "Vòng lôi công & sét giáng",
+        tier: 6,
+        afterimage: "#0284c7"
+      },
+      nebulaPhoenix: {
+        name: "Tinh Vân",
+        price: 500,
+        body1: "#2dd4bf",
+        body2: "#6b21a8",
+        wing: "#f43f5e",
+        beak: "#fde047",
+        particle: "#f43f5e",
+        effect: "nebula",
+        desc: "3 dải lụa sóng & dư ảnh sao",
+        tier: 6,
+        afterimage: "#db2777"
+      },
+      bloodMoon: {
+        name: "Huyết Nguyệt",
+        price: 500,
+        body1: "#fb7185",
+        body2: "#4c0519",
+        wing: "#be123c",
+        beak: "#ffe4e6",
+        particle: "#f43f5e",
+        effect: "petal",
+        desc: "Trăng lưỡi liềm & kiếm khí",
+        tier: 6,
+        afterimage: "#9f1239"
+      },
+      mechaTitan: {
+        name: "Cơ Khí Titan",
+        price: 500,
+        body1: "#f1f5f9",
+        body2: "#334155",
+        wing: "#f59e0b",
+        beak: "#ef4444",
+        particle: "#38bdf8",
+        effect: "thruster",
+        desc: "Phản lực kép & tia laser quét",
+        tier: 6,
+        afterimage: "#0ea5e9"
+      },
+      // ---- 6 Skin Tối Thượng (1000 xu) ----
+      cosmicSovereign: {
+        name: "Chúa Tể Vũ Trụ",
+        price: 1000,
+        body1: "#ffffff",
+        body2: "#ffd166",
+        wing: "#72efdd",
+        beak: "#ffffff",
+        particle: "#ffe66d",
+        effect: "sovereign",
+        desc: "4 hành tinh & vương miện",
+        tier: 7,
+        afterimage: "#fbbf24"
+      },
+      voidSingularity: {
+        name: "Hố Đen Hư Không",
+        price: 1000,
+        body1: "#1e1b4b",
+        body2: "#020617",
+        wing: "#a855f7",
+        beak: "#f97316",
+        particle: "#f97316",
+        effect: "void",
+        desc: "Giáp hắc thạch & vành đĩa",
+        tier: 7,
+        afterimage: "#581c87"
+      },
+      celestialDragon: {
+        name: "Bạch Kim Long Thần",
+        price: 1000,
+        body1: "#ffffff",
+        body2: "#cbd5e1",
+        wing: "#fde047",
+        beak: "#34d399",
+        particle: "#fde047",
+        effect: "celestial",
+        desc: "Thân rồng uốn & Long Châu",
+        tier: 7,
+        afterimage: "#eab308"
+      },
+      archangelSeraph: {
+        name: "Thiên Sứ Seraphim",
+        price: 1000,
+        body1: "#fffbeb",
+        body2: "#f59e0b",
+        wing: "#ffffff",
+        beak: "#fcd34d",
+        particle: "#fef08a",
+        effect: "seraph",
+        desc: "6 cánh thần & mũ giáp vàng",
+        tier: 7,
+        afterimage: "#fde047"
+      },
+      abyssalOverlord: {
+        name: "Ma Vương Địa Ngục",
+        price: 1000,
+        body1: "#7f1d1d",
+        body2: "#09090b",
+        wing: "#ea580c",
+        beak: "#facc15",
+        particle: "#ef4444",
+        effect: "abyss",
+        desc: "4 cánh quỷ & con mắt thứ 3",
+        tier: 7,
+        afterimage: "#b91c1c"
+      },
+      quantumGlitch: {
+        name: "Thực Thể Lượng Tử",
+        price: 1000,
+        body1: "#0f172a",
+        body2: "#020617",
+        wing: "#22d3ee",
+        beak: "#e879f9",
+        particle: "#22d3ee",
+        effect: "quantum",
+        desc: "Cánh năng lượng tách rời",
+        tier: 7,
+        afterimage: "#06b6d4"
+      },
+      // ---- 5 Skin Tối Thượng Mới (1000 xu, tier: 7) ----
+      oceanEmperor: {
+        name: "Hải Vương Poseidon",
+        price: 1000,
+        body1: "#e0f2fe",
+        body2: "#0369a1",
+        wing: "#38bdf8",
+        beak: "#fbbf24",
+        particle: "#38bdf8",
+        effect: "tide",
+        desc: "Vương miện đinh ba & sóng cuộn",
+        tier: 7,
+        afterimage: "#0284c7"
+      },
+      frostMonarch: {
+        name: "Băng Đế Tuyệt Đối",
+        price: 1000,
+        body1: "#f0f9ff",
+        body2: "#1d4ed8",
+        wing: "#bae6fd",
+        beak: "#7dd3fc",
+        particle: "#e0f2fe",
+        effect: "blizzard",
+        desc: "Vương miện pha lê & mảnh băng",
+        tier: 7,
+        afterimage: "#38bdf8"
+      },
+      cyberSamurai: {
+        name: "Chiến Thần Samurai",
+        price: 1000,
+        body1: "#dc2626",
+        body2: "#18181b",
+        wing: "#fbbf24",
+        beak: "#f8fafc",
+        particle: "#f472b6",
+        effect: "sakuraBlade",
+        desc: "Mũ Kabuto, mặt nạ Oni & anh đào",
+        tier: 7,
+        afterimage: "#be123c"
+      },
+      pharaohRa: {
+        name: "Hoàng Đế Ai Cập",
+        price: 1000,
+        body1: "#fef08a",
+        body2: "#b45309",
+        wing: "#f59e0b",
+        beak: "#fde047",
+        particle: "#fde047",
+        effect: "solarSand",
+        desc: "Mũ Nemes, mắt Horus & cánh ưng",
+        tier: 7,
+        afterimage: "#d97706"
+      },
+      sylvanQueen: {
+        name: "Nữ Hoàng Tinh Linh",
+        price: 1000,
+        body1: "#d1fae5",
+        body2: "#059669",
+        wing: "#6ee7b7",
+        beak: "#fbcfe8",
+        particle: "#a7f3d0",
+        effect: "fairyDust",
+        desc: "Cánh bướm ngọc & vương miện hoa",
+        tier: 7,
+        afterimage: "#10b981"
+      },
+      // ---- 2 Skin Vĩnh Cửu (2000 xu — Đại tu ngoại hình rõ nét) ----
+      chronosEternal: {
+        name: "Thần Thời Gian",
+        price: 2000,
+        body1: "#fef3c7",
+        body2: "#b45309",
+        wing: "#fbbf24",
+        beak: "#fde68a",
+        particle: "#fbbf24",
+        effect: "chronos",
+        desc: "Mũ thần, giáp đồng hồ & đuôi công",
+        tier: 8,
+        afterimage: "#f59e0b"
+      },
+      genesisPrimordial: {
+        name: "Sáng Thế Nguyên Thủy",
+        price: 2000,
+        body1: "#fffbeb",
+        body2: "#311042",
+        wing: "#ffffff",
+        beak: "#fde047",
+        particle: "#e9d5ff",
+        effect: "genesis",
+        desc: "Song cánh Thiên-Ma & ngọc khởi nguyên",
+        tier: 8,
+        afterimage: "#c084fc"
+      },
+      // ---- 5 Skin Vĩnh Cửu Mới (2000 xu, tier: 8) ----
+      stormLeviathan: {
+        name: "Vua Rồng Bão Tố",
+        price: 2000,
+        body1: "#e0f2fe",
+        body2: "#0f766e",
+        wing: "#2dd4bf",
+        beak: "#fde047",
+        particle: "#38bdf8",
+        effect: "tempest",
+        desc: "Sừng lôi điện & 2 cầu bão tố",
+        tier: 8,
+        afterimage: "#0ea5e9"
+      },
+      eclipseReaper: {
+        name: "Thần Chết Hư Vô",
+        price: 2000,
+        body1: "#334155",
+        body2: "#020617",
+        wing: "#1e293b",
+        beak: "#94a3b8",
+        particle: "#38bdf8",
+        effect: "soulReap",
+        desc: "Áo choàng hắc ám & lưỡi hái hồn",
+        tier: 8,
+        afterimage: "#0f172a"
+      },
+      astralMecha: {
+        name: "Cơ Giáp Thiên Hà",
+        price: 2000,
+        body1: "#ffffff",
+        body2: "#1d4ed8",
+        wing: "#f59e0b",
+        beak: "#ef4444",
+        particle: "#38bdf8",
+        effect: "photon",
+        desc: "Giáp Gundam & 4 cánh phản lực V",
+        tier: 8,
+        afterimage: "#2563eb"
+      },
+      sacredQilin: {
+        name: "Tứ Linh Kỳ Lân",
+        price: 2000,
+        body1: "#ecfdf5",
+        body2: "#047857",
+        wing: "#fde047",
+        beak: "#f59e0b",
+        particle: "#fde047",
+        effect: "qilinCloud",
+        desc: "Bờm ngũ sắc, sừng pha lê & mây lành",
+        tier: 8,
+        afterimage: "#10b981"
+      },
+      celestialMaestro: {
+        name: "Chúa Tể Nhạc Trưởng",
+        price: 2000,
+        body1: "#1e1b4b",
+        body2: "#09090b",
+        wing: "#fde047",
+        beak: "#fbbf24",
+        particle: "#fde047",
+        effect: "symphony",
+        desc: "Áo tinh tú, khóa Sol & khuông nhạc",
+        tier: 8,
+        afterimage: "#eab308"
+      },
+      // ---- 1 Skin Độc Tôn 10.000 xu (2 Dạng Biến Hình: E / 2 Ngón) ----
+      immortalPhoenix: {
+        name: "Phượng Hoàng Bất Tử",
+        price: 10000,
+        unlockScore: 0,
+        dualForm: true,
+        body1: "#fde047",
+        body2: "#dc2626",
+        wing: "#f97316",
+        beak: "#fef08a",
+        particle: "#fb923c",
+        effect: "phoenix",
+        desc: "2 Dạng biến hình (E / Chạm 2 ngón)",
+        tier: 9,
+        afterimage: "#ea580c"
+      },
+      // ---- 2 Skin Thành Tựu 2 Dạng (250 & 500 Điểm) ----
+      symbioteWeaver: {
+        name: "Dệt Hồn Cộng Sinh",
+        price: 0,
+        unlockScore: 250,
+        dualForm: true,
+        body1: "#dc2626",
+        body2: "#1d4ed8",
+        wing: "#38bdf8",
+        beak: "#ffffff",
+        particle: "#dc2626",
+        effect: "symbiote",
+        desc: "2 Dạng (Spider / Venom) — Kỷ lục 250đ",
+        tier: 9,
+        afterimage: "#dc2626"
+      },
+      bladeSovereign: {
+        name: "Vạn Kiếm Tối Cao",
+        price: 0,
+        unlockScore: 500,
+        dualForm: true,
+        body1: "#f8fafc",
+        body2: "#eab308",
+        wing: "#fef08a",
+        beak: "#fde047",
+        particle: "#eab308",
+        effect: "blade",
+        desc: "2 Dạng (Thánh Kiếm / Ma Kiếm) — Kỷ lục 500đ",
+        tier: 9,
+        afterimage: "#eab308"
+      },
+      pixelOverlord: {
+        name: "Chúa Tể Pixel",
+        price: 10000,
+        unlockScore: 0,
+        dualForm: true, // Tận dụng sẵn luồng phím E / chạm 2 ngón / gợi ý UI
+        body1: "#9bbc0f",
+        body2: "#306230",
+        wing: "#8bac0f",
+        beak: "#0f380f",
+        particle: "#9bbc0f",
+        effect: "pixelEra",
+        desc: "4 Kỷ Nguyên Pixel biến đổi theo thời gian",
+        tier: 9,
+        afterimage: "#8bac0f"
+      }
+    };
+
+    const specialSkins = ["immortalPhoenix", "symbioteWeaver", "bladeSovereign", "pixelOverlord"];
+
+    const skinOrder = [
+      // Trang 1 (6)
+      "classic", "ocean", "emerald", "sunset", "frost", "phantom",
+      // Trang 2 (6)
+      "galaxy", "cyberpunk", "magma", "rainbow", "royal", "shadowDragon",
+      // Trang 3 (6)
+      "thunderGod", "nebulaPhoenix", "bloodMoon", "mechaTitan", "cosmicSovereign", "voidSingularity",
+      // Trang 4 (6)
+      "celestialDragon", "archangelSeraph", "abyssalOverlord", "quantumGlitch",
+      // 5 Skin Tối Thượng Mới (1000 xu, tier: 7)
+      "oceanEmperor", "frostMonarch", "cyberSamurai", "pharaohRa", "sylvanQueen",
+      "chronosEternal", "genesisPrimordial",
+      // 5 Skin Vĩnh Cửu Mới (2000 xu, tier: 8)
+      "stormLeviathan", "eclipseReaper", "astralMecha", "sacredQilin", "celestialMaestro",
+      // Bệ Vinh Danh Độc Tôn & Thành Tựu (3 Skin Đặc Biệt 2 Dạng)
+      "immortalPhoenix", "symbioteWeaver", "bladeSovereign", "pixelOverlord"
+    ];
+
+    const regularSkins = skinOrder.filter(id => !specialSkins.includes(id));
+
+    function readNumber(key, fallback = 0) {
+      try {
+        return Number(localStorage.getItem(key)) || fallback;
+      } catch {
+        return fallback;
+      }
+    }
+
+    function loadOwnedSkins() {
+      try {
+        const saved = JSON.parse(localStorage.getItem("flappyOwnedSkins"));
+        if (Array.isArray(saved)) {
+          return new Set(["classic", ...saved.filter(id => skins[id])]);
+        }
+      } catch {
+        // Dữ liệu lỗi -> dùng skin cơ bản.
+      }
+      return new Set(["classic"]);
+    }
+
+    let wallet = readNumber("flappyWallet");
+    let ownedSkins = loadOwnedSkins();
+
+    let equippedSkin = "classic";
+    try {
+      const savedSkin = localStorage.getItem("flappyEquippedSkin");
+      if (savedSkin && ownedSkins.has(savedSkin)) {
+        equippedSkin = savedSkin;
+      }
+    } catch {
+      // Dùng skin cơ bản nếu lỗi.
+    }
+
+    // Quản lý 4 Kỷ Nguyên Pixel Overlord
+    const PIXEL_ERAS = ["8bit", "16bit", "neon", "glitch"];
+    let pixelEraTimer = 0;
+    const PIXEL_ERA_CONFIG = {
+      "8bit": {
+        name: "Kỷ Nguyên 1: GameBoy 8-Bit",
+        text: "8-BIT RETRO!",
+        body1: "#9bbc0f",
+        body2: "#306230",
+        afterimage: "#8bac0f"
+      },
+      "16bit": {
+        name: "Kỷ Nguyên 2: Arcade 16-Bit",
+        text: "16-BIT UP!",
+        body1: "#fde047",
+        body2: "#dc2626",
+        afterimage: "#f59e0b"
+      },
+      "neon": {
+        name: "Kỷ Nguyên 3: Neon Synthwave",
+        text: "32-BIT NEON!",
+        body1: "#ff2a85",
+        body2: "#00f5d4",
+        afterimage: "#ff2a85"
+      },
+      "glitch": {
+        name: "Kỷ Nguyên 4: Siêu Thực Thể Glitch",
+        text: "GLITCH MAX!",
+        body1: "#ffffff",
+        body2: "#ff0055",
+        afterimage: "#00ffcc"
+      }
+    };
+
+    // Quản lý trạng thái 2 Dạng tổng quát (skinForms)
+    const skinForms = {
+      immortalPhoenix: "solar",
+      symbioteWeaver: "spider",
+      bladeSovereign: "divine",
+      pixelOverlord: "8bit"
+    };
+
+    // Dạng biến hình của Phượng Hoàng Bất Tử ("solar" | "azure") - giữ tương thích ngược
+    let phoenixForm = "solar";
+    try {
+      const savedPhoenix = localStorage.getItem("flappyPhoenixForm");
+      if (savedPhoenix === "solar" || savedPhoenix === "azure") {
+        skinForms.immortalPhoenix = savedPhoenix;
+        phoenixForm = savedPhoenix;
+      }
+      const savedSymbiote = localStorage.getItem("flappySymbioteForm");
+      if (savedSymbiote === "spider" || savedSymbiote === "venom") {
+        skinForms.symbioteWeaver = savedSymbiote;
+      }
+      const savedBlade = localStorage.getItem("flappyBladeForm");
+      if (savedBlade === "divine" || savedBlade === "abyssal") {
+        skinForms.bladeSovereign = savedBlade;
+      }
+      const savedPixel = localStorage.getItem("flappyPixelEra");
+      if (PIXEL_ERAS.includes(savedPixel)) {
+        skinForms.pixelOverlord = savedPixel;
+      }
+    } catch {
+      // Mặc định.
+    }
+
+    // ---- Chế Độ Nhà Phát Triển Ẩn (Developer God Mode) ----
+    let devMode = false;
+
+    function _h(s) {
+      let h = 5381;
+      for (let i = 0; i < s.length; i++) {
+        h = ((h << 5) + h) ^ s.charCodeAt(i);
+      }
+      return h >>> 0;
+    }
+
+    function __sys(code) {
+      if (typeof code === "string" && _h(code) === 3340183997) {
+        devMode = true;
+        wallet += 10000;
+        for (const id of skinOrder) {
+          ownedSkins.add(id);
+        }
+        allTimeBest = Math.max(allTimeBest, 500);
+        console.log("DEV_MODE: ON");
+        return "DEV_MODE: ON";
+      }
+    }
+
+    window.__sys = __sys;
+    window.unlockDev = __sys;
+
+    function saveSkinForms() {
+      if (devMode) return;
+      try {
+        localStorage.setItem("flappyPhoenixForm", skinForms.immortalPhoenix);
+        localStorage.setItem("flappySymbioteForm", skinForms.symbioteWeaver);
+        localStorage.setItem("flappyBladeForm", skinForms.bladeSovereign);
+        localStorage.setItem("flappyPixelEra", skinForms.pixelOverlord);
+      } catch {
+        // Bỏ qua.
+      }
+    }
+
+    function savePhoenixForm() {
+      if (devMode) return;
+      try {
+        localStorage.setItem("flappyPhoenixForm", phoenixForm);
+      } catch {
+        // Bỏ qua.
+      }
+    }
+
+    // ---- Theo dõi kỷ lục tổng allTimeBest & Mở khóa Thành Tựu ----
+    let allTimeBest = readNumber("flappyAllTimeBest");
+    for (const lvl of ["easy", "normal", "hard"]) {
+      for (const m of ["default", "hell", "heaven", "spaceStation", "abyssalSea", "cyberCity", "mysticForest", "clockworkRealm"]) {
+        const k = m === "default" ? "flappyBest-" + lvl : "flappyBest-" + lvl + "-" + m;
+        const s = readNumber(k);
+        if (s > allTimeBest) allTimeBest = s;
+      }
+    }
+    function saveAllTimeBest() {
+      if (devMode) return;
+      try {
+        localStorage.setItem("flappyAllTimeBest", String(allTimeBest));
+      } catch {
+        // Bỏ qua.
+      }
+    }
+    saveAllTimeBest();
+
+    let unlockBanner = null;
+
+    function checkAchievementUnlocks() {
+      if (allTimeBest >= 250 && !ownedSkins.has("symbioteWeaver")) {
+        ownedSkins.add("symbioteWeaver");
+        saveCollection();
+        unlockBanner = {
+          title: "🎉 MỞ KHÓA THÀNH TỰU 250 ĐIỂM!",
+          sub: "Đã nhận Skin 2 Dạng: Dệt Hồn Cộng Sinh",
+          color: "#dc2626",
+          timer: 210
+        };
+      }
+      if (allTimeBest >= 500 && !ownedSkins.has("bladeSovereign")) {
+        ownedSkins.add("bladeSovereign");
+        saveCollection();
+        unlockBanner = {
+          title: "👑 MỞ KHÓA HUYỀN THOẠI 500 ĐIỂM!",
+          sub: "Đã nhận Skin 2 Dạng: Vạn Kiếm Tối Cao",
+          color: "#eab308",
+          timer: 210
+        };
+      }
+    }
+    checkAchievementUnlocks();
+
+    let selectedMap = "default";
+    try {
+      const savedMap = localStorage.getItem("flappySelectedMap");
+      if (savedMap && maps[savedMap]) {
+        selectedMap = savedMap;
+      }
+    } catch {
+      // Dùng map mặc định nếu lỗi.
+    }
+
+    // ---- Bộ Chọn Chế Độ Chơi (selectedMode) ----
+    let selectedMode = "classic";
+    try {
+      const savedMode = localStorage.getItem("flappySelectedMode");
+      if (savedMode === "classic" || savedMode === "bossRaid" || savedMode === "tapGlide" || savedMode === "roguelike") {
+        selectedMode = savedMode;
+      }
+    } catch {
+      // Dùng mặc định nếu lỗi.
+    }
+
+    function saveSelectedMode() {
+      if (devMode) return;
+      try {
+        localStorage.setItem("flappySelectedMode", selectedMode);
+      } catch {
+        // Bỏ qua.
+      }
+    }
+
+    function selectMode(mode) {
+      if (selectedMode === mode) return;
+      selectedMode = mode;
+      saveSelectedMode();
+      bestScore = loadBestScore();
+    }
+
+    function saveCollection() {
+      if (devMode) return;
+      try {
+        localStorage.setItem("flappyWallet", String(wallet));
+        localStorage.setItem(
+          "flappyOwnedSkins",
+          JSON.stringify([...ownedSkins])
+        );
+        localStorage.setItem("flappyEquippedSkin", equippedSkin);
+      } catch {
+        // Bỏ qua nếu không lưu được.
+      }
+    }
+
+    function saveSelectedMap() {
+      if (devMode) return;
+      try {
+        localStorage.setItem("flappySelectedMap", selectedMap);
+      } catch {
+        // Bỏ qua.
+      }
+    }
+
+    let selectedLevel = "normal";
+
+    function bestScoreKey() {
+      if (selectedMode === "bossRaid") {
+        return "flappyBest-boss-" + selectedLevel;
+      }
+      if (selectedMode === "tapGlide") {
+        return "flappyBest-glide-" + selectedLevel;
+      }
+      if (selectedMode === "roguelike") {
+        return "flappyBest-rogue-" + selectedLevel;
+      }
+      return selectedMap === "default"
+        ? "flappyBest-" + selectedLevel
+        : "flappyBest-" + selectedLevel + "-" + selectedMap;
+    }
+
+    function loadBestScore() {
+      return readNumber(bestScoreKey());
+    }
+
+    let bestScore = loadBestScore();
+
+    const bird = {
+      x: 105,
+      y: 310,
+      radius: 16,
+      velocity: 0,
+      rotation: 0
+    };
+
+    let pipes = [];
+    let coins = [];
+    let particles = [];
+    let afterimages = [];
+    let updrafts = [];
+    let windRings = [];
+    let hyperGates = [];
+    let meteors = [];
+    let ambientParticles = [];
+    let suckedObjects = [];
+
+    // ---- Cơ chế Đàn Cá Ngược Chiều (Map Đáy Đại Dương) ----
+    const FISH_CONFIG = {
+      easy: { minSpawn: 840, maxSpawn: 1080, count: 18, fgAlpha: 0.65, speedMult: 1.15 },
+      normal: { minSpawn: 660, maxSpawn: 900, count: 26, fgAlpha: 0.78, speedMult: 1.25 },
+      hard: { minSpawn: 480, maxSpawn: 720, count: 36, fgAlpha: 0.88, speedMult: 1.35 }
+    };
+    let fishList = [];
+    let fishSpawnTimer = 420; // đếm ngược theo frame @ 60fps; đàn đầu tiên sau ~7s
+    let fishWarnTimer = 0;   // đếm ngược 60 frames = 1.0s cảnh báo trước khi đàn cá bơi vào
+    let fishWarnY = 300;     // tâm trục Y của đàn cá sắp tới
+
+    // ---- Chế độ Săn Boss Trên Không (bossRaid) ----
+    const BOSS_TYPES = [
+      { id: "mechaCarrier",    name: "CHIM ƯNG CƠ KHÍ",    baseHp: 100, color: "#38bdf8", accent: "#ef4444" },
+      { id: "ancientDragon",   name: "HẮC LONG CỔ ĐẠI",    baseHp: 120, color: "#dc2626", accent: "#7c3aed" },
+      { id: "voidEntity",      name: "NHÃN MA HƯ KHÔNG",   baseHp: 140, color: "#a855f7", accent: "#f59e0b" },
+      { id: "abyssalKraken",   name: "HẢI MA KRAKEN",      baseHp: 155, color: "#2dd4bf", accent: "#a855f7" },
+      { id: "stormArchon",     name: "LÔI ĐIỂU THẦN SẤM",   baseHp: 170, color: "#38bdf8", accent: "#fde047" },
+      { id: "glacialEmpress",  name: "BĂNG LONG MA NỮ",    baseHp: 185, color: "#7dd3fc", accent: "#ffffff" },
+      { id: "chronosColossus", name: "CÚ THẦN THỜI GIAN",   baseHp: 200, color: "#f59e0b", accent: "#38bdf8" },
+      { id: "solarEmperor",    name: "HỎA SƯ MA THẦN",     baseHp: 220, color: "#f97316", accent: "#fde047" }
+    ];
+    let boss = null;
+    let bossRound = 1;
+    let bossDefeatedTimer = 0;
+    let bossProjectiles = [];
+    let playerProjectiles = [];
+    let shockGems = [];
+    let playerShootTimer = 72; // 1.2s @ 60fps
+    let gemSpawnTimer = 180;   // 3.0s lần đầu, sau đó 4.5s (270 frames)
+
+    // ---- Chế độ Vượt Hầm Nhấn-Giữ (tapGlide) ----
+    const GLIDE_HOLD_FRAMES = 6;
+    let isHoldingInput = false;
+    let holdDuration = 0;
+    let tunnels = [];
+    let tunnelRings = [];
+    let gusts = [];
+    let tunnelsCleared = 0;
+    const TUNNEL_SETTINGS = {
+      easy:   { gap: 145, maxDeltaY: 120, gustForce: 0.24, minLen: 240, maxLen: 360, nextGapMin: 250, nextGapMax: 300 },
+      normal: { gap: 125, maxDeltaY: 140, gustForce: 0.30, minLen: 250, maxLen: 380, nextGapMin: 240, nextGapMax: 295 },
+      hard:   { gap: 108, maxDeltaY: 155, gustForce: 0.36, minLen: 260, maxLen: 400, nextGapMin: 235, nextGapMax: 285 }
+    };
+
+    // ---- Chế độ Roguelike (roguelike) ----
+    const {
+      MAX_ROGUE_SLOTS,
+      ROGUE_MYTHIC_CARDS,
+      ROGUE_BONUS_CARD,
+      ROGUE_COMBO_HINTS,
+      ROGUE_CARDS
+    } = window.RogueCore;
+    let rogueFloor = 1;           // Tầng hiện tại
+    let roguePipesCleared = 0;    // Số trụ đã vượt trong tầng hiện tại
+    let rogueDraftCards = [];     // 3 thẻ đang bày để chọn khi state === "rogueDraft"
+    let rogueInputLock = 0;       // Khóa click nhầm lúc mới mở bảng thẻ
+    let rogueRestartLock = 0;     // Khóa phím R ngắn sau khi chọn thẻ
+    let rogueHoverCardIndex = -1; // Thẻ đang hover trên PC trong rogueDraft
+    let roguePreviewMythicId = null; // Thẻ Mythic đang mở xem trước trên Mobile
+    let rogueDraftInfoBounds = []; // Vùng bấm nút xem trước Combo cạnh thẻ (Mobile)
+    let inspectedRogueCardId = null;
+    let pauseResumeBtnBounds = { x: 0, y: 0, w: 0, h: 0 };
+    let roguePauseCardBounds = [];
+    let rogueStacks = {};         // { cardId: level }
+    let rogueMergedStacks = {};     // Lưu cấp độ của các thẻ thành phần đã gộp vào Mythic
+    let rogueShieldTimer = 0;     // Bộ đếm hồi khiên
+    let rogueBreakerTimer = 0;    // Bộ đếm đạn phá trụ
+    let roguePhaseCount = 0;      // Đếm số trụ để kích hoạt Xuyên Không
+    let roguePhaseTimer = 0;      // Thời gian xuyên thấu còn lại
+    let roguePhaseMaxTimer = 132; // Thời gian tối đa của nhịp xuyên thấu hiện tại
+    let rogueHasRevive = false;   // Có quyền hồi sinh hay không
+    let rogueHasShield = false;   // Khiên bảo vệ đang kích hoạt hay không
+    let rogueRerollLeft = 1;      // Lượt đổi thẻ còn lại mỗi tầng
+    let rogueMidasCount = 0;      // Đếm trụ cho Bàn Tay Midas
+    let rogueGhostOrbs = [];      // Cầu linh hồn hút xu [{ x, y, life, maxLife, radius }]
+    let rogueCloneY = 352;        // Tọa độ Y nội suy mượt của Phân Thân Ảnh Ảo
+    let rogueClone2Y = 268;       // Tọa độ Y của Phân Thân 2
+    let rogueCloneAlive = true;          // Trạng thái Phân Thân Vệ Sĩ còn sống hay đang hồi sinh
+    let rogueCloneRespawnTimer = 0;      // Bộ đếm hồi sinh Phân Thân (14s)
+    let rogueClone2Alive = true;         // Phân thân thứ 2 (Mythic Quân Đoàn Ảnh Ảo)
+    let rogueClone2RespawnTimer = 0;     // Bộ đếm hồi sinh Phân Thân 2
+    let rogueGoldRushCount = 0;   // Đếm xu kích hoạt Lướt Siêu Tốc (mythicGoldstorm)
+    let rogueGoldRushTimer = 0;   // Thời gian đang Lướt Siêu Tốc 2.5s
+    let rogueFreezeHazardTimer = 0; // Đóng băng ống di chuyển/hoa/con lắc (mythicTimeLord)
+    let rogueThrownBlades = [];   // Lưỡi cưa phóng thẳng khi GRAZE (mythicBladeStorm)
+    let roguePhoenixReviveFloors = 0; // Đếm 2 tầng hồi lại Hồi Sinh (mythicPhoenixGod)
+
+    function canFuseImmediately(cardId) {
+      return window.RogueCore.canFuseImmediately(rogueStacks, cardId);
+    }
+
+    function getRogueLv(id) {
+      return window.RogueCore.getCardLevel(rogueStacks, rogueMergedStacks, id);
+    }
+
+    function getUsedRogueSlots() {
+      return window.RogueCore.getUsedSlots(rogueStacks);
+    }
+
+    function getRogueFloorTarget(floor) {
+      return window.RogueCore.getFloorTarget(floor);
+    }
+
+    function getEffectiveBirdRadius() {
+      if (selectedMode === "roguelike") {
+        return bird.radius * window.RogueCore.computeRadiusMult(rogueStacks, rogueMergedStacks);
+      }
+      if (window.RogueCore.isMapMechanicActive(selectedMode) && selectedMap === "mysticForest" && shrinkTimer > 0) {
+        return Math.min(bird.radius, 11);
+      }
+      return bird.radius;
+    }
+
+    function applyRogueSurvival(hitType, pipe) {
+      const rState = {
+        stacks: rogueStacks,
+        mergedStacks: rogueMergedStacks,
+        shieldInvuln: shieldInvuln,
+        phaseTimer: roguePhaseTimer,
+        goldRushTimer: rogueGoldRushTimer,
+        hasShield: rogueHasShield,
+        hasRevive: rogueHasRevive,
+        cloneAlive: rogueCloneAlive,
+        clone2Alive: rogueClone2Alive,
+        cloneRespawnTimer: rogueCloneRespawnTimer,
+        clone2RespawnTimer: rogueClone2RespawnTimer
+      };
+      const res = window.RogueCore.resolveLethalHit(hitType, rState, pipe);
+      rogueHasShield = rState.hasShield;
+      rogueHasRevive = rState.hasRevive;
+      rogueCloneAlive = rState.cloneAlive;
+      rogueClone2Alive = rState.clone2Alive;
+      rogueCloneRespawnTimer = rState.cloneRespawnTimer;
+      rogueClone2RespawnTimer = rState.clone2RespawnTimer;
+
+      if (res.invulnFrames > 0) {
+        shieldInvuln = Math.max(shieldInvuln, res.invulnFrames);
+      }
+
+      if (res.outcome === "ignore") {
+        if (hitType === "boundary") {
+          const hitGround = bird.y > groundY * 0.5;
+          clampBirdToPlayArea();
+          if (hitGround) bird.velocity = -3;
+        }
+        return true;
+      }
+
+      if (res.outcome === "destroyPipe") {
+        if (pipe) onRoguePipeDestroyed(pipe, true);
+        if (res.midasBurst && pipe) {
+          for (let i = 0; i < 8; i++) {
+            coins.push({
+              x: pipe.x + pipeWidth / 2 + (Math.random() - 0.5) * 30,
+              y: pipe.gapY + pipe.gap / 2 + (Math.random() - 0.5) * 30,
+              radius: 12,
+              phase: Math.random() * Math.PI * 2,
+              collected: false,
+              isJackpot: true,
+              autoPull: true
+            });
+          }
+          if (getRogueLv("mythicMidasKing") > 0) {
+            for (const c of coins) { c.isJackpot = true; }
+          }
+          makeParticles(pipe.x + pipeWidth / 2, bird.y, "#fde047", "star", 18);
+          screenShake = 5;
+          floatingTexts.push({ x: bird.x, y: bird.y - 20, text: "👑 HÚC VỠ TRỤ VÀNG!", color: "#fde047", life: 45, maxLife: 45, vy: -1.2 });
+        }
+        return true;
+      }
+
+      if (res.outcome === "shield") {
+        if (hitType === "pipe" && pipe) pipe.broken = true;
+        if (hitType === "boundary") {
+          const hitGround = bird.y > groundY * 0.5;
+          clampBirdToPlayArea();
+          if (hitGround) bird.velocity = -3;
+        }
+        screenShake = 6;
+        particles.push({
+          x: bird.x, y: bird.y, vx: 0, vy: 0,
+          life: 25, maxLife: 25, color: res.shieldNova ? "#f97316" : "#38bdf8", kind: "shockwave", size: 28
+        });
+        makeParticles(bird.x, bird.y, res.shieldNova ? "#f97316" : "#38bdf8", "spark", 18);
+        floatingTexts.push({ x: bird.x, y: bird.y - 20, text: "🛡 KHIÊN VỠ!", color: "#38bdf8", life: 40, maxLife: 40, vy: -1.0 });
+        if (res.fortressBurst) triggerMythicFortressBurst();
+        if (res.shieldNova) {
+          const nextPipe = pipes.find(p => !p.broken && p.x > bird.x);
+          if (nextPipe) {
+            onRoguePipeDestroyed(nextPipe, true);
+            floatingTexts.push({
+              x: nextPipe.x + pipeWidth / 2,
+              y: nextPipe.gapY + nextPipe.gap / 2,
+              text: "💥 KHIÊN PHẢN CHẤN!",
+              color: "#f97316",
+              life: 45,
+              maxLife: 45,
+              vy: -1.0
+            });
+          }
+        }
+        return true;
+      }
+
+      if (res.outcome === "clone1" || res.outcome === "clone2") {
+        if (hitType === "pipe" && pipe) onRoguePipeDestroyed(pipe, true);
+        if (hitType === "boundary") {
+          const hitGround = bird.y > groundY * 0.5;
+          clampBirdToPlayArea();
+          if (hitGround) bird.velocity = -3;
+        }
+        particles.push({ x: bird.x, y: bird.y, vx: 0, vy: 0, life: 25, maxLife: 25, color: "#38bdf8", kind: "shockwave", size: 32 });
+        floatingTexts.push({
+          x: bird.x, y: bird.y - 25,
+          text: res.outcome === "clone2" ? "👥 PHÂN THÂN 2 ĐỠ ĐÒN!" : "👥 PHÂN THÂN ĐỠ ĐÒN!",
+          color: "#38bdf8", life: 45, maxLife: 45, vy: -1.0
+        });
+        return true;
+      }
+
+      if (res.outcome === "revive") {
+        pipes = [];
+        meteors = [];
+        pendulums = [];
+        bird.y = groundY * 0.45;
+        bird.velocity = -3;
+        triggerPhoenixReviveFX();
+        if (res.phoenixCoins > 0) {
+          wallet += res.phoenixCoins;
+          saveCollection();
+          floatingTexts.push({ x: bird.x, y: bird.y - 35, text: "+" + res.phoenixCoins + " XU PHƯỢNG HOÀNG!", color: "#f59e0b", life: 50, maxLife: 50, vy: -1.2 });
+        }
+        return true;
+      }
+
+      return false;
+    }
+
+    let score = 0;
+    let state = "menu"; // menu, shop, ready, playing, dying, over
+    let deathTimer = 0;       // 38 frames (~0.63s) trước khi hiện bảng GAME OVER
+    let hitStopTimer = 0;     // 4 frames đóng băng nhẹ tạo lực va chạm
+    let deathCause = "impact"; // "impact" | "bossBullet" | "bossLaser"
+    let deathFlash = 0;       // chớp sáng trắng ngắn khi va chạm
+    let deathBird = null;     // { x, y, vx, vy, rot, rotSpeed, alpha, scale, mode }
+    let shopPage = 0;
+    function getSkinsPerPage() {
+      return W >= 820 ? 8 : 6;
+    }
+    function getRegularShopPages() {
+      return Math.ceil(regularSkins.length / getSkinsPerPage());
+    }
+    function getTotalShopPages() {
+      return getRegularShopPages() + specialSkins.length;
+    }
+    let isPaused = false;
+
+    let canvasRenderScale = 1;
+
+    // ---- Mở rộng Dynamic Widescreen Viewport ----
+    function resizeCanvas() {
+      const aspect = window.innerWidth / window.innerHeight;
+      if (aspect > 0.85) {
+        W = Math.round(Math.min(1244, Math.max(720, H * aspect)));
+      } else {
+        W = 420;
+      }
+
+      const maxW = Math.max(120, window.innerWidth - 20);
+      const maxH = Math.max(180, window.innerHeight - 20);
+      const cssScale = Math.min(maxW / W, maxH / H);
+      canvasRenderScale = Math.min(Math.max(1, cssScale * (window.devicePixelRatio || 1)), 2);
+      canvas.width = Math.round(W * canvasRenderScale);
+      canvas.height = Math.round(H * canvasRenderScale);
+      canvas.style.width = `${Math.round(W * cssScale)}px`;
+      canvas.style.height = `${Math.round(H * cssScale)}px`;
+      canvas.style.aspectRatio = `${W} / ${H}`;
+      canvas.style.maxWidth = "calc(100vw - 12px)";
+      canvas.style.maxHeight = "calc(100vh - 12px)";
+
+      bird.x = isMobileBoss() ? 74 : (W <= 500 ? 105 : Math.round(W * 0.22));
+
+      shopPage = Math.min(shopPage, Math.max(0, getTotalShopPages() - 1));
+    }
+
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+
+    let spawnDistance = 0;
+    let worldTime = 0;
+    let groundOffset = 0;
+    let effectTimer = 0;
+    let afterimageTimer = 0;
+    let flapPulse = 0;
+    let lastTime = 0;
+
+    // ---- Hiệu ứng rung & chớp sáng ----
+    let screenShake = 0;
+    let portalFlash = 0;
+    let transformFlash = 0;
+    let transformFlashColor = "#f97316";
+
+    // ---- Cấu hình Lướt Lượng Tử theo độ khó (Map Trạm Không Gian) ----
+    const HYPER_SETTINGS = {
+      easy:   { timer: 240, speedMult: 1.08, gravityMult: 1.0, flapMult: 1.0, fallMult: 1.0 },
+      normal: { timer: 240, speedMult: 1.12, gravityMult: 1.0, flapMult: 1.0, fallMult: 1.0 },
+      hard:   { timer: 240, speedMult: 1.15, gravityMult: 1.0, flapMult: 1.0, fallMult: 1.0 }
+    };
+
+    // ---- Cơ chế riêng theo Map ----
+    let heavenShield = false;
+    let shieldInvuln = 0;
+    let magnetTimer = 0;
+    let hyperTimer = 0;
+    let updraftSpawnTimer = 180;
+    let meteorSpawnTimer = 240;
+
+    // ---- Biến cơ chế 3 Map mới (Cyberpunk, Rừng Ma Thuật, Thời Không) ----
+    let warpGates = [];
+    let cyberWarpTimer = 0;
+    let cyberWarpPipesLeft = 0;
+    let blackoutCooldown = 900;
+    let blackoutTimer = 0;
+    let magicFruits = [];
+    let shrinkTimer = 0;
+    let timeBubbles = [];
+    let slowMoTimer = 0;
+
+    // ---- Spec Mở rộng Boss Raid, Rừng Ma Thuật, Vương Quốc Thời Không ----
+    function isMobileBoss() { return selectedMode === "bossRaid" && W <= 600; }
+    let floatingTexts = [];
+    let bossRage = 0;
+    let overdriveTimer = 0;
+    let bossShield = false;
+    let shieldOrbs = [];
+    let shieldOrbTimer = 1140;
+    let bounceCaps = [];
+    let rewindCharges = 0;
+    let rewindBubbleCount = 0;
+    let rewindHistory = [];
+    let rewindSampleTimer = 0;
+    let pendulums = [];
+
+    // ---- Trạng thái màn thưởng & Cổng 3 tầng / Siêu Cổng 100 ----
+    let nextBonusScore = BONUS_TRIGGER_SCORE;
+    let bonusPhase = "none";          // "none" | "portal" | "active"
+    let bonusTimer = 0;
+    let bonusMaxDuration = BONUS_DURATION;
+    let portalTimer = 0;
+    let lastFormationIndex = -1;
+    let isJackpotPortal = false;
+    let jackpotMilestone = 100;
+    let portalTiers = ["standard", "magnet", "turbo"];
+    let activeBonusType = "standard";
+    let portalPassed = false;
+    let fireworkTimer = 0;
+
+    // ---- Theo dõi đa chạm cho chuyển dạng 2 ngón ----
+    const activePointers = new Set();
+
+    function getLevel() {
+      return levels[selectedLevel];
+    }
+
+    function getMap() {
+      return maps[selectedMap];
+    }
+
+    function currentPipeSpeed() {
+      const level = getLevel();
+      const progressMetric = selectedMode === "tapGlide" ? tunnelsCleared : score;
+      const bonus = Math.min(
+        progressMetric * level.speedGain,
+        level.maxSpeedBonus
+      );
+
+      let speed = level.baseSpeed + bonus;
+
+      if (selectedMode === "roguelike") {
+        const baseFloorSpeed = level.baseSpeed + bonus + (rogueFloor - 1) * 0.12;
+        speed = baseFloorSpeed * window.RogueCore.computeSpeedMult(rogueStacks, rogueMergedStacks, {
+          goldRushActive: rogueGoldRushTimer > 0,
+          phaseActive: roguePhaseTimer > 0
+        });
+      }
+
+      if (window.RogueCore.isMapMechanicActive(selectedMode)) {
+        if (selectedMap === "abyssalSea") {
+          // Hải lưu tăng giảm tốc độ nhịp nhàng
+          speed *= 1 + Math.sin(worldTime * 0.024) * 0.16;
+        }
+        if (selectedMap === "spaceStation" && hyperTimer > 0) {
+          const hSet = HYPER_SETTINGS[selectedLevel] || HYPER_SETTINGS.normal;
+          speed *= hSet.speedMult;
+        }
+        if (selectedMap === "cyberCity" && cyberWarpPipesLeft > 0) {
+          speed *= 3.4;
+        }
+      }
+
+      return speed;
+    }
+
+    function currentPhysics() {
+      const level = getLevel();
+      const progressMetric = selectedMode === "tapGlide" ? tunnelsCleared : score;
+      const baseSpd = level.baseSpeed + Math.min(progressMetric * level.speedGain, level.maxSpeedBonus);
+      const factor = baseSpd / referenceSpeed;
+
+      let gravityMult = 1.0;
+      let flapMult = 1.0;
+      let fallMult = 1.0;
+
+      if (window.RogueCore.isMapMechanicActive(selectedMode)) {
+        if (selectedMap === "heaven") {
+          gravityMult = 0.88;
+          fallMult = 0.92;
+        } else if (selectedMap === "abyssalSea") {
+          gravityMult = 0.78;
+          flapMult = 0.86;
+          fallMult = 0.78;
+        } else if (selectedMap === "spaceStation" && hyperTimer > 0) {
+          // Lướt lượng tử: quỹ đạo ổn định êm ái theo từng cấp độ
+          const hSet = HYPER_SETTINGS[selectedLevel] || HYPER_SETTINGS.normal;
+          gravityMult = hSet.gravityMult;
+          flapMult = hSet.flapMult;
+          fallMult = hSet.fallMult;
+        }
+      }
+
+      if (selectedMode === "roguelike") {
+        const featherMult = window.RogueCore.computeGravityMult(rogueStacks, rogueMergedStacks);
+        gravityMult *= featherMult;
+        fallMult *= featherMult;
+      }
+
+      return {
+        gravity: baseGravity * factor * factor * gravityMult,
+        flapStrength: baseFlapStrength * factor * flapMult,
+        maxFallSpeed: baseMaxFallSpeed * factor * fallMult
+      };
+    }
+
+    function selectLevel(level) {
+      selectedLevel = level;
+      bestScore = loadBestScore();
+    }
+
+    function selectMap(mapId) {
+      selectedMap = mapId;
+      saveSelectedMap();
+      bestScore = loadBestScore();
+      ambientParticles = [];
+    }
+
+    function cycleMap(dir) {
+      const idx = mapOrder.indexOf(selectedMap);
+      const next = (idx + dir + mapOrder.length) % mapOrder.length;
+      selectMap(mapOrder[next]);
+    }
+
+    function toggleDualForm(forcedSkinId) {
+      let targetSkin = forcedSkinId;
+      if (!targetSkin) {
+        const regularPages = getRegularShopPages();
+        if (state === "shop" && shopPage >= regularPages) {
+          targetSkin = specialSkins[shopPage - regularPages];
+        } else if (skins[equippedSkin]?.dualForm) {
+          targetSkin = equippedSkin;
+        }
+      }
+
+      if (!targetSkin || !skins[targetSkin]?.dualForm) return;
+
+      const panelX = Math.round(W / 2 - 210);
+      const fx = state === "menu" ? panelX + 210 : state === "shop" ? W / 2 : bird.x;
+      const fy = state === "menu" ? 514 : state === "shop" ? 285 : bird.y;
+
+      if (targetSkin === "immortalPhoenix") {
+        skinForms.immortalPhoenix = skinForms.immortalPhoenix === "solar" ? "azure" : "solar";
+        phoenixForm = skinForms.immortalPhoenix;
+        saveSkinForms();
+        savePhoenixForm();
+        screenShake = 8;
+        const c1 = phoenixForm === "solar" ? "#f97316" : "#38bdf8";
+        const c2 = phoenixForm === "solar" ? "#fde047" : "#e0f2fe";
+        transformFlash = 1.0;
+        transformFlashColor = c1;
+
+        particles.push({
+          x: fx - 4, y: fy,
+          vx: -1.2, vy: 0,
+          life: 28, maxLife: 28,
+          color: c1, subColor: c2,
+          kind: "phoenixWingBurst", size: 1.35
+        });
+        particles.push({
+          x: fx, y: fy, vx: 0, vy: 0,
+          life: 20, maxLife: 20, color: c1, kind: "shockwave", size: 14
+        });
+        particles.push({
+          x: fx, y: fy, vx: 0, vy: 0,
+          life: 26, maxLife: 26, color: c2, kind: "shockwave", size: 24
+        });
+        for (let i = 0; i < 20; i++) {
+          const a = (i / 20) * Math.PI * 2;
+          const spd = 2.6 + Math.random() * 2.2;
+          const swirlAng = a + 0.35;
+          particles.push({
+            x: fx, y: fy,
+            vx: Math.cos(swirlAng) * spd,
+            vy: Math.sin(swirlAng) * spd,
+            life: 30 + Math.random() * 12,
+            maxLife: 42,
+            color: i % 2 === 0 ? c1 : c2,
+            kind: i % 3 === 0 ? "star" : "feather",
+            size: i % 3 === 0 ? 4.5 : 5.8
+          });
+        }
+      } else if (targetSkin === "symbioteWeaver") {
+        skinForms.symbioteWeaver = skinForms.symbioteWeaver === "spider" ? "venom" : "spider";
+        saveSkinForms();
+        screenShake = 8;
+        const isVenom = skinForms.symbioteWeaver === "venom";
+        const c1 = isVenom ? "#7e22ce" : "#dc2626";
+        const c2 = isVenom ? "#0f172a" : "#ffffff";
+        transformFlash = 1.0;
+        transformFlashColor = c1;
+
+        particles.push({
+          x: fx, y: fy, vx: 0, vy: 0,
+          life: 22, maxLife: 22, color: c1, kind: "shockwave", size: 16
+        });
+        particles.push({
+          x: fx, y: fy, vx: 0, vy: 0,
+          life: 28, maxLife: 28, color: c2, kind: "shockwave", size: 26
+        });
+        if (isVenom) {
+          particles.push({
+            x: fx - 6, y: fy, vx: -1.5, vy: 0,
+            life: 28, maxLife: 28, color: "#7e22ce", subColor: "#0f172a",
+            kind: "symbioteLash", size: 1.4
+          });
+          for (let i = 0; i < 18; i++) {
+            const a = (i / 18) * Math.PI * 2;
+            const spd = 2.5 + Math.random() * 2.5;
+            particles.push({
+              x: fx, y: fy,
+              vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
+              life: 26 + Math.random() * 12, maxLife: 38,
+              color: i % 2 === 0 ? "#a855f7" : "#3b0764",
+              kind: "wisp", size: 5.5
+            });
+          }
+        } else {
+          particles.push({
+            x: fx - 4, y: fy, vx: -1.2, vy: 0,
+            life: 28, maxLife: 28, color: "#ffffff", subColor: "#dc2626",
+            kind: "webBurst", size: 1.3
+          });
+          for (let i = 0; i < 18; i++) {
+            const a = (i / 18) * Math.PI * 2;
+            const spd = 2.5 + Math.random() * 2.2;
+            particles.push({
+              x: fx, y: fy,
+              vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
+              life: 26 + Math.random() * 10, maxLife: 36,
+              color: i % 3 === 0 ? "#ffffff" : (i % 3 === 1 ? "#dc2626" : "#2563eb"),
+              kind: "star", size: 4.5
+            });
+          }
+        }
+      } else if (targetSkin === "bladeSovereign") {
+        skinForms.bladeSovereign = skinForms.bladeSovereign === "divine" ? "abyssal" : "divine";
+        saveSkinForms();
+        screenShake = 8;
+        const isAbyssal = skinForms.bladeSovereign === "abyssal";
+        const c1 = isAbyssal ? "#b91c1c" : "#eab308";
+        const c2 = isAbyssal ? "#18181b" : "#fef08a";
+        transformFlash = 1.0;
+        transformFlashColor = c1;
+
+        particles.push({
+          x: fx, y: fy, vx: 0, vy: 0,
+          life: 22, maxLife: 22, color: c1, kind: "shockwave", size: 16
+        });
+        particles.push({
+          x: fx, y: fy, vx: 0, vy: 0,
+          life: 28, maxLife: 28, color: c2, kind: "shockwave", size: 26
+        });
+
+        if (isAbyssal) {
+          for (let k = -1; k <= 1; k++) {
+            particles.push({
+              x: fx + 10, y: fy + k * 14,
+              vx: 5.5, vy: k * 1.0,
+              life: 24, maxLife: 24,
+              color: k === 0 ? "#dc2626" : "#7f1d1d",
+              kind: "slash", size: 26
+            });
+          }
+          for (let i = 0; i < 18; i++) {
+            const a = (i / 18) * Math.PI * 2;
+            const spd = 2.4 + Math.random() * 2.4;
+            particles.push({
+              x: fx, y: fy,
+              vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
+              life: 24 + Math.random() * 12, maxLife: 36,
+              color: i % 2 === 0 ? "#ef4444" : "#18181b",
+              kind: "ember", size: 5.0
+            });
+          }
+        } else {
+          particles.push({
+            x: fx + 10, y: fy,
+            vx: 5.2, vy: 0,
+            life: 24, maxLife: 24,
+            color: "#eab308", subColor: "#ffffff",
+            kind: "bladeCross", size: 22
+          });
+          for (let i = 0; i < 18; i++) {
+            const a = (i / 18) * Math.PI * 2;
+            const spd = 2.6 + Math.random() * 2.2;
+            particles.push({
+              x: fx, y: fy,
+              vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
+              life: 26 + Math.random() * 10, maxLife: 36,
+              color: i % 2 === 0 ? "#fde047" : "#ffffff",
+              kind: "royal", size: 5.0
+            });
+          }
+        }
+      } else if (targetSkin === "pixelOverlord") {
+        const curIdx = PIXEL_ERAS.indexOf(skinForms.pixelOverlord || "8bit");
+        skinForms.pixelOverlord = PIXEL_ERAS[(curIdx + 1) % PIXEL_ERAS.length];
+        pixelEraTimer = 0;
+        saveSkinForms();
+        if (state === "playing") {
+          screenShake = 6;
+        }
+        const eraCfg = PIXEL_ERA_CONFIG[skinForms.pixelOverlord];
+        transformFlash = 0.8;
+        transformFlashColor = eraCfg.body1;
+
+        particles.push({
+          x: fx, y: fy, vx: 0, vy: 0,
+          life: 24, maxLife: 24, color: eraCfg.body1, kind: "pixelShockwave", size: 18
+        });
+
+        const pColors = [eraCfg.body1, eraCfg.body2];
+        for (let i = 0; i < 14; i++) {
+          const a = (i / 14) * Math.PI * 2;
+          const spd = 2.0 + Math.random() * 2.2;
+          particles.push({
+            x: fx, y: fy,
+            vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
+            life: 24 + Math.random() * 12, maxLife: 36,
+            color: pColors[i % pColors.length],
+            kind: "pixel", size: 4
+          });
+        }
+      }
+    }
+
+    function togglePhoenixForm() {
+      toggleDualForm("immortalPhoenix");
+    }
+
+    function triggerSkinFlapSkill() {
+      flapPulse = 1.0;
+      const id = equippedSkin;
+
+      if (id === "shadowDragon") {
+        for (let i = 0; i < 10; i++) {
+          const ang = -0.8 + (i / 9) * 1.6;
+          particles.push({
+            x: bird.x, y: bird.y,
+            vx: -Math.cos(ang) * 3.8, vy: Math.sin(ang) * 3.8,
+            life: 24, maxLife: 24,
+            color: i % 2 === 0 ? "#c084fc" : "#f43f5e",
+            kind: "wisp", size: 5.5
+          });
+        }
+      } else if (id === "thunderGod") {
+        particles.push({
+          x: bird.x, y: bird.y, vx: 0, vy: 0,
+          life: 18, maxLife: 18, color: "#38bdf8", kind: "shockwave", size: 14
+        });
+        for (let i = 0; i < 6; i++) {
+          particles.push({
+            x: bird.x + (Math.random() - 0.5) * 40,
+            y: bird.y - 50 + i * 20,
+            vx: (Math.random() - 0.5) * 2, vy: 0,
+            life: 16, maxLife: 16, color: "#fef08a", kind: "bolt", size: 11
+          });
+        }
+      } else if (id === "nebulaPhoenix") {
+        for (let i = 0; i < 12; i++) {
+          const a = (i / 12) * Math.PI * 2;
+          particles.push({
+            x: bird.x, y: bird.y,
+            vx: Math.cos(a) * 3.2, vy: Math.sin(a) * 3.2,
+            life: 26, maxLife: 26,
+            color: i % 2 === 0 ? "#2dd4bf" : "#f43f5e",
+            kind: "star", size: 4.5
+          });
+        }
+      } else if (id === "bloodMoon") {
+        particles.push({
+          x: bird.x + 16, y: bird.y,
+          vx: 5.8, vy: 0,
+          life: 24, maxLife: 24,
+          color: "#fb7185", kind: "slash", size: 22
+        });
+      } else if (id === "mechaTitan") {
+        for (let i = 0; i < 12; i++) {
+          particles.push({
+            x: bird.x - 18, y: bird.y + (Math.random() - 0.5) * 10,
+            vx: -5.5 - Math.random() * 2.5, vy: (Math.random() - 0.5) * 2.2,
+            life: 20, maxLife: 20,
+            color: i % 2 === 0 ? "#38bdf8" : "#f59e0b",
+            kind: "pixel", size: 5.5
+          });
+        }
+      } else if (id === "cosmicSovereign") {
+        particles.push({
+          x: bird.x, y: bird.y, vx: 0, vy: 0,
+          life: 24, maxLife: 24, color: "#ffe66d", kind: "shockwave", size: 16
+        });
+        makeParticles(bird.x, bird.y, "#ffffff", "royal", 10);
+      } else if (id === "voidSingularity") {
+        particles.push({
+          x: bird.x, y: bird.y, vx: 0, vy: 0,
+          life: 22, maxLife: 22, color: "#a855f7", kind: "implosion", size: 44
+        });
+        makeParticles(bird.x, bird.y, "#f97316", "star", 10);
+      } else if (id === "celestialDragon") {
+        particles.push({
+          x: bird.x + 24, y: bird.y, vx: 4.5, vy: 0,
+          life: 24, maxLife: 24, color: "#34d399", kind: "shockwave", size: 12
+        });
+        makeParticles(bird.x + 20, bird.y, "#fde047", "royal", 10);
+      } else if (id === "archangelSeraph") {
+        particles.push({
+          x: bird.x, y: bird.y, vx: 0, vy: 0,
+          life: 24, maxLife: 24, color: "#fef08a", kind: "shockwave", size: 18
+        });
+        makeParticles(bird.x, bird.y, "#ffffff", "feather", 12);
+      } else if (id === "abyssalOverlord") {
+        particles.push({
+          x: bird.x, y: bird.y, vx: 0, vy: 0,
+          life: 22, maxLife: 22, color: "#ef4444", kind: "shockwave", size: 16
+        });
+        makeParticles(bird.x, bird.y, "#f97316", "ember", 12);
+      } else if (id === "quantumGlitch") {
+        for (let i = 0; i < 10; i++) {
+          particles.push({
+            x: bird.x + (Math.random() - 0.5) * 44,
+            y: bird.y + (Math.random() - 0.5) * 44,
+            vx: (Math.random() - 0.5) * 3,
+            vy: (Math.random() - 0.5) * 3,
+            life: 18, maxLife: 18,
+            color: i % 2 === 0 ? "#22d3ee" : "#e879f9",
+            kind: "pixel", size: 6
+          });
+        }
+      } else if (id === "chronosEternal") {
+        particles.push({
+          x: bird.x, y: bird.y, vx: 0, vy: 0,
+          life: 28, maxLife: 28, color: "#fbbf24", kind: "timeRing", size: 18
+        });
+        makeParticles(bird.x, bird.y, "#38bdf8", "royal", 12);
+      } else if (id === "genesisPrimordial") {
+        particles.push({
+          x: bird.x, y: bird.y, vx: 0, vy: 0,
+          life: 24, maxLife: 24, color: "#ffffff", kind: "shockwave", size: 16
+        });
+        const elemColors = ["#ef4444", "#38bdf8", "#34d399", "#f59e0b", "#a855f7", "#fef08a"];
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2 + worldTime * 0.1;
+          particles.push({
+            x: bird.x, y: bird.y,
+            vx: Math.cos(a) * 4.5, vy: Math.sin(a) * 4.5,
+            life: 24, maxLife: 24,
+            color: elemColors[i], kind: "royal", size: 5.5
+          });
+        }
+      } else if (id === "immortalPhoenix") {
+        // Đôi cánh phượng hoàng 2 lớp xòe về phía sau + 2 sóng đồng tâm + chùm 6-8 lông vũ quạt sau
+        const isAzure = phoenixForm === "azure";
+        const mainColor = isAzure ? "#38bdf8" : "#f97316";
+        const subColor = isAzure ? "#e0f2fe" : "#fde047";
+
+        particles.push({
+          x: bird.x - 8, y: bird.y,
+          vx: -1.5, vy: 0,
+          life: 26, maxLife: 26,
+          color: mainColor, subColor,
+          kind: "phoenixWingBurst", size: 1.0
+        });
+
+        // 2 vòng sóng đồng tâm (lớn + nhỏ)
+        particles.push({
+          x: bird.x - 4, y: bird.y, vx: 0, vy: 0,
+          life: 18, maxLife: 18, color: subColor, kind: "shockwave", size: 12
+        });
+        particles.push({
+          x: bird.x - 4, y: bird.y, vx: 0, vy: 0,
+          life: 24, maxLife: 24, color: mainColor, kind: "shockwave", size: 22
+        });
+
+        // Chùm 6-8 lông vũ tỏa hình quạt phía sau
+        const featherCount = 7;
+        for (let i = 0; i < featherCount; i++) {
+          const fanAng = Math.PI - 0.65 + (i / (featherCount - 1)) * 1.3;
+          const spd = 2.0 + Math.random() * 2.2;
+          particles.push({
+            x: bird.x - 12,
+            y: bird.y,
+            vx: Math.cos(fanAng) * spd,
+            vy: Math.sin(fanAng) * spd,
+            life: 26 + Math.random() * 12,
+            maxLife: 38,
+            color: i % 2 === 0 ? mainColor : subColor,
+            kind: "feather",
+            size: 5.2 + Math.random() * 1.8
+          });
+        }
+      } else if (id === "symbioteWeaver") {
+        const isVenom = skinForms.symbioteWeaver === "venom";
+        if (isVenom) {
+          particles.push({
+            x: bird.x - 10, y: bird.y,
+            vx: -2.2, vy: 0,
+            life: 24, maxLife: 24,
+            color: "#7e22ce", subColor: "#0f172a",
+            kind: "symbioteLash", size: 1.15
+          });
+          particles.push({
+            x: bird.x - 4, y: bird.y, vx: 0, vy: 0,
+            life: 18, maxLife: 18, color: "#581c87", kind: "shockwave", size: 14
+          });
+          for (let i = 0; i < 8; i++) {
+            const spd = 2.4 + Math.random() * 2.2;
+            const a = Math.PI - 0.7 + (i / 7) * 1.4;
+            particles.push({
+              x: bird.x - 10, y: bird.y,
+              vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
+              life: 22 + Math.random() * 10, maxLife: 32,
+              color: i % 2 === 0 ? "#9333ea" : "#18181b",
+              kind: "wisp", size: 5.2
+            });
+          }
+        } else {
+          particles.push({
+            x: bird.x - 8, y: bird.y,
+            vx: -1.6, vy: 0,
+            life: 24, maxLife: 24,
+            color: "#ffffff", subColor: "#dc2626",
+            kind: "webBurst", size: 1.1
+          });
+          particles.push({
+            x: bird.x - 4, y: bird.y, vx: 0, vy: 0,
+            life: 18, maxLife: 18, color: "#ffffff", kind: "shockwave", size: 14
+          });
+          for (let i = 0; i < 8; i++) {
+            const spd = 2.2 + Math.random() * 2.0;
+            const a = Math.PI - 0.65 + (i / 7) * 1.3;
+            particles.push({
+              x: bird.x - 10, y: bird.y,
+              vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
+              life: 22 + Math.random() * 10, maxLife: 32,
+              color: i % 3 === 0 ? "#ffffff" : (i % 3 === 1 ? "#dc2626" : "#2563eb"),
+              kind: "star", size: 4.2
+            });
+          }
+        }
+      } else if (id === "oceanEmperor") {
+        particles.push({
+          x: bird.x, y: bird.y, vx: 0, vy: 0,
+          life: 18, maxLife: 18, color: "#38bdf8", kind: "shockwave", size: 16
+        });
+        for (let i = 0; i < 8; i++) {
+          particles.push({
+            x: bird.x - 12, y: bird.y + (Math.random() - 0.5) * 12,
+            vx: -2.8 - Math.random() * 2.5, vy: (Math.random() - 0.5) * 2.2,
+            life: 24, maxLife: 24, color: "#38bdf8", kind: "bubble", size: 3.5 + Math.random() * 2
+          });
+        }
+      } else if (id === "frostMonarch") {
+        particles.push({
+          x: bird.x, y: bird.y, vx: 0, vy: 0,
+          life: 18, maxLife: 18, color: "#bae6fd", kind: "shockwave", size: 16
+        });
+        for (let i = 0; i < 10; i++) {
+          const a = (i / 10) * Math.PI * 2;
+          particles.push({
+            x: bird.x, y: bird.y,
+            vx: Math.cos(a) * 3.2, vy: Math.sin(a) * 3.2,
+            life: 24, maxLife: 24, color: "#e0f2fe", kind: "snowflake", size: 4.5
+          });
+        }
+      } else if (id === "cyberSamurai") {
+        particles.push({
+          x: bird.x + 18, y: bird.y, vx: 4.5, vy: 0,
+          life: 16, maxLife: 16, color: "#f472b6", kind: "slash", size: 22
+        });
+        for (let i = 0; i < 8; i++) {
+          particles.push({
+            x: bird.x - 10, y: bird.y + (Math.random() - 0.5) * 14,
+            vx: -2.5 - Math.random() * 2.2, vy: (Math.random() - 0.5) * 2.4,
+            life: 26, maxLife: 26, color: Math.random() < 0.5 ? "#f472b6" : "#ffffff", kind: "leaf", size: 4
+          });
+        }
+      } else if (id === "pharaohRa") {
+        particles.push({
+          x: bird.x, y: bird.y, vx: 0, vy: 0,
+          life: 18, maxLife: 18, color: "#f59e0b", kind: "shockwave", size: 16
+        });
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2;
+          particles.push({
+            x: bird.x, y: bird.y,
+            vx: Math.cos(a) * 3.4, vy: Math.sin(a) * 3.4,
+            life: 20, maxLife: 20, color: "#fde047", kind: "spark", size: 4
+          });
+        }
+      } else if (id === "sylvanQueen") {
+        particles.push({
+          x: bird.x, y: bird.y, vx: 0, vy: 0,
+          life: 18, maxLife: 18, color: "#10b981", kind: "shockwave", size: 16
+        });
+        for (let i = 0; i < 10; i++) {
+          const a = (i / 10) * Math.PI * 2;
+          particles.push({
+            x: bird.x, y: bird.y,
+            vx: Math.cos(a) * 2.8, vy: Math.sin(a) * 2.8,
+            life: 24, maxLife: 24,
+            color: i % 2 === 0 ? "#6ee7b7" : "#f472b6",
+            kind: i % 2 === 0 ? "leaf" : "star", size: 4
+          });
+        }
+      } else if (id === "stormLeviathan") {
+        particles.push({
+          x: bird.x, y: bird.y, vx: 0, vy: 0,
+          life: 18, maxLife: 18, color: "#2dd4bf", kind: "shockwave", size: 18
+        });
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2;
+          particles.push({
+            x: bird.x, y: bird.y,
+            vx: Math.cos(a) * 4.2, vy: Math.sin(a) * 4.2,
+            life: 16, maxLife: 16, color: "#38bdf8", kind: "bolt", size: 12
+          });
+        }
+      } else if (id === "eclipseReaper") {
+        particles.push({
+          x: bird.x, y: bird.y, vx: 0, vy: 0,
+          life: 20, maxLife: 20, color: "#0f172a", kind: "implosion", size: 24
+        });
+        particles.push({
+          x: bird.x + 14, y: bird.y - 8, vx: 4.8, vy: -1.2,
+          life: 16, maxLife: 16, color: "#38bdf8", kind: "slash", size: 20
+        });
+        particles.push({
+          x: bird.x + 14, y: bird.y + 8, vx: 4.8, vy: 1.2,
+          life: 16, maxLife: 16, color: "#7dd3fc", kind: "slash", size: 20
+        });
+      } else if (id === "astralMecha") {
+        particles.push({
+          x: bird.x, y: bird.y, vx: 0, vy: 0,
+          life: 18, maxLife: 18, color: "#38bdf8", kind: "shockwave", size: 16
+        });
+        for (let i = 0; i < 12; i++) {
+          particles.push({
+            x: bird.x - 14, y: bird.y + (Math.random() - 0.5) * 14,
+            vx: -3.5 - Math.random() * 3.5, vy: (Math.random() - 0.5) * 2.4,
+            life: 20, maxLife: 20,
+            color: Math.random() < 0.6 ? "#38bdf8" : "#fbbf24",
+            kind: "pixel", size: 3.2
+          });
+        }
+      } else if (id === "sacredQilin") {
+        particles.push({
+          x: bird.x, y: bird.y, vx: 0, vy: 0,
+          life: 18, maxLife: 18, color: "#10b981", kind: "shockwave", size: 18
+        });
+        const qilinColors = ["#fde047", "#38bdf8", "#f472b6", "#10b981", "#fb923c"];
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2;
+          particles.push({
+            x: bird.x, y: bird.y,
+            vx: Math.cos(a) * 3.4, vy: Math.sin(a) * 3.4,
+            life: 24, maxLife: 24,
+            color: qilinColors[i % qilinColors.length],
+            kind: "star", size: 4.5
+          });
+        }
+      } else if (id === "celestialMaestro") {
+        particles.push({
+          x: bird.x, y: bird.y, vx: 0, vy: 0,
+          life: 16, maxLife: 16, color: "#fde047", kind: "shockwave", size: 14
+        });
+        particles.push({
+          x: bird.x, y: bird.y, vx: 0, vy: 0,
+          life: 24, maxLife: 24, color: "#c084fc", kind: "shockwave", size: 26
+        });
+        const notes = ["♪", "♫", "𝄞", "♩"];
+        for (let i = 0; i < 4; i++) {
+          const a = (i / 4) * Math.PI * 2 + 0.4;
+          particles.push({
+            x: bird.x, y: bird.y,
+            vx: Math.cos(a) * 2.8, vy: Math.sin(a) * 2.8,
+            life: 28, maxLife: 28, color: "#fde047", kind: "glyph", text: notes[i], size: 18
+          });
+        }
+      } else if (id === "bladeSovereign") {
+        const isAbyssal = skinForms.bladeSovereign === "abyssal";
+        if (isAbyssal) {
+          for (let k = -1; k <= 1; k++) {
+            particles.push({
+              x: bird.x + 14, y: bird.y + k * 12,
+              vx: 5.8, vy: k * 0.7,
+              life: 22, maxLife: 22,
+              color: k === 0 ? "#dc2626" : "#7f1d1d",
+              kind: "slash", size: 24
+            });
+          }
+          particles.push({
+            x: bird.x, y: bird.y, vx: 0, vy: 0,
+            life: 20, maxLife: 20, color: "#ef4444", kind: "shockwave", size: 18
+          });
+          makeParticles(bird.x, bird.y, "#ef4444", "ember", 8);
+        } else {
+          particles.push({
+            x: bird.x + 12, y: bird.y,
+            vx: 5.2, vy: 0,
+            life: 22, maxLife: 22,
+            color: "#eab308", subColor: "#ffffff",
+            kind: "bladeCross", size: 20
+          });
+          particles.push({
+            x: bird.x + 4, y: bird.y, vx: 0, vy: 0,
+            life: 18, maxLife: 18, color: "#fef08a", kind: "shockwave", size: 16
+          });
+          for (let i = 0; i < 8; i++) {
+            particles.push({
+              x: bird.x + 8, y: bird.y + (Math.random() - 0.5) * 16,
+              vx: 3.5 + Math.random() * 2, vy: (Math.random() - 0.5) * 2,
+              life: 18, maxLife: 18,
+              color: i % 2 === 0 ? "#fde047" : "#ffffff",
+              kind: "royal", size: 4.5
+            });
+          }
+        }
+      } else if (id === "pixelOverlord") {
+        const curEra = skinForms.pixelOverlord || "8bit";
+        let pColors = ["#9bbc0f", "#306230"];
+        let swColor = "#9bbc0f";
+        if (curEra === "16bit") {
+          pColors = ["#fde047", "#dc2626"];
+          swColor = "#fde047";
+        } else if (curEra === "neon") {
+          pColors = ["#00f5d4", "#ff2a85"];
+          swColor = "#ff2a85";
+        } else if (curEra === "glitch") {
+          pColors = ["#ff0055", "#00ffcc", "#ffffff"];
+          swColor = "#00ffcc";
+        }
+
+        particles.push({
+          x: bird.x, y: bird.y, vx: 0, vy: 0,
+          life: 18, maxLife: 18, color: swColor, kind: "pixelShockwave", size: 14
+        });
+        if (curEra === "neon") {
+          particles.push({
+            x: bird.x, y: bird.y, vx: 0, vy: 0,
+            life: 22, maxLife: 22, color: "#00f5d4", kind: "pixelShockwave", size: 22
+          });
+        }
+
+        const count = 7;
+        for (let i = 0; i < count; i++) {
+          const ang = Math.PI - 0.6 + (i / (count - 1)) * 1.2;
+          const spd = 2.2 + Math.random() * 2.0;
+          let vx = Math.cos(ang) * spd;
+          let vy = Math.sin(ang) * spd;
+          if (curEra === "glitch" && i % 2 === 0) {
+            vx += (Math.random() - 0.5) * 2;
+            vy += (Math.random() - 0.5) * 2;
+          }
+          particles.push({
+            x: bird.x - 8, y: bird.y + (Math.random() - 0.5) * 12,
+            vx, vy,
+            life: 18 + Math.random() * 8, maxLife: 26,
+            color: pColors[i % pColors.length],
+            kind: "pixel", size: 3.5
+          });
+        }
+      }
+    }
+
+    function flap() {
+      const p = currentPhysics();
+      bird.velocity = selectedMode === "tapGlide" ? p.flapStrength * 0.88 : p.flapStrength;
+      triggerSkinFlapSkill();
+
+      if (selectedMode === "roguelike" && getRogueLv("ghostTrail") > 0) {
+        const lv = getRogueLv("ghostTrail");
+        const orbLife = lv >= 2 ? 150 : 90;
+        if (rogueGhostOrbs.length >= 16) rogueGhostOrbs.shift();
+        rogueGhostOrbs.push({
+          x: bird.x - 10,
+          y: bird.y,
+          life: orbLife,
+          maxLife: orbLife,
+          radius: 18
+        });
+        if (getRogueLv("mythicShadowLegion") > 0) {
+          if (rogueCloneAlive) {
+            rogueGhostOrbs.push({
+              x: bird.x - 10,
+              y: rogueCloneY,
+              life: orbLife,
+              maxLife: orbLife,
+              radius: 18
+            });
+          }
+          if (rogueClone2Alive) {
+            rogueGhostOrbs.push({
+              x: bird.x - 10,
+              y: rogueClone2Y,
+              life: orbLife,
+              maxLife: orbLife,
+              radius: 18
+            });
+          }
+        }
+      }
+
+      // Giật mình tản đàn khi vỗ cánh ở Map Đáy Đại Dương
+      if (window.RogueCore.isMapMechanicActive(selectedMode) && selectedMap === "abyssalSea" && fishList.length > 0) {
+        for (const f of fishList) {
+          const dx = f.x - bird.x;
+          const dy = f.y - bird.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 95) {
+            const angle = dist < 1 ? Math.random() * Math.PI * 2 : 0;
+            const nx = dist < 1 ? Math.cos(angle) : dx / dist;
+            const ny = dist < 1 ? Math.sin(angle) : dy / dist;
+            const push = (1 - dist / 95) * 6.5 + 2.0;
+            f.scatterVx += nx * push;
+            f.scatterVy += ny * push * 1.15;
+          }
+        }
+      }
+    }
+
+    function spawnBoss(round = 1) {
+      bossRound = round;
+      const typeIndex = (round - 1) % BOSS_TYPES.length;
+      const typeConfig = BOSS_TYPES[typeIndex];
+      const hpMultiplier = Math.pow(1.35, round - 1);
+      const maxHp = Math.round(typeConfig.baseHp * hpMultiplier);
+      const targetX = W > 600 ? W - 135 : W - 62;
+      const entryX = W + 110;
+
+      boss = {
+        type: typeConfig.id,
+        name: typeConfig.name,
+        round: round,
+        hp: maxHp,
+        maxHp: maxHp,
+        targetX: targetX,
+        entryX: entryX,
+        hitFlash: 0,
+        recoilX: 0,
+        deathTimer: 0,
+        jawOpen: 0,
+        chargeTimer: 0,
+        turretAngle: Math.PI,
+        laserPhase: 0,
+        x: entryX,
+        baseY: 280,
+        y: 280,
+        radius: W <= 600 ? 36 : 44,
+        defeated: false,
+        stunTimer: 0,
+        skillCooldown: 90,
+        skillStep: 0,
+        laserWarnTimer: 0,
+        laserActiveTimer: 0,
+        laserY: 280,
+        rifts: [],
+        hazards: [],
+        supernovaTimer: 0,
+        windPushTimer: 0,
+        chronoWave2Timer: 0,
+        webDebuff: 0,
+        isChargingFireball: false,
+        castAnimTimer: 0,     // Hoạt ảnh lấy đà cơ thể trước khi ra chiêu (18..24 frames)
+        clawWavesLeft: 0,     // Số vệt Nhật Thực Hỏa Trảo còn lại (solarEmperor)
+        clawWaveTimer: 0      // Khoảng nghỉ 22 frames giữa các vệt Hỏa Trảo
+      };
+    }
+
+    function devKillCurrentBoss() {
+      if (!devMode || state !== "playing" || selectedMode !== "bossRaid" || !boss || boss.defeated) return;
+      boss.hp = 0;
+      boss.defeated = true;
+      boss.deathTimer = 36;
+      bossDefeatedTimer = 90;
+      bossProjectiles = [];
+      boss.rifts = [];
+      boss.hazards = [];
+      boss.supernovaTimer = 0;
+      boss.windPushTimer = 0;
+      boss.chronoWave2Timer = 0;
+      boss.laserWarnTimer = 0;
+      boss.laserActiveTimer = 0;
+      boss.isChargingFireball = false;
+      boss.chargeTimer = 0;
+      boss.jawOpen = 0;
+      boss.castAnimTimer = 0;
+      boss.clawWavesLeft = 0;
+      boss.clawWaveTimer = 0;
+      screenShake = 14;
+      score += 1;
+      wallet += 30;
+      saveCollection();
+      if (score > bestScore) {
+        bestScore = score;
+        saveBestScore();
+      }
+      if (score > allTimeBest) {
+        allTimeBest = score;
+        saveAllTimeBest();
+        checkAchievementUnlocks();
+      }
+
+      makeParticles(boss.x, boss.y, boss.color || "#ef4444", "spark", 20);
+      makeParticles(boss.x, boss.y, "#fde047", "star", 16);
+      makeParticles(boss.x, boss.y, "#ffffff", "pixel", 18);
+      particles.push({
+        x: boss.x, y: boss.y, vx: 0, vy: 0,
+        life: 30, maxLife: 30,
+        color: "#f59e0b", kind: "shockwave", size: 24
+      });
+      floatingTexts.push({ x: boss.x, y: boss.y - 20, text: "⚡ DEV KILL!", color: "#fde047", life: 50, maxLife: 50, vy: -1.2 });
+    }
+
+    function spawnTunnel(customX, isFirst = false) {
+      const cfg = TUNNEL_SETTINGS[selectedLevel] || TUNNEL_SETTINGS.normal;
+      const tLen = Math.round(cfg.minLen + Math.random() * (cfg.maxLen - cfg.minLen));
+      const minY = 95;
+      const maxY = groundY - cfg.gap - 95;
+      const lastTunnel = tunnels[tunnels.length - 1];
+
+      let gapY;
+      if (isFirst || !lastTunnel) {
+        const centered = bird.y - cfg.gap / 2 + (Math.random() - 0.5) * 60;
+        gapY = Math.round(Math.max(minY, Math.min(maxY, centered)));
+      } else {
+        const minClampedY = Math.max(minY, lastTunnel.gapY - cfg.maxDeltaY);
+        const maxClampedY = Math.min(maxY, lastTunnel.gapY + cfg.maxDeltaY);
+        gapY = Math.round(minClampedY + Math.random() * (maxClampedY - minClampedY));
+      }
+
+      const spawnX = customX !== undefined ? customX : W + 50;
+      const nextGap = Math.round(cfg.nextGapMin + Math.random() * (cfg.nextGapMax - cfg.nextGapMin));
+      const numRings = tLen > 320 ? 3 : 2;
+
+      const tunnel = {
+        x: spawnX,
+        length: tLen,
+        gapY: gapY,
+        gap: cfg.gap,
+        nextGap: nextGap,
+        scored: false,
+        totalRings: numRings,
+        collectedRings: 0
+      };
+      tunnels.push(tunnel);
+
+      // 2–3 Vòng Năng Lượng Trong Hầm
+      for (let i = 0; i < numRings; i++) {
+        const ringX = tunnel.x + (i + 1) * (tLen / (numRings + 1));
+        const ringY = gapY + cfg.gap / 2;
+        tunnelRings.push({
+          x: ringX,
+          y: ringY,
+          radius: 12,
+          tunnel: tunnel,
+          collected: false
+        });
+      }
+
+      // Luồng Gió Xoáy Giữa Hầm Trước & Hầm Mới (hướng hỗ trợ theo chênh lệch độ cao)
+      if (lastTunnel && !isFirst) {
+        const corridorStart = lastTunnel.x + lastTunnel.length;
+        const dy = gapY - lastTunnel.gapY;
+        const dir = dy < -50 ? "up" : (dy > 50 ? "down" : (Math.random() < 0.5 ? "up" : "down"));
+        gusts.push({
+          x: Math.round(corridorStart + (spawnX - corridorStart - 52) / 2),
+          width: 52,
+          dir
+        });
+      }
+    }
+
+    function seedInitialTunnels() {
+      if (selectedMode !== "tapGlide") return;
+      const firstX = Math.round(Math.min(W + 50, bird.x + (W >= 720 ? 340 : 260)));
+      spawnTunnel(firstX, true);
+      while (tunnels.length > 0) {
+        const last = tunnels[tunnels.length - 1];
+        const nextX = last.x + last.length + last.nextGap;
+        if (nextX > W + 50) break;
+        spawnTunnel(nextX, false);
+      }
+    }
+
+    function resetBonusState() {
+      nextBonusScore = BONUS_TRIGGER_SCORE;
+      bonusPhase = "none";
+      bonusTimer = 0;
+      bonusMaxDuration = BONUS_DURATION;
+      portalTimer = 0;
+      isJackpotPortal = false;
+      jackpotMilestone = 100;
+      portalTiers = ["standard", "magnet", "turbo"];
+      activeBonusType = "standard";
+      portalPassed = false;
+      suckedObjects = [];
+      screenShake = 0;
+      portalFlash = 0;
+      transformFlash = 0;
+      fireworkTimer = 0;
+    }
+
+    function startGame(skipBriefing = false) {
+      bird.x = isMobileBoss() ? 74 : (W <= 500 ? 105 : Math.round(W * 0.22));
+      bird.y = 310;
+      bird.velocity = 0;
+      bird.rotation = 0;
+      isPaused = false;
+      deathTimer = 0;
+      hitStopTimer = 0;
+      deathFlash = 0;
+      deathBird = null;
+      deathCause = "impact";
+      pixelEraTimer = 0;
+
+      pipes = [];
+      coins = [];
+      particles = [];
+      afterimages = [];
+      updrafts = [];
+      windRings = [];
+      hyperGates = [];
+      meteors = [];
+      fishList = [];
+      fishSpawnTimer = 420;
+      fishWarnTimer = 0;
+      fishWarnY = 300;
+      score = 0;
+      spawnDistance = 0;
+      effectTimer = 0;
+      afterimageTimer = 0;
+      flapPulse = 0;
+      state = "playing";
+
+      rogueFloor = 1;
+      roguePipesCleared = 0;
+      rogueDraftCards = [];
+      rogueInputLock = 0;
+      rogueRestartLock = 0;
+      rogueHoverCardIndex = -1;
+      roguePreviewMythicId = null;
+      rogueDraftInfoBounds = [];
+      canvas.style.cursor = "default";
+      rogueStacks = {};
+      rogueMergedStacks = {};
+      rogueShieldTimer = 0;
+      rogueBreakerTimer = 0;
+      roguePhaseCount = 0;
+      roguePhaseTimer = 0;
+      roguePhaseMaxTimer = 132;
+      rogueHasRevive = false;
+      rogueHasShield = false;
+      rogueRerollLeft = 1;
+      rogueMidasCount = 0;
+      rogueGhostOrbs = [];
+      rogueCloneY = 352;
+      rogueClone2Y = 268;
+      rogueCloneAlive = true;
+      rogueCloneRespawnTimer = 0;
+      rogueClone2Alive = true;
+      rogueClone2RespawnTimer = 0;
+      rogueGoldRushCount = 0;
+      rogueGoldRushTimer = 0;
+      rogueFreezeHazardTimer = 0;
+      rogueThrownBlades = [];
+      roguePhoenixReviveFloors = 0;
+
+      heavenShield = (selectedMode === "classic" && selectedMap === "heaven");
+      shieldInvuln = 0;
+      magnetTimer = 0;
+      hyperTimer = 0;
+      updraftSpawnTimer = 150;
+      meteorSpawnTimer = 220;
+
+      // Khởi tạo trạng thái Chế độ chơi
+      isHoldingInput = false;
+      holdDuration = 0;
+      boss = null;
+      bossRound = 1;
+      bossDefeatedTimer = 0;
+      bossProjectiles = [];
+      playerProjectiles = [];
+      shockGems = [];
+      cyberWarpTimer = 0;
+      cyberWarpPipesLeft = 0;
+      inspectedRogueCardId = null;
+      playerShootTimer = 72;
+      gemSpawnTimer = 180;
+      if (selectedMode === "bossRaid") {
+        spawnBoss(1);
+      }
+
+      tunnels = [];
+      tunnelRings = [];
+      gusts = [];
+      tunnelsCleared = 0;
+      if (selectedMode === "tapGlide") {
+        seedInitialTunnels();
+      }
+
+      warpGates = [];
+      blackoutCooldown = 900;
+      blackoutTimer = 0;
+      magicFruits = [];
+      shrinkTimer = 0;
+      timeBubbles = [];
+      slowMoTimer = 0;
+      floatingTexts = [];
+      bossRage = 0;
+      overdriveTimer = 0;
+      bossShield = false;
+      shieldOrbs = [];
+      shieldOrbTimer = 1140;
+      bounceCaps = [];
+      rewindCharges = 0;
+      rewindBubbleCount = 0;
+      rewindHistory = [];
+      rewindSampleTimer = 0;
+      pendulums = [];
+
+      resetBonusState();
+      seedInitialPipes();
+      if (!skipBriefing) {
+        state = "ready";
+      } else {
+        state = "playing";
+        flap();
+      }
+    }
+
+    function launchFromReady(isHolding = false) {
+      if (state !== "ready") return;
+      state = "playing";
+      if (selectedMode === "tapGlide" && isHolding) {
+        isHoldingInput = true;
+        holdDuration = 0;
+      }
+      flap();
+    }
+
+    function goHome() {
+      deathTimer = 0;
+      hitStopTimer = 0;
+      deathFlash = 0;
+      deathBird = null;
+      deathCause = "impact";
+      pipes = [];
+      coins = [];
+      particles = [];
+      afterimages = [];
+      updrafts = [];
+      windRings = [];
+      hyperGates = [];
+      meteors = [];
+      fishList = [];
+      fishSpawnTimer = 420;
+      fishWarnTimer = 0;
+      boss = null;
+      bossProjectiles = [];
+      playerProjectiles = [];
+      shockGems = [];
+      cyberWarpTimer = 0;
+      cyberWarpPipesLeft = 0;
+      inspectedRogueCardId = null;
+      tunnels = [];
+      tunnelRings = [];
+      gusts = [];
+      tunnelsCleared = 0;
+      isHoldingInput = false;
+      holdDuration = 0;
+
+      rogueFloor = 1;
+      roguePipesCleared = 0;
+      rogueDraftCards = [];
+      rogueInputLock = 0;
+      rogueRestartLock = 0;
+      rogueHoverCardIndex = -1;
+      roguePreviewMythicId = null;
+      rogueDraftInfoBounds = [];
+      canvas.style.cursor = "default";
+      rogueStacks = {};
+      rogueMergedStacks = {};
+      rogueShieldTimer = 0;
+      rogueBreakerTimer = 0;
+      roguePhaseCount = 0;
+      roguePhaseTimer = 0;
+      roguePhaseMaxTimer = 132;
+      rogueHasRevive = false;
+      rogueHasShield = false;
+      rogueRerollLeft = 1;
+      rogueMidasCount = 0;
+      rogueGhostOrbs = [];
+      rogueCloneY = 352;
+      rogueClone2Y = 268;
+      rogueCloneAlive = true;
+      rogueCloneRespawnTimer = 0;
+      rogueClone2Alive = true;
+      rogueClone2RespawnTimer = 0;
+      rogueGoldRushCount = 0;
+      rogueGoldRushTimer = 0;
+      rogueFreezeHazardTimer = 0;
+      rogueThrownBlades = [];
+      roguePhoenixReviveFloors = 0;
+      state = "menu";
+      bird.x = W <= 500 ? 105 : Math.round(W * 0.22);
+      bird.y = 310;
+      bird.velocity = 0;
+      isPaused = false;
+      heavenShield = false;
+      shieldInvuln = 0;
+      magnetTimer = 0;
+      hyperTimer = 0;
+      warpGates = [];
+      blackoutCooldown = 900;
+      blackoutTimer = 0;
+      magicFruits = [];
+      shrinkTimer = 0;
+      timeBubbles = [];
+      slowMoTimer = 0;
+      floatingTexts = [];
+      bossRage = 0;
+      overdriveTimer = 0;
+      bossShield = false;
+      shieldOrbs = [];
+      shieldOrbTimer = 1140;
+      bounceCaps = [];
+      rewindCharges = 0;
+      rewindBubbleCount = 0;
+      rewindHistory = [];
+      rewindSampleTimer = 0;
+      pendulums = [];
+      resetBonusState();
+    }
+
+    function saveBestScore() {
+      if (devMode) return;
+      try {
+        localStorage.setItem(bestScoreKey(), String(bestScore));
+      } catch {
+        // Bỏ qua.
+      }
+    }
+
+    function syncHighScores(prevScore) {
+      if (score > bestScore) {
+        bestScore = score;
+        saveBestScore();
+      }
+      if (score > allTimeBest) {
+        allTimeBest = score;
+        saveAllTimeBest();
+        checkAchievementUnlocks();
+      }
+      if (window.RogueCore.isMapMechanicActive(selectedMode) && selectedMap === "clockworkRealm" && prevScore !== undefined) {
+        if (Math.floor(score / 15) > Math.floor(prevScore / 15)) {
+          rewindCharges = 1;
+        }
+      }
+    }
+
+    function hitTest(x, y, box) {
+      return (
+        x >= box.x &&
+        x <= box.x + box.w &&
+        y >= box.y &&
+        y <= box.y + box.h
+      );
+    }
+
+    function handlePointer(event) {
+      if (event && event.preventDefault) event.preventDefault();
+      activePointers.add(event.pointerId);
+
+      // Chạm 2 ngón tay cùng lúc -> Đổi dạng Skin 2 Dạng (không bị vỗ cánh nhầm)
+      if (activePointers.size === 2) {
+        toggleDualForm();
+        return;
+      }
+
+      const rect = canvas.getBoundingClientRect();
+      const x = (event.clientX - rect.left) * (W / rect.width);
+      const y = (event.clientY - rect.top) * (H / rect.height);
+
+      if (isPaused) {
+        if (selectedMode === "roguelike") {
+          for (const b of roguePauseCardBounds) {
+            if (hitTest(x, y, b)) {
+              inspectedRogueCardId = b.id;
+              return;
+            }
+          }
+        }
+        if (hitTest(x, y, pauseResumeBtnBounds)) {
+          isPaused = false;
+          inspectedRogueCardId = null;
+          return;
+        }
+        return;
+      }
+
+      if (state === "menu") {
+        const panelX = Math.round(W / 2 - 210);
+
+        // Chọn Chế độ chơi: CỔ ĐIỂN | SĂN BOSS | VƯỢT HẦM | ROGUELIKE
+        if (y >= 186 && y <= 230) {
+          if (x >= panelX + 38 && x < panelX + 120) selectMode("classic");
+          else if (x >= panelX + 125 && x < panelX + 207) selectMode("bossRaid");
+          else if (x >= panelX + 212 && x < panelX + 294) selectMode("tapGlide");
+          else if (x >= panelX + 299 && x <= panelX + 381) selectMode("roguelike");
+          return;
+        }
+
+        // Thanh chọn 5 Bản đồ: ◀ [Thẻ Map] ▶
+        if (hitTest(x, y, { x: panelX + 40, y: 260, w: 48, h: 44 })) {
+          cycleMap(-1);
+          return;
+        }
+        if (hitTest(x, y, { x: panelX + 332, y: 260, w: 48, h: 44 })) {
+          cycleMap(1);
+          return;
+        }
+        if (hitTest(x, y, { x: panelX + 94, y: 260, w: 232, h: 44 })) {
+          cycleMap(1);
+          return;
+        }
+
+        // Chọn Cấp độ
+        if (y >= 332 && y <= 376) {
+          if (x >= panelX + 40 && x < panelX + 146) selectLevel("easy");
+          else if (x >= panelX + 157 && x < panelX + 263) selectLevel("normal");
+          else if (x >= panelX + 274 && x <= panelX + 380) selectLevel("hard");
+          return;
+        }
+
+        if (hitTest(x, y, { x: panelX + 100, y: 394, w: 220, h: 46 })) {
+          startGame();
+          return;
+        }
+
+        if (hitTest(x, y, { x: panelX + 100, y: 448, w: 220, h: 42 })) {
+          shopPage = 0;
+          state = "shop";
+        }
+        return;
+      }
+
+      if (state === "shop") {
+        const isPC = W >= 820;
+        const shopW = isPC ? 780 : W - 32;
+        const shopX = isPC ? Math.round((W - 780) / 2) : 16;
+        const navLeftX = isPC ? shopX + 28 : 32;
+        const navRightX = isPC ? shopX + shopW - 100 : W - 104;
+        const perPage = getSkinsPerPage();
+        const totalPages = getTotalShopPages();
+        const regularPages = getRegularShopPages();
+
+        if (hitTest(x, y, { x: navLeftX, y: 552, w: 72, h: 42 })) {
+          shopPage = (shopPage - 1 + totalPages) % totalPages;
+          return;
+        }
+
+        if (hitTest(x, y, { x: navRightX, y: 552, w: 72, h: 42 })) {
+          shopPage = (shopPage + 1) % totalPages;
+          return;
+        }
+
+        if (hitTest(x, y, { x: Math.round(W / 2 - 110), y: 606, w: 220, h: 48 })) {
+          state = "menu";
+          return;
+        }
+
+        if (shopPage >= regularPages) {
+          const specialSkinId = specialSkins[shopPage - regularPages];
+          const btnW = isPC ? 320 : 272;
+          const btnX = Math.round((W - btnW) / 2);
+
+          // Nút Đổi dạng xem trước (E)
+          if (hitTest(x, y, { x: btnX, y: 414, w: btnW, h: 40 })) {
+            toggleDualForm(specialSkinId);
+            return;
+          }
+          // Nút Mua / Chọn skin
+          if (hitTest(x, y, { x: btnX, y: 466, w: btnW, h: 46 })) {
+            if (ownedSkins.has(specialSkinId)) {
+              equippedSkin = specialSkinId;
+              saveCollection();
+            } else if (!skins[specialSkinId].unlockScore && wallet >= skins[specialSkinId].price) {
+              wallet -= skins[specialSkinId].price;
+              ownedSkins.add(specialSkinId);
+              equippedSkin = specialSkinId;
+              saveCollection();
+            }
+            return;
+          }
+          return;
+        }
+
+        const startIndex = shopPage * perPage;
+        const pageSkins = regularSkins.slice(startIndex, startIndex + perPage);
+
+        if (isPC) {
+          const cardW = 175;
+          const cardH = 160;
+          const colGap = 13;
+          for (let i = 0; i < pageSkins.length; i++) {
+            const col = i % 4;
+            const row = Math.floor(i / 4);
+            const cx = shopX + 20 + col * (cardW + colGap);
+            const cy = 152 + row * (cardH + 18);
+            if (hitTest(x, y, { x: cx, y: cy, w: cardW, h: cardH })) {
+              const id = pageSkins[i];
+              if (ownedSkins.has(id)) {
+                equippedSkin = id;
+                saveCollection();
+              } else if (!skins[id].unlockScore && wallet >= skins[id].price) {
+                wallet -= skins[id].price;
+                ownedSkins.add(id);
+                equippedSkin = id;
+                saveCollection();
+              }
+              return;
+            }
+          }
+        } else {
+          const cardWidth = 181;
+          const cardHeight = 122;
+          const cardXs = [22, 217];
+          const cardYs = [152, 286, 420];
+
+          for (let i = 0; i < pageSkins.length; i++) {
+            const col = i % 2;
+            const row = Math.floor(i / 2);
+            const box = {
+              x: cardXs[col],
+              y: cardYs[row],
+              w: cardWidth,
+              h: cardHeight
+            };
+
+            if (hitTest(x, y, box)) {
+              const id = pageSkins[i];
+              if (ownedSkins.has(id)) {
+                equippedSkin = id;
+                saveCollection();
+              } else if (!skins[id].unlockScore && wallet >= skins[id].price) {
+                wallet -= skins[id].price;
+                ownedSkins.add(id);
+                equippedSkin = id;
+                saveCollection();
+              }
+              return;
+            }
+          }
+        }
+        return;
+      }
+
+      const homeButton = { x: 16, y: 14, w: 56, h: 48 };
+      const pauseButton = { x: W - 134, y: 14, w: 50, h: 48 };
+      const restartButton = { x: W - 72, y: 14, w: 56, h: 48 };
+
+      if (state === "ready") {
+        if (hitTest(x, y, homeButton)) {
+          goHome();
+          return;
+        }
+        launchFromReady(true);
+        return;
+      }
+
+      if (state === "rogueDraft") {
+        if (roguePreviewMythicId) {
+          roguePreviewMythicId = null;
+          return;
+        }
+        for (const infoBtn of rogueDraftInfoBounds) {
+          if (hitTest(x, y, infoBtn)) {
+            roguePreviewMythicId = infoBtn.mythicId;
+            return;
+          }
+        }
+        if (rogueInputLock > 0) return;
+        const rBtn = getRogueRerollButtonBounds();
+        if (hitTest(x, y, rBtn)) {
+          if (rogueRerollLeft > 0) {
+            rogueRerollLeft--;
+            openRogueDraft(true);
+          }
+          return;
+        }
+        const bounds = getRogueDraftCardBounds();
+        for (let i = 0; i < bounds.length; i++) {
+          if (hitTest(x, y, bounds[i])) {
+            pickRogueCard(i);
+            return;
+          }
+        }
+        return;
+      }
+
+      if (state === "playing" || state === "over" || state === "dying") {
+        if (hitTest(x, y, homeButton)) {
+          goHome();
+          return;
+        }
+
+        if (hitTest(x, y, restartButton)) {
+          startGame(true);
+          return;
+        }
+      }
+
+      if (state === "playing") {
+        if (hitTest(x, y, pauseButton)) {
+          isPaused = true;
+          inspectedRogueCardId = null;
+          isHoldingInput = false;
+          holdDuration = 0;
+          return;
+        }
+      }
+
+      if (state === "dying") {
+        if (deathTimer < 24) {
+          startGame(true);
+        }
+        return;
+      }
+
+      if (state === "playing") {
+        if (devMode && selectedMode === "bossRaid" && boss && !boss.defeated) {
+          const devKillBtn = { x: 16, y: groundY - 56, w: 112, h: 38 };
+          if (hitTest(x, y, devKillBtn)) {
+            devKillCurrentBoss();
+            return;
+          }
+        }
+
+        if (selectedMode === "tapGlide") {
+          if (!isHoldingInput) {
+            isHoldingInput = true;
+            holdDuration = 0;
+            flap();
+          }
+        } else {
+          flap();
+        }
+        return;
+      }
+
+      if (state === "over") {
+        const panelX = Math.round(W / 2 - 210);
+        if (hitTest(x, y, { x: panelX + 52, y: 405, w: 145, h: 52 })) {
+          startGame(true);
+          return;
+        }
+
+        if (hitTest(x, y, { x: panelX + 218, y: 405, w: 150, h: 52 })) {
+          goHome();
+        }
+      }
+    }
+
+    canvas.addEventListener("pointerdown", handlePointer);
+    canvas.addEventListener("pointermove", (e) => {
+      if (state !== "rogueDraft" || W < 720) {
+        if (rogueHoverCardIndex !== -1) rogueHoverCardIndex = -1;
+        canvas.style.cursor = "default";
+        return;
+      }
+      const rect = canvas.getBoundingClientRect();
+      const x = (e.clientX - rect.left) * (W / rect.width);
+      const y = (e.clientY - rect.top) * (H / rect.height);
+      const bounds = getRogueDraftCardBounds();
+      let hovered = -1;
+      for (let i = 0; i < bounds.length; i++) {
+        if (hitTest(x, y, bounds[i])) {
+          hovered = i;
+          break;
+        }
+      }
+      rogueHoverCardIndex = hovered;
+      const onReroll = rogueRerollLeft > 0 && hitTest(x, y, getRogueRerollButtonBounds());
+      canvas.style.cursor = (hovered !== -1 || onReroll) && rogueInputLock <= 0 ? "pointer" : "default";
+    });
+    const releasePointer = (e) => {
+      if (e && e.pointerId !== undefined) {
+        activePointers.delete(e.pointerId);
+      }
+      if (e && e.type === "pointerleave") {
+        rogueHoverCardIndex = -1;
+        canvas.style.cursor = "default";
+      }
+      isHoldingInput = false;
+      holdDuration = 0;
+    };
+    canvas.addEventListener("pointerup", releasePointer);
+    canvas.addEventListener("pointercancel", releasePointer);
+    canvas.addEventListener("pointerleave", releasePointer);
+    window.addEventListener("blur", () => {
+      activePointers.clear();
+      isHoldingInput = false;
+      holdDuration = 0;
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        activePointers.clear();
+        isHoldingInput = false;
+        holdDuration = 0;
+      }
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (event.code === "Space" || event.code === "ArrowUp") {
+        event.preventDefault();
+      }
+
+      if (event.code === "KeyK") {
+        devKillCurrentBoss();
+        return;
+      }
+
+      if (event.code === "KeyP") {
+        if (state === "playing") {
+          isPaused = !isPaused;
+          isHoldingInput = false;
+          holdDuration = 0;
+          if (!isPaused) inspectedRogueCardId = null;
+        }
+        return;
+      }
+
+      if (event.code === "KeyF") {
+        try {
+          if (!document.fullscreenElement) {
+            document.documentElement.requestFullscreen().catch(() => {});
+          } else if (document.exitFullscreen) {
+            document.exitFullscreen().catch(() => {});
+          }
+        } catch {}
+        return;
+      }
+
+      if (isPaused) {
+        if (event.code === "Space" || event.code === "Enter" || event.code === "Escape") {
+          isPaused = false;
+          inspectedRogueCardId = null;
+        }
+        return;
+      }
+
+      if (event.code === "KeyE") {
+        toggleDualForm();
+        return;
+      }
+
+      if (event.code === "Escape") {
+        if (state === "rogueDraft" && roguePreviewMythicId) {
+          roguePreviewMythicId = null;
+          return;
+        }
+        if (state === "shop") state = "menu";
+        else if (state === "ready" || state === "playing" || state === "over" || state === "rogueDraft") goHome();
+        return;
+      }
+
+      if (state === "rogueDraft") {
+        if (roguePreviewMythicId) {
+          if (event.code === "Space" || event.code === "Enter") {
+            roguePreviewMythicId = null;
+          }
+          return;
+        }
+        if (rogueInputLock > 0) return;
+        if (event.code === "Digit1" && rogueDraftCards.length >= 1) {
+          pickRogueCard(0);
+          return;
+        }
+        if (event.code === "Digit2" && rogueDraftCards.length >= 2) {
+          pickRogueCard(1);
+          return;
+        }
+        if (event.code === "Digit3" && rogueDraftCards.length >= 3) {
+          pickRogueCard(2);
+          return;
+        }
+        if (event.code === "KeyR") {
+          if (rogueRerollLeft > 0) {
+            rogueRerollLeft--;
+            openRogueDraft(true);
+          }
+          return;
+        }
+        return;
+      }
+
+      if (state === "menu") {
+        if (event.code === "Digit1") selectLevel("easy");
+        if (event.code === "Digit2") selectLevel("normal");
+        if (event.code === "Digit3") selectLevel("hard");
+        if (event.code === "ArrowLeft") cycleMap(-1);
+        if (event.code === "ArrowRight") cycleMap(1);
+
+        if (event.code === "Space" || event.code === "Enter") {
+          event.preventDefault();
+          startGame();
+        }
+        return;
+      }
+
+      if (state === "shop") {
+        const totalPages = getTotalShopPages();
+        if (event.code === "ArrowLeft") {
+          shopPage = (shopPage - 1 + totalPages) % totalPages;
+        } else if (event.code === "ArrowRight") {
+          shopPage = (shopPage + 1) % totalPages;
+        }
+        return;
+      }
+
+      if (event.code === "KeyR") {
+        if (rogueRestartLock > 0) return;
+        startGame(true);
+        return;
+      }
+
+      if (
+        event.code === "Space" ||
+        event.code === "ArrowUp" ||
+        event.code === "Enter"
+      ) {
+        event.preventDefault();
+
+        if (state === "ready") {
+          if (event.repeat) return;
+          launchFromReady(true);
+          return;
+        }
+
+        if (state === "over") {
+          if (event.repeat) return;
+          startGame(true);
+        } else if (state === "dying") {
+          if (event.repeat) return;
+          if (deathTimer < 24) {
+            startGame(true);
+          }
+        } else if (state === "playing") {
+          if (event.repeat) return;
+          if (selectedMode === "tapGlide") {
+            if (!isHoldingInput) {
+              isHoldingInput = true;
+              holdDuration = 0;
+              flap();
+            }
+          } else {
+            flap();
+          }
+        }
+      }
+    });
+
+    document.addEventListener("keyup", (event) => {
+      if (event.code === "Space" || event.code === "ArrowUp" || event.code === "Enter") {
+        isHoldingInput = false;
+        holdDuration = 0;
+      }
+    });
+
+    function addPipe(initialX) {
+      const pipeX = initialX !== undefined ? initialX : W + 25;
+      let gap = getLevel().gap;
+      if (selectedMode === "roguelike") {
+        if (rogueFloor >= 3) {
+          gap -= Math.min(24, (rogueFloor - 2) * 4);
+        }
+        gap = gap - (getRogueLv("riskReward") ? 14 : 0);
+        gap = Math.max(120, gap);
+      }
+      const minGapY = 105;
+      const maxGapY = groundY - gap - 75;
+      const gapY = minGapY + Math.random() * (maxGapY - minGapY);
+
+      const mapMech = window.RogueCore.isMapMechanicActive(selectedMode);
+      let isMoving = mapMech && selectedMap === "hell" && Math.random() < 0.55;
+      let moveAmp = isMoving ? 24 + Math.random() * 18 : 0;
+      let moveSpeed = isMoving ? 0.032 + Math.random() * 0.015 : 0;
+
+      if (selectedMode === "roguelike" && rogueFloor >= 4 && !isMoving && Math.random() < 0.25) {
+        isMoving = true;
+        moveAmp = 20 + Math.random() * 14;
+        moveSpeed = 0.028;
+      }
+
+      const isArmored = selectedMode === "roguelike" && rogueFloor >= 6 && Math.random() < 0.22;
+      const isGold = selectedMode === "roguelike" && getRogueLv("mythicMidasKing") > 0 && Math.random() < 0.50;
+
+      const pipe = {
+        x: pipeX,
+        gapY,
+        baseGapY: gapY,
+        gap,
+        scored: false,
+        broken: false,
+        isMoving,
+        moveAmp,
+        moveSpeed,
+        movePhase: Math.random() * Math.PI * 2,
+        seed: Math.random() * 10,
+        isArmored,
+        isGold,
+        isMidasPipe: false,
+        goldAwarded: false,
+        shaved: false,
+        rogueGrazed: false
+      };
+
+      pipes.push(pipe);
+
+      if (Math.random() < 0.9) {
+        const isJackpot = selectedMode === "roguelike" && getRogueLv("luckyDice") > 0 && Math.random() < 0.25;
+        coins.push({
+          x: pipe.x + pipeWidth / 2,
+          y: gapY + 32 + Math.random() * (gap - 64),
+          radius: 13,
+          phase: Math.random() * Math.PI * 2,
+          isFire: mapMech && selectedMap === "hell",
+          isJackpot
+        });
+      }
+
+      // Xu Ngoại Biên (Risk Coins) cho Roguelike
+      if (selectedMode === "roguelike" && Math.random() < 0.35) {
+        const count = 2 + Math.floor(Math.random() * 2);
+        const baseX = pipe.x + getLevel().spacing * 0.5;
+        const isNearCeiling = Math.random() < 0.5;
+        const riskY = isNearCeiling
+          ? 48 + Math.random() * 40
+          : groundY - 88 + Math.random() * 40;
+        const isJackpot = getRogueLv("luckyDice") > 0 && Math.random() < 0.25;
+        for (let i = 0; i < count; i++) {
+          coins.push({
+            x: baseX + i * 26,
+            y: riskY,
+            radius: 13,
+            phase: Math.random() * Math.PI * 2,
+            isFire: mapMech && selectedMap === "hell",
+            isJackpot,
+            isRiskCoin: true
+          });
+        }
+      }
+
+      if (mapMech && selectedMap === "heaven" && Math.random() < 0.38) {
+        windRings.push({
+          x: pipe.x + getLevel().spacing * 0.5,
+          y: 150 + Math.random() * (groundY - 290),
+          radius: 34,
+          used: false
+        });
+      }
+
+      // Trạm Không Gian: sinh Cổng Gia Tốc di chuyển chậm lên xuống giữa các trụ
+      if (mapMech && selectedMap === "spaceStation" && Math.random() < 0.42) {
+        const baseY = 170 + Math.random() * (groundY - 330);
+        hyperGates.push({
+          x: pipe.x + getLevel().spacing * 0.5,
+          y: baseY,
+          baseY,
+          phase: Math.random() * Math.PI * 2,
+          radius: 32,
+          used: false
+        });
+      }
+
+      // Cyberpunk: Cổng Dữ Liệu Dịch Chuyển (24% cơ hội)
+      if (mapMech && selectedMap === "cyberCity" && Math.random() < 0.24) {
+        warpGates.push({
+          x: pipe.x + getLevel().spacing * 0.5,
+          y: 150 + Math.random() * (groundY - 300),
+          radius: 26,
+          rot: 0
+        });
+      }
+
+      // Rừng Ma Thuật: Nhịp Thở Rừng Già (50% co bóp) & Trái Cây Phép Thuật (35%) & Nấm Đàn Hồi (32%)
+      if (mapMech && selectedMap === "mysticForest") {
+        if (Math.random() < 0.50) {
+          pipe.isBreathing = true;
+          pipe.baseGap = gap;
+          pipe.centerY = gapY + gap / 2;
+          pipe.breathPhase = Math.random() * Math.PI * 2;
+        }
+        if (Math.random() < 0.35) {
+          magicFruits.push({
+            x: pipe.x + getLevel().spacing * 0.5,
+            y: 140 + Math.random() * (groundY - 280),
+            radius: 13,
+            bob: Math.random() * Math.PI * 2
+          });
+        }
+        if (Math.random() < 0.32) {
+          bounceCaps.push({
+            x: pipe.x + getLevel().spacing * 0.5,
+            y: groundY - 16,
+            radius: 26,
+            bounced: false,
+            squish: 0
+          });
+        }
+      }
+
+      // Vương Quốc Thời Không: Vùng Thời Gian Slow-Mo (38% cơ hội) & Con Lắc Hoàng Kim (28%)
+      if (mapMech && selectedMap === "clockworkRealm") {
+        if (Math.random() < 0.38) {
+          timeBubbles.push({
+            x: pipe.x + getLevel().spacing * 0.5,
+            y: 140 + Math.random() * (groundY - 280),
+            radius: 36,
+            rot: 0
+          });
+        }
+        if (Math.random() < 0.28) {
+          pendulums.push({
+            anchorX: pipe.x + getLevel().spacing * 0.5,
+            anchorY: Math.random() < 0.5 ? 0 : groundY,
+            len: Math.round(130 + Math.random() * 40),
+            bobRadius: 15,
+            phase: Math.random() * Math.PI * 2,
+            broken: false
+          });
+        }
+      }
+    }
+
+    function seedInitialPipes() {
+      if (selectedMode !== "classic" && selectedMode !== "roguelike") return;
+      const spacing = getLevel().spacing;
+      const firstX = Math.round(Math.min(W + 25, bird.x + (W >= 720 ? 360 : 280)));
+      let lastX = firstX;
+      for (let px = firstX; px <= W + 25; px += spacing) {
+        addPipe(px);
+        lastX = px;
+      }
+      spawnDistance = Math.max(0, (W + 25) - lastX);
+    }
+
+    function makeParticles(x, y, color, kind, count = 8) {
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 0.7 + Math.random() * 2.2;
+
+        particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          life: 24 + Math.random() * 18,
+          maxLife: 42,
+          color,
+          kind,
+          size: 2 + Math.random() * 4
+        });
+      }
+    }
+
+    function spawnFirework() {
+      const fx = 55 + Math.random() * (W - 110);
+      const fy = 85 + Math.random() * 260;
+      const palette = ["#ffe66d", "#ff4d6d", "#00f5d4", "#c77dff", "#ffffff", "#ff9f1c"];
+      const color = palette[Math.floor(Math.random() * palette.length)];
+
+      for (let i = 0; i < 20; i++) {
+        const angle = (i / 20) * Math.PI * 2 + (Math.random() - 0.5) * 0.2;
+        const speed = 1.6 + Math.random() * 2.8;
+        particles.push({
+          x: fx,
+          y: fy,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          life: 32 + Math.random() * 16,
+          maxLife: 48,
+          color,
+          kind: "royal",
+          size: 2.5 + Math.random() * 2.5
+        });
+      }
+    }
+
+    function pushFormationCoins(speed, duration, startOffsetX, mode) {
+      let idx = Math.floor(Math.random() * 20);
+      if (idx === lastFormationIndex) {
+        idx = (idx + 1) % 20;
+      }
+      lastFormationIndex = idx;
+
+      const leadFrames = Math.max(0, (startOffsetX - bird.x) / speed);
+      const activeFrames = Math.max(80, duration - (startOffsetX > bird.x + 225 ? (220 / speed) : leadFrames) - 25);
+      const travelDist = speed * activeFrames;
+      const startX = startOffsetX;
+      const topY = 85;
+      const botY = groundY - 55;
+      const spanY = botY - topY;
+
+      const pts = [];
+      const pushPt = (nx, ny) => {
+        const x = startX + nx * travelDist;
+        const y = topY + Math.max(0, Math.min(1, ny)) * spanY;
+        pts.push({ x, y });
+      };
+
+      switch (idx) {
+        case 0:
+          for (let c = 0; c < 9; c++) {
+            for (let r = 0; r < 4; r++) {
+              pushPt(c / 8, (r + 0.5) / 4);
+            }
+          }
+          break;
+        case 1:
+          for (let i = 0; i < 19; i++) {
+            const t = i / 18;
+            const s = Math.sin(t * Math.PI * 3) * 0.28;
+            pushPt(t, 0.34 + s);
+            pushPt(t, 0.66 + s);
+          }
+          break;
+        case 2: {
+          const cx = 0.5, cy = 0.5, outerR = 0.42, innerR = 0.17;
+          const verts = [];
+          for (let k = 0; k < 10; k++) {
+            const ang = -Math.PI / 2 + (k * Math.PI) / 5;
+            const r = k % 2 === 0 ? outerR : innerR;
+            verts.push([cx + Math.cos(ang) * r * 0.65, cy + Math.sin(ang) * r]);
+          }
+          for (let k = 0; k < 10; k++) {
+            const a = verts[k];
+            const b = verts[(k + 1) % 10];
+            for (let s = 0; s < 3; s++) {
+              const f = s / 3;
+              pushPt(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f);
+            }
+          }
+          for (let i = 0; i < 6; i++) {
+            pushPt(0.03 + i * 0.03, 0.5);
+            pushPt(0.82 + i * 0.03, 0.5);
+          }
+          break;
+        }
+        case 3: {
+          const cx = 0.5, cy = 0.5;
+          for (let i = 0; i < 20; i++) {
+            const a = (i / 20) * Math.PI * 2;
+            pushPt(cx + Math.cos(a) * 0.34, cy + Math.sin(a) * 0.43);
+          }
+          pushPt(cx - 0.12, cy - 0.15);
+          pushPt(cx - 0.12, cy - 0.08);
+          pushPt(cx + 0.12, cy - 0.15);
+          pushPt(cx + 0.12, cy - 0.08);
+          for (let i = 0; i < 12; i++) {
+            const a = 0.2 * Math.PI + (i / 11) * 0.6 * Math.PI;
+            pushPt(cx + Math.cos(a) * 0.2, cy + 0.04 + Math.sin(a) * 0.24);
+          }
+          break;
+        }
+        case 4:
+          for (let i = 0; i < 36; i++) {
+            const t = (i / 36) * Math.PI * 2;
+            const hx = 16 * Math.pow(Math.sin(t), 3);
+            const hy = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+            pushPt(0.5 + (hx / 16) * 0.36, 0.48 + (hy / 16) * 0.42);
+          }
+          break;
+        case 5: {
+          const layers = [
+            { rx: 0.42, ry: 0.44, n: 24 },
+            { rx: 0.20, ry: 0.22, n: 12 }
+          ];
+          for (const L of layers) {
+            for (let i = 0; i < L.n; i++) {
+              const t = (i / L.n) * 4;
+              const side = Math.floor(t);
+              const f = t - side;
+              const corners = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+              const c1 = corners[side];
+              const c2 = corners[(side + 1) % 4];
+              pushPt(
+                0.5 + (c1[0] + (c2[0] - c1[0]) * f) * L.rx,
+                0.5 + (c1[1] + (c2[1] - c1[1]) * f) * L.ry
+              );
+            }
+          }
+          break;
+        }
+        case 6:
+          for (let i = 0; i < 15; i++) {
+            const nx = 0.05 + (i / 14) * 0.55;
+            pushPt(nx, 0.38);
+            pushPt(nx, 0.50);
+            pushPt(nx, 0.62);
+          }
+          for (let k = 0; k < 5; k++) {
+            const f = k / 4;
+            pushPt(0.60 + f * 0.35, 0.15 + f * 0.35);
+            pushPt(0.60 + f * 0.35, 0.85 - f * 0.35);
+          }
+          break;
+        case 7:
+          for (let i = 0; i < 12; i++) {
+            const f = i / 11;
+            pushPt(0.1 + f * 0.75, 0.16);
+            pushPt(0.85 - f * 0.75, 0.16 + f * 0.68);
+            pushPt(0.1 + f * 0.75, 0.84);
+          }
+          break;
+        case 8:
+          for (let i = 0; i < 19; i++) {
+            const t = i / 18;
+            const y1 = 0.5 + Math.sin(t * Math.PI * 3) * 0.38;
+            const y2 = 0.5 - Math.sin(t * Math.PI * 3) * 0.38;
+            pushPt(t, y1);
+            pushPt(t, y2);
+          }
+          break;
+        case 9: {
+          for (let i = 0; i < 13; i++) {
+            pushPt(0.12 + (i / 12) * 0.76, 0.78);
+          }
+          const peaks = [
+            [0.12, 0.78], [0.12, 0.25], [0.31, 0.52],
+            [0.50, 0.18], [0.69, 0.52], [0.88, 0.25], [0.88, 0.78]
+          ];
+          for (let p = 0; p < peaks.length - 1; p++) {
+            for (let s = 1; s <= 4; s++) {
+              const f = s / 4;
+              pushPt(
+                peaks[p][0] + (peaks[p + 1][0] - peaks[p][0]) * f,
+                peaks[p][1] + (peaks[p + 1][1] - peaks[p][1]) * f
+              );
+            }
+          }
+          break;
+        }
+        case 10:
+          for (let i = 0; i < 16; i++) {
+            const f = i / 15;
+            pushPt(0.12 + f * 0.76, 0.24 - Math.sin(f * Math.PI) * 0.12);
+          }
+          for (let col = 0; col < 5; col++) {
+            for (let drop = 0; drop < 4; drop++) {
+              pushPt(0.18 + col * 0.16, 0.42 + drop * 0.15);
+            }
+          }
+          break;
+        case 11:
+          for (let c = 0; c < 12; c++) {
+            for (let r = 0; r < 3; r++) {
+              const offset = (c % 2) * 0.14;
+              pushPt(c / 11, 0.14 + r * 0.30 + offset);
+            }
+          }
+          break;
+        case 12:
+          for (let i = 0; i < 6; i++) {
+            const f = i / 5;
+            pushPt(0.06 + f * 0.11, 0.2 + f * 0.6);
+            pushPt(0.28 - f * 0.11, 0.2 + f * 0.6);
+          }
+          for (let i = 0; i < 7; i++) {
+            pushPt(0.46, 0.2 + (i / 6) * 0.6);
+          }
+          for (let i = 0; i < 7; i++) {
+            pushPt(0.64, 0.2 + (i / 6) * 0.6);
+          }
+          for (let i = 0; i < 11; i++) {
+            const a = -Math.PI / 2 + (i / 10) * Math.PI;
+            pushPt(0.64 + Math.cos(a) * 0.22, 0.35 + Math.sin(a) * 0.15);
+          }
+          break;
+        case 13:
+          for (let i = 0; i < 18; i++) {
+            const f = i / 17;
+            pushPt(0.06 + f * 0.88, 0.12 + f * 0.76);
+            pushPt(0.06 + f * 0.88, 0.88 - f * 0.76);
+          }
+          break;
+        case 14:
+          for (let i = 0; i < 12; i++) {
+            const nx = i / 11;
+            pushPt(nx, 0.20);
+            pushPt(nx, 0.50);
+            pushPt(nx, 0.80);
+          }
+          break;
+        case 15:
+          for (let i = 0; i < 36; i++) {
+            const t = (i / 36) * Math.PI * 2;
+            const r = Math.exp(Math.sin(t)) - 2 * Math.cos(4 * t);
+            const bx = Math.sin(t) * r * 0.13;
+            const by = -Math.cos(t) * r * 0.14;
+            pushPt(0.5 + bx, 0.52 + by);
+          }
+          break;
+        case 16:
+          for (let i = 0; i < 24; i++) {
+            const a = (i / 24) * Math.PI * 2;
+            pushPt(0.5 + Math.cos(a) * 0.36, 0.5 + Math.sin(a) * 0.43);
+          }
+          for (let i = 0; i < 12; i++) {
+            const a = (i / 12) * Math.PI * 2;
+            pushPt(0.5 + Math.cos(a) * 0.17, 0.5 + Math.sin(a) * 0.21);
+          }
+          break;
+        case 17:
+          for (let i = 0; i < 18; i++) {
+            const f = i / 17;
+            const saw = Math.abs(((f * 4) % 2) - 1);
+            pushPt(f, 0.18 + saw * 0.52);
+            pushPt(f, 0.30 + saw * 0.52);
+          }
+          break;
+        case 18:
+          for (let i = 0; i < 18; i++) {
+            const f = i / 17;
+            const arch = Math.sin(f * Math.PI);
+            pushPt(0.05 + f * 0.90, 0.72 - arch * 0.55);
+            pushPt(0.12 + f * 0.76, 0.82 - arch * 0.42);
+          }
+          break;
+        default:
+          for (let streak = 0; streak < 6; streak++) {
+            for (let k = 0; k < 6; k++) {
+              pushPt(0.05 + streak * 0.15 + k * 0.03, 0.12 + k * 0.15);
+            }
+          }
+          break;
+      }
+
+      if (mode === "turbo") {
+        for (let i = 0; i < 10; i++) {
+          const t = i / 9;
+          pushPt(t, 0.5 + Math.cos(t * Math.PI * 4) * 0.35);
+        }
+      }
+
+      const isJackpot = mode === "jackpot";
+      for (const p of pts) {
+        coins.push({
+          x: p.x,
+          y: p.y,
+          radius: isJackpot ? 14 : 13,
+          phase: (p.x + p.y) * 0.02,
+          isBonus: true,
+          isJackpot,
+          isFire: !isJackpot && selectedMap === "hell",
+          spawnProgress: 0
+        });
+      }
+    }
+
+    function buildBonusFormation(speed, mode) {
+      if (mode === "jackpot") {
+        const effSpeed = speed * 1.25;
+        const start1 = bird.x + 220;
+        const leadFrames = 220 / effSpeed;
+        const totalActiveFrames = JACKPOT_DURATION - leadFrames - 30;
+        const waveFrames = (totalActiveFrames - 24) / 2; // chừa 24 frames nghỉ giữa 2 đợt
+
+        pushFormationCoins(effSpeed, leadFrames + waveFrames + 25, start1, "jackpot");
+        const start2 = start1 + effSpeed * (waveFrames + 24);
+        pushFormationCoins(effSpeed, leadFrames + waveFrames + 25, start2, "jackpot");
+      } else if (mode === "turbo") {
+        pushFormationCoins(speed * 1.35, TURBO_DURATION, bird.x + 220, "turbo");
+      } else if (mode === "magnet") {
+        pushFormationCoins(speed, MAGNET_DURATION, bird.x + 220, "magnet");
+      } else {
+        pushFormationCoins(speed, BONUS_DURATION, bird.x + 220, "standard");
+      }
+    }
+
+    function shuffleTiers() {
+      const arr = ["standard", "magnet", "turbo"];
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    function startPortal() {
+      if (selectedMode === "roguelike") return;
+      const milestone = nextBonusScore;
+      isJackpotPortal = milestone % 100 === 0;
+      jackpotMilestone = milestone;
+      nextBonusScore += BONUS_TRIGGER_SCORE;
+
+      bonusPhase = "portal";
+      portalTimer = PORTAL_DURATION;
+      bonusTimer = 0;
+      portalPassed = false;
+      portalTiers = shuffleTiers();
+      screenShake = 14;
+
+      suckedObjects = [];
+      for (const p of pipes) {
+        if (!p.broken) {
+          suckedObjects.push({
+            type: "pipe",
+            x: p.x + pipeWidth / 2,
+            y: groundY / 2,
+            gapY: p.gapY,
+            gap: p.gap,
+            seed: p.seed,
+            scale: 1,
+            rot: 0
+          });
+        }
+      }
+      for (const c of coins) {
+        if (!c.collected) {
+          suckedObjects.push({
+            type: "coin",
+            x: c.x,
+            y: c.y,
+            radius: c.radius,
+            isFire: c.isFire,
+            scale: 1,
+            rot: 0
+          });
+        }
+      }
+
+      pipes = [];
+      coins = [];
+      updrafts = [];
+      windRings = [];
+      hyperGates = [];
+      meteors = [];
+      fishList = [];
+      fishSpawnTimer = 420;
+      fishWarnTimer = 0;
+      warpGates = [];
+      magicFruits = [];
+      timeBubbles = [];
+      bounceCaps = [];
+      pendulums = [];
+    }
+
+    function getPortalX() {
+      const elapsed = PORTAL_DURATION - portalTimer;
+      if (elapsed <= RIFT_SUCTION_TIME) {
+        return W - 55;
+      }
+      const sweepProgress = (elapsed - RIFT_SUCTION_TIME) / (PORTAL_DURATION - RIFT_SUCTION_TIME);
+      return (W - 55) - (W + 5) * sweepProgress;
+    }
+
+    function updatePortalPhase(dt, physics, speed) {
+      portalTimer -= dt;
+
+      bird.velocity += physics.gravity * dt;
+      bird.velocity = Math.min(bird.velocity, physics.maxFallSpeed);
+      bird.y += bird.velocity * dt;
+      bird.rotation = Math.min(0.85, Math.max(-0.5, bird.velocity * 0.09));
+      clampBirdToPlayArea();
+
+      groundOffset = (groundOffset + speed * dt) % 48;
+
+      const portalX = getPortalX();
+      const targetY = groundY * 0.5;
+
+      for (const obj of suckedObjects) {
+        obj.x += (portalX - obj.x) * 0.16 * dt;
+        obj.y += (targetY - obj.y) * 0.12 * dt;
+        obj.scale = Math.max(0, obj.scale - 0.045 * dt);
+        obj.rot += 0.18 * dt;
+      }
+      suckedObjects = suckedObjects.filter(obj => obj.scale > 0.05);
+
+      if (!portalPassed && portalX <= bird.x) {
+        portalPassed = true;
+        portalFlash = 1.0;
+        screenShake = isJackpotPortal ? 18 : 10;
+
+        if (isJackpotPortal) {
+          activeBonusType = "jackpot";
+        } else {
+          const tierIndex = Math.max(0, Math.min(2, Math.floor(bird.y / (groundY / 3))));
+          activeBonusType = portalTiers[tierIndex];
+        }
+
+        const info = portalTierInfo[activeBonusType];
+        makeParticles(bird.x, bird.y, info.color, "royal", 26);
+      }
+
+      if (portalTimer <= 0) {
+        if (!portalPassed) {
+          activeBonusType = isJackpotPortal ? "jackpot" : portalTiers[1];
+        }
+        suckedObjects = [];
+        bonusPhase = "active";
+        bonusMaxDuration =
+          activeBonusType === "jackpot" ? JACKPOT_DURATION :
+          activeBonusType === "magnet" ? MAGNET_DURATION :
+          activeBonusType === "turbo" ? TURBO_DURATION : BONUS_DURATION;
+        bonusTimer = bonusMaxDuration;
+        fireworkTimer = 10;
+        buildBonusFormation(speed, activeBonusType);
+      }
+    }
+
+    function collectCoin(coin) {
+      coin.collected = true;
+      let value = coin.isJackpot ? 3 : coin.isFire ? 2 : 1;
+      if (selectedMode === "roguelike") {
+        if (getRogueLv("riskReward") > 0) {
+          value *= 2;
+        }
+        if (rogueGoldRushTimer > 0) {
+          value *= 2;
+        }
+        if (getRogueLv("mythicGoldstorm") > 0) {
+          rogueGoldRushCount++;
+          if (rogueGoldRushCount >= 12) {
+            rogueGoldRushCount = 0;
+            rogueGoldRushTimer = 150; // 2.5s
+            floatingTexts.push({
+              x: bird.x,
+              y: bird.y - 25,
+              text: "🌪️ CƠN LỐC HOÀNG KIM!",
+              color: "#fde047",
+              life: 50,
+              maxLife: 50,
+              vy: -1.2
+            });
+          }
+        }
+        if (getRogueLv("mythicTimeLord") > 0) {
+          rogueFreezeHazardTimer = 90; // 1.5s
+          floatingTexts.push({
+            x: coin.x,
+            y: coin.y - 10,
+            text: "🕰️ ĐÓNG BĂNG!",
+            color: "#38bdf8",
+            life: 30,
+            maxLife: 30,
+            vy: -1.0
+          });
+        }
+      }
+      wallet += value;
+      saveCollection();
+      makeParticles(
+        coin.x,
+        coin.y,
+        coin.isJackpot ? "#ffe66d" : coin.isFire ? "#ff6b35" : "#ffd84d",
+        coin.isJackpot ? "royal" : "star",
+        coin.isJackpot ? 16 : coin.isFire ? 14 : 10
+      );
+    }
+
+    function updateActiveBonus(dt, physics, speed) {
+      bonusTimer -= dt;
+
+      const speedMult =
+        activeBonusType === "turbo" ? 1.35 :
+        activeBonusType === "jackpot" ? 1.25 : 1.0;
+      const effSpeed = speed * speedMult;
+
+      bird.velocity += physics.gravity * dt;
+      bird.velocity = Math.min(bird.velocity, physics.maxFallSpeed);
+      bird.y += bird.velocity * dt;
+      bird.rotation = Math.min(0.85, Math.max(-0.5, bird.velocity * 0.09));
+      clampBirdToPlayArea();
+
+      groundOffset = (groundOffset + effSpeed * dt) % 48;
+
+      if (activeBonusType === "jackpot") {
+        fireworkTimer -= dt;
+        if (fireworkTimer <= 0) {
+          spawnFirework();
+          fireworkTimer = 26 + Math.random() * 14;
+        }
+      }
+
+      const pullRadius =
+        activeBonusType === "jackpot" ? 250 :
+        activeBonusType === "magnet" ? 220 : 0;
+      const pullSpeed = activeBonusType === "jackpot" ? 9.2 : 7.8;
+
+      for (const coin of coins) {
+        if (coin.spawnProgress !== undefined && coin.spawnProgress < 1) {
+          coin.spawnProgress = Math.min(1, coin.spawnProgress + 0.06 * dt);
+        }
+        coin.x -= effSpeed * dt;
+
+        if (pullRadius > 0) {
+          const dx = bird.x - coin.x;
+          const dy = bird.y - coin.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < pullRadius && dist > 1) {
+            coin.x += (dx / dist) * pullSpeed * dt;
+            coin.y += (dy / dist) * pullSpeed * dt;
+          }
+        }
+
+        const distance = Math.hypot(bird.x - coin.x, bird.y - coin.y);
+        if (distance < bird.radius + coin.radius) {
+          collectCoin(coin);
+        }
+      }
+      coins = coins.filter(coin => !coin.collected && coin.x > -30);
+
+      if (bonusTimer <= 0) {
+        endBonus();
+      }
+    }
+
+    function endBonus() {
+      bonusPhase = "none";
+      bonusTimer = 0;
+      coins = [];
+      spawnDistance = 0;
+      fishList = [];
+      fishSpawnTimer = 420;
+      fishWarnTimer = 0;
+      makeParticles(bird.x, bird.y, "#ffd43b", "star", 16);
+    }
+
+    function emitSkinTrailParticle(skin) {
+      const baseX = bird.x - 16;
+      const baseY = bird.y + (Math.random() - 0.5) * 14;
+
+      switch (skin.effect) {
+        case "feather":
+          particles.push({
+            x: baseX, y: baseY,
+            vx: -1.1 - Math.random() * 0.8, vy: (Math.random() - 0.5) * 1.2,
+            life: 22, maxLife: 22, color: "#fff8c9", kind: "feather", size: 3.5
+          });
+          break;
+        case "bubble":
+          particles.push({
+            x: baseX, y: baseY,
+            vx: -1.2 - Math.random() * 1.2, vy: -0.6 - Math.random() * 1.0,
+            life: 28, maxLife: 28, color: skin.particle, kind: "bubble", size: 2.5 + Math.random() * 3.5
+          });
+          break;
+        case "leaf":
+          particles.push({
+            x: baseX, y: baseY,
+            vx: -1.4 - Math.random() * 1.3, vy: Math.sin(worldTime * 0.2) * 1.2,
+            life: 28, maxLife: 28, color: Math.random() < 0.5 ? "#52ff9e" : "#b8ff66", kind: "leaf", size: 4
+          });
+          break;
+        case "ember":
+          particles.push({
+            x: baseX - 6, y: baseY,
+            vx: -1.8 - Math.random() * 1.8, vy: (Math.random() - 0.5) * 1.8,
+            life: 24, maxLife: 24, color: Math.random() < 0.5 ? "#ffae38" : "#ff4d38", kind: "ember", size: 3 + Math.random() * 2.5
+          });
+          break;
+        case "snowflake":
+          particles.push({
+            x: baseX, y: baseY,
+            vx: -1.2 - Math.random() * 1.0, vy: 0.4 + Math.random() * 0.9,
+            life: 32, maxLife: 32, color: "#e6f7ff", kind: "snowflake", size: 4.5
+          });
+          break;
+        case "wisp":
+          particles.push({
+            x: baseX, y: baseY,
+            vx: -1.3 - Math.random() * 1.1, vy: -0.4 + (Math.random() - 0.5) * 1.4,
+            life: 30, maxLife: 30, color: Math.random() < 0.5 ? "#c792ff" : "#7df9ff", kind: "wisp", size: 5 + Math.random() * 3
+          });
+          break;
+        case "star":
+          particles.push({
+            x: baseX, y: baseY,
+            vx: -1.5 - Math.random() * 1.5, vy: (Math.random() - 0.5) * 1.5,
+            life: 28, maxLife: 28, color: Math.random() < 0.5 ? "#e0aaff" : "#75eaff", kind: "star", size: 3.2 + Math.random() * 2
+          });
+          break;
+        case "pixel":
+          particles.push({
+            x: baseX, y: baseY,
+            vx: -2.2 - Math.random() * 1.5, vy: (Math.random() < 0.5 ? -1 : 1) * 0.8,
+            life: 22, maxLife: 22, color: Math.random() < 0.5 ? "#00f5d4" : "#ff2a85", kind: "pixel", size: 4
+          });
+          break;
+        case "pixelEra": {
+          const curEra = skinForms.pixelOverlord || "8bit";
+          let pColors = ["#9bbc0f", "#306230"];
+          if (curEra === "16bit") pColors = ["#fde047", "#dc2626"];
+          else if (curEra === "neon") pColors = ["#00f5d4", "#ff2a85"];
+          else if (curEra === "glitch") pColors = ["#ff0055", "#00ffcc", "#ffffff"];
+
+          const pColor = pColors[Math.floor(Math.random() * pColors.length)];
+          particles.push({
+            x: baseX, y: baseY,
+            vx: -1.4 - Math.random() * 1.2, vy: (Math.random() - 0.5) * 1.4,
+            life: 20 + Math.random() * 8, maxLife: 28,
+            color: pColor, kind: "pixel", size: 3.5
+          });
+          break;
+        }
+        case "lava":
+          particles.push({
+            x: baseX, y: baseY,
+            vx: -1.6 - Math.random() * 1.5, vy: -0.9 + Math.random() * 1.8,
+            life: 26, maxLife: 26, color: Math.random() < 0.6 ? "#ff5400" : "#ffbd00", kind: "lava", size: 3.5 + Math.random() * 2.5
+          });
+          break;
+        case "prism": {
+          const hue = (worldTime * 8 + Math.random() * 60) % 360;
+          particles.push({
+            x: baseX, y: baseY,
+            vx: -1.8 - Math.random() * 1.4, vy: (Math.random() - 0.5) * 1.6,
+            life: 28, maxLife: 28, color: `hsl(${hue}, 95%, 65%)`, kind: "star", size: 3.5 + Math.random() * 2
+          });
+          break;
+        }
+        case "royal":
+          particles.push({
+            x: baseX, y: baseY,
+            vx: -1.7 - Math.random() * 1.6, vy: (Math.random() - 0.5) * 1.5,
+            life: 30, maxLife: 30, color: Math.random() < 0.6 ? "#ffe66d" : "#ffffff", kind: "royal", size: 4 + Math.random() * 2
+          });
+          break;
+        case "dragonFire":
+          particles.push({
+            x: baseX - 6, y: baseY,
+            vx: -2.8 - Math.random() * 1.8, vy: Math.sin(worldTime * 0.4) * 1.6,
+            life: 26, maxLife: 26, color: Math.random() < 0.5 ? "#a855f7" : "#ec4899", kind: "wisp", size: 4.5 + Math.random() * 2.5
+          });
+          break;
+        case "lightning":
+          particles.push({
+            x: baseX, y: baseY,
+            vx: -2.6 - Math.random() * 1.6, vy: (Math.random() - 0.5) * 2.4,
+            life: 16, maxLife: 16, color: Math.random() < 0.6 ? "#38bdf8" : "#fef08a", kind: "bolt", size: 7
+          });
+          break;
+        case "nebula": {
+          const colors = ["#2dd4bf", "#f43f5e", "#a855f7", "#fde047"];
+          particles.push({
+            x: baseX - 6, y: baseY,
+            vx: -2.0 - Math.random() * 1.4, vy: (Math.random() - 0.5) * 1.6,
+            life: 32, maxLife: 32, color: colors[Math.floor(Math.random() * colors.length)], kind: "royal", size: 4 + Math.random() * 2
+          });
+          break;
+        }
+        case "petal":
+          particles.push({
+            x: baseX, y: baseY,
+            vx: -1.5 - Math.random() * 1.3, vy: Math.sin(worldTime * 0.25 + baseY) * 1.4,
+            life: 34, maxLife: 34, color: Math.random() < 0.6 ? "#fb7185" : "#be123c", kind: "leaf", size: 5
+          });
+          break;
+        case "thruster":
+          particles.push({
+            x: baseX - 10, y: baseY,
+            vx: -3.8 - Math.random() * 2.0, vy: (Math.random() - 0.5) * 1.1,
+            life: 18, maxLife: 18, color: Math.random() < 0.6 ? "#38bdf8" : "#f59e0b", kind: "pixel", size: 4.5
+          });
+          break;
+        case "sovereign": {
+          const hue = (worldTime * 10 + Math.random() * 90) % 360;
+          particles.push({
+            x: baseX - 6, y: baseY,
+            vx: -2.2 - Math.random() * 1.6, vy: (Math.random() - 0.5) * 1.6,
+            life: 32, maxLife: 32, color: `hsl(${hue}, 100%, 72%)`, kind: "royal", size: 4.5
+          });
+          break;
+        }
+        case "void":
+          particles.push({
+            x: bird.x - 24 + (Math.random() - 0.5) * 26,
+            y: bird.y + (Math.random() - 0.5) * 34,
+            vx: -1.5, vy: 0,
+            life: 20, maxLife: 20,
+            color: Math.random() < 0.5 ? "#f97316" : "#a855f7",
+            kind: "star", size: 3.5
+          });
+          break;
+        case "celestial":
+          particles.push({
+            x: baseX - 10, y: baseY,
+            vx: -2.1 - Math.random() * 1.5, vy: Math.sin(worldTime * 0.3) * 1.5,
+            life: 32, maxLife: 32,
+            color: Math.random() < 0.5 ? "#fde047" : "#34d399",
+            kind: "royal", size: 4.5
+          });
+          break;
+        case "seraph":
+          particles.push({
+            x: baseX - 6, y: baseY,
+            vx: -1.4 - Math.random() * 1.2, vy: 0.4 + Math.random() * 0.8,
+            life: 36, maxLife: 36,
+            color: Math.random() < 0.6 ? "#fef08a" : "#ffffff",
+            kind: "feather", size: 5
+          });
+          break;
+        case "abyss":
+          particles.push({
+            x: baseX - 8, y: baseY,
+            vx: -2.5 - Math.random() * 1.6, vy: -0.5 + (Math.random() - 0.5) * 1.6,
+            life: 26, maxLife: 26,
+            color: Math.random() < 0.5 ? "#ef4444" : "#f97316",
+            kind: "ember", size: 4.5
+          });
+          break;
+        case "quantum":
+          particles.push({
+            x: baseX - 4, y: baseY,
+            vx: -2.8 - Math.random() * 1.6, vy: 0,
+            life: 18, maxLife: 18,
+            color: Math.random() < 0.5 ? "#22d3ee" : "#e879f9",
+            kind: "pixel", size: 4.8
+          });
+          break;
+        case "chronos": {
+          const glyphs = ["XII", "III", "VI", "IX", "✦"];
+          particles.push({
+            x: baseX - 10, y: baseY,
+            vx: -1.8 - Math.random() * 1.2, vy: (Math.random() - 0.5) * 1.2,
+            life: 32, maxLife: 32,
+            color: Math.random() < 0.6 ? "#fbbf24" : "#38bdf8",
+            kind: "glyph", text: glyphs[Math.floor(Math.random() * glyphs.length)], size: 10
+          });
+          break;
+        }
+        case "genesis": {
+          const off = Math.sin(worldTime * 0.35) * 14;
+          particles.push({
+            x: baseX - 12, y: bird.y + off,
+            vx: -2.3, vy: 0,
+            life: 28, maxLife: 28,
+            color: "#fef08a", kind: "royal", size: 3.8
+          });
+          particles.push({
+            x: baseX - 12, y: bird.y - off,
+            vx: -2.3, vy: 0,
+            life: 28, maxLife: 28,
+            color: "#c084fc", kind: "star", size: 3.8
+          });
+          break;
+        }
+        case "phoenix": {
+          const isAzure = phoenixForm === "azure";
+          const c1 = isAzure ? "#38bdf8" : "#f97316";
+          const c2 = isAzure ? "#e0f2fe" : "#fde047";
+          // Lông vũ phát sáng
+          particles.push({
+            x: baseX - 14, y: baseY,
+            vx: -1.8 - Math.random() * 1.2,
+            vy: 0.35 + Math.sin(worldTime * 0.25) * 0.9,
+            life: 36, maxLife: 36,
+            color: Math.random() < 0.55 ? c1 : c2,
+            kind: "feather", size: 5.2
+          });
+          // Tàn lửa vàng (solar) hoặc tinh thể băng (azure) nhỏ gọn
+          particles.push({
+            x: baseX - 10, y: baseY + (Math.random() - 0.5) * 8,
+            vx: -2.2 - Math.random() * 1.4,
+            vy: (Math.random() - 0.5) * 1.4,
+            life: 24 + Math.random() * 10,
+            maxLife: 34,
+            color: isAzure ? "#e0f2fe" : "#fde047",
+            kind: isAzure ? "snowflake" : "spark",
+            size: isAzure ? 3.6 : 3.0
+          });
+          break;
+        }
+        case "symbiote": {
+          const isVenom = skinForms.symbioteWeaver === "venom";
+          if (isVenom) {
+            particles.push({
+              x: baseX - 8, y: baseY,
+              vx: -2.2 - Math.random() * 1.5,
+              vy: (Math.random() - 0.5) * 1.8,
+              life: 28, maxLife: 28,
+              color: Math.random() < 0.6 ? "#7e22ce" : "#18181b",
+              kind: "wisp", size: 4.8
+            });
+            particles.push({
+              x: baseX - 12, y: baseY + (Math.random() - 0.5) * 8,
+              vx: -2.0 - Math.random() * 1.2,
+              vy: -0.4 + (Math.random() - 0.5) * 1.2,
+              life: 22, maxLife: 22,
+              color: "#a855f7",
+              kind: "pixel", size: 3.5
+            });
+          } else {
+            particles.push({
+              x: baseX - 8, y: baseY,
+              vx: -2.0 - Math.random() * 1.2,
+              vy: (Math.random() - 0.5) * 1.2,
+              life: 26, maxLife: 26,
+              color: Math.random() < 0.6 ? "rgba(255,255,255,0.85)" : "#dc2626",
+              kind: "star", size: 3.5
+            });
+            particles.push({
+              x: baseX - 12, y: baseY + (Math.random() - 0.5) * 8,
+              vx: -1.8 - Math.random() * 1.0,
+              vy: Math.sin(worldTime * 0.2) * 1.0,
+              life: 24, maxLife: 24,
+              color: "#38bdf8",
+              kind: "spark", size: 3.0
+            });
+          }
+          break;
+        }
+        case "tide":
+          particles.push({
+            x: baseX, y: baseY,
+            vx: -1.4 - Math.random() * 1.4, vy: (Math.random() - 0.5) * 1.5,
+            life: 24, maxLife: 24, color: Math.random() < 0.6 ? "#38bdf8" : "#0284c7", kind: "bubble", size: 3.2
+          });
+          if (Math.random() < 0.5) {
+            particles.push({
+              x: baseX - 4, y: baseY,
+              vx: -1.2, vy: (Math.random() - 0.5) * 1.0,
+              life: 18, maxLife: 18, color: "#e0f2fe", kind: "spark", size: 2.2
+            });
+          }
+          break;
+        case "blizzard":
+          particles.push({
+            x: baseX, y: baseY,
+            vx: -1.6 - Math.random() * 1.2, vy: (Math.random() - 0.5) * 1.6,
+            life: 24, maxLife: 24, color: Math.random() < 0.6 ? "#f0f9ff" : "#7dd3fc", kind: "snowflake", size: 3.8
+          });
+          break;
+        case "sakuraBlade":
+          particles.push({
+            x: baseX, y: baseY,
+            vx: -1.5 - Math.random() * 1.3, vy: Math.sin(worldTime * 0.25) * 1.4,
+            life: 26, maxLife: 26, color: "#f472b6", kind: "leaf", size: 4.2
+          });
+          break;
+        case "solarSand":
+          particles.push({
+            x: baseX, y: baseY,
+            vx: -1.8 - Math.random() * 1.5, vy: (Math.random() - 0.5) * 1.2,
+            life: 20, maxLife: 20, color: Math.random() < 0.7 ? "#fde047" : "#f59e0b", kind: "royal", size: 2.8
+          });
+          break;
+        case "fairyDust":
+          particles.push({
+            x: baseX, y: baseY,
+            vx: -1.2 - Math.random() * 1.4, vy: (Math.random() - 0.5) * 1.8,
+            life: 24, maxLife: 24, color: Math.random() < 0.5 ? "#6ee7b7" : "#f472b6", kind: "star", size: 3.6
+          });
+          break;
+        case "tempest":
+          particles.push({
+            x: baseX, y: baseY,
+            vx: -2.0 - Math.random() * 1.8, vy: (Math.random() - 0.5) * 2.0,
+            life: 18, maxLife: 18, color: "#38bdf8", kind: "bolt", size: 8
+          });
+          if (Math.random() < 0.5) {
+            particles.push({
+              x: baseX - 4, y: baseY,
+              vx: -1.2, vy: (Math.random() - 0.5) * 1.2,
+              life: 22, maxLife: 22, color: "#2dd4bf", kind: "wisp", size: 4
+            });
+          }
+          break;
+        case "soulReap":
+          particles.push({
+            x: baseX, y: baseY,
+            vx: -1.2 - Math.random() * 1.2, vy: -0.4 + (Math.random() - 0.5) * 1.4,
+            life: 26, maxLife: 26, color: Math.random() < 0.6 ? "#0f172a" : "#38bdf8", kind: "wisp", size: 4.8
+          });
+          break;
+        case "photon":
+          particles.push({
+            x: baseX - 4, y: baseY,
+            vx: -3.2 - Math.random() * 2.5, vy: (Math.random() - 0.5) * 1.4,
+            life: 16, maxLife: 16, color: Math.random() < 0.6 ? "#38bdf8" : "#fbbf24", kind: "pixel", size: 2.8
+          });
+          break;
+        case "qilinCloud": {
+          const qCols = ["#fde047", "#38bdf8", "#f472b6", "#10b981", "#fb923c"];
+          particles.push({
+            x: baseX, y: baseY,
+            vx: -1.4 - Math.random() * 1.4, vy: (Math.random() - 0.5) * 1.4,
+            life: 24, maxLife: 24, color: qCols[Math.floor(Math.random() * qCols.length)], kind: "royal", size: 3.5
+          });
+          break;
+        }
+        case "symphony": {
+          const symGlyphs = ["♪", "♫", "𝄞"];
+          particles.push({
+            x: baseX, y: baseY,
+            vx: -1.2 - Math.random() * 1.4, vy: (Math.random() - 0.5) * 1.6,
+            life: 26, maxLife: 26,
+            color: Math.random() < 0.6 ? "#fde047" : "#c084fc",
+            kind: "glyph",
+            text: symGlyphs[Math.floor(Math.random() * symGlyphs.length)],
+            size: 15
+          });
+          break;
+        }
+        case "blade": {
+          const isAbyssal = skinForms.bladeSovereign === "abyssal";
+          if (isAbyssal) {
+            particles.push({
+              x: baseX - 8, y: baseY,
+              vx: -2.5 - Math.random() * 1.6,
+              vy: (Math.random() - 0.5) * 1.6,
+              life: 26, maxLife: 26,
+              color: Math.random() < 0.55 ? "#dc2626" : "#7f1d1d",
+              kind: "slash", size: 10
+            });
+            particles.push({
+              x: baseX - 12, y: baseY + (Math.random() - 0.5) * 8,
+              vx: -2.0 - Math.random() * 1.2,
+              vy: -0.5 + Math.random() * 1.2,
+              life: 22, maxLife: 22,
+              color: "#ef4444",
+              kind: "ember", size: 3.8
+            });
+          } else {
+            particles.push({
+              x: baseX - 8, y: baseY,
+              vx: -2.2 - Math.random() * 1.4,
+              vy: (Math.random() - 0.5) * 1.2,
+              life: 28, maxLife: 28,
+              color: Math.random() < 0.55 ? "#eab308" : "#fef08a",
+              kind: "royal", size: 4.2
+            });
+            particles.push({
+              x: baseX - 12, y: baseY + (Math.random() - 0.5) * 8,
+              vx: -2.0 - Math.random() * 1.0,
+              vy: (Math.random() - 0.5) * 1.4,
+              life: 24, maxLife: 24,
+              color: "#ffffff",
+              kind: "star", size: 3.2
+            });
+          }
+          break;
+        }
+      }
+    }
+
+    function updateAmbient(dt) {
+      if (selectedMap === "default") {
+        ambientParticles = [];
+        return;
+      }
+
+      const maxAmbient = W >= 820 ? 35 : 22;
+      if (ambientParticles.length < maxAmbient && Math.random() < 0.28) {
+        if (selectedMap === "hell") {
+          ambientParticles.push({
+            x: Math.random() * W, y: groundY,
+            vx: -0.6 - Math.random() * 0.8, vy: -1.0 - Math.random() * 1.6,
+            size: 1.5 + Math.random() * 2.5, life: 90 + Math.random() * 60, maxLife: 150,
+            kind: "ember"
+          });
+        } else if (selectedMap === "heaven") {
+          ambientParticles.push({
+            x: Math.random() * (W + 60), y: -10,
+            vx: -0.5 - Math.random() * 0.6, vy: 0.7 + Math.random() * 0.8,
+            size: 3 + Math.random() * 2.5, life: 140 + Math.random() * 80, maxLife: 220,
+            kind: "feather"
+          });
+        } else if (selectedMap === "abyssalSea") {
+          ambientParticles.push({
+            x: Math.random() * W, y: groundY,
+            vx: -0.4 - Math.random() * 0.4, vy: -0.8 - Math.random() * 1.2,
+            size: 2 + Math.random() * 4, life: 120 + Math.random() * 80, maxLife: 200,
+            kind: "bubble"
+          });
+        } else if (selectedMap === "spaceStation") {
+          ambientParticles.push({
+            x: W + 10, y: Math.random() * groundY,
+            vx: -1.2 - Math.random() * 2.2, vy: 0,
+            size: 1 + Math.random() * 1.8, life: 200, maxLife: 200,
+            kind: "star"
+          });
+        } else if (selectedMap === "cyberCity") {
+          ambientParticles.push({
+            x: Math.random() * (W + 80), y: -10,
+            vx: -2.2, vy: 5.5,
+            size: 2, life: 90, maxLife: 90,
+            color: Math.random() < 0.5 ? "#06b6d4" : "#ec4899",
+            kind: "neonRain"
+          });
+        } else if (selectedMap === "mysticForest") {
+          ambientParticles.push({
+            x: Math.random() * W, y: 100 + Math.random() * (groundY - 140),
+            vx: (Math.random() - 0.5) * 0.6, vy: (Math.random() - 0.5) * 0.4,
+            size: 2 + Math.random() * 2, life: 180 + Math.random() * 90, maxLife: 270,
+            kind: "firefly"
+          });
+        } else if (selectedMap === "clockworkRealm") {
+          ambientParticles.push({
+            x: Math.random() * W, y: Math.random() * groundY,
+            vx: -0.4 - Math.random() * 0.4, vy: -0.2 - Math.random() * 0.4,
+            size: 1.5 + Math.random() * 1.5, life: 160 + Math.random() * 80, maxLife: 240,
+            kind: "goldDust"
+          });
+        }
+      }
+
+      for (const p of ambientParticles) {
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt;
+      }
+      ambientParticles = ambientParticles.filter(
+        p => p.life > 0 && p.x > -80 && p.y > -20 && p.y < groundY + 10
+      );
+    }
+
+    function createMeteor(startX, startY, vx, vy, warnTimer = 72) {
+      const r = 13;
+      const vertices = [];
+      for (let i = 0; i < 10; i++) {
+        const angle = (i / 10) * Math.PI * 2;
+        const rad = r * (0.78 + Math.random() * 0.40);
+        vertices.push({
+          x: Math.cos(angle) * rad,
+          y: Math.sin(angle) * rad
+        });
+      }
+
+      const craters = [];
+      const numCraters = 2 + Math.floor(Math.random() * 2);
+      for (let i = 0; i < numCraters; i++) {
+        const ca = Math.random() * Math.PI * 2;
+        const cd = Math.random() * (r * 0.52);
+        craters.push({
+          ox: Math.cos(ca) * cd,
+          oy: Math.sin(ca) * cd,
+          r: 1.8 + Math.random() * 2.2
+        });
+      }
+
+      const cracks = [];
+      const numCracks = 2 + Math.floor(Math.random() * 2);
+      for (let i = 0; i < numCracks; i++) {
+        cracks.push({
+          ang: (Math.random() - 0.5) * 1.1,
+          len: r * (0.38 + Math.random() * 0.42),
+          branchAng: (Math.random() - 0.5) * 0.85
+        });
+      }
+
+      return {
+        x: startX,
+        y: startY,
+        vx,
+        vy,
+        radius: r,
+        warnTimer,
+        vertices,
+        rot: Math.random() * Math.PI * 2,
+        rotSpeed: (Math.random() < 0.5 ? -1 : 1) * (0.035 + Math.random() * 0.04),
+        craters,
+        cracks,
+        destroyed: false
+      };
+    }
+
+    function spawnFishSchool(centerY) {
+      const cfg = FISH_CONFIG[selectedLevel] || FISH_CONFIG.normal;
+      const count = cfg.count;
+      const minX = W > 700 ? -340 : -260;
+      const baseSpeed = currentPipeSpeed();
+
+      for (let i = 0; i < count; i++) {
+        const layer = i < count * 0.4 ? "bg" : "fg";
+        const size = layer === "bg" ? (9 + Math.random() * 3) : (13 + Math.random() * 5);
+        const vx = baseSpeed * cfg.speedMult * (layer === "bg" ? 0.85 : 1.0) * (0.9 + Math.random() * 0.2);
+
+        const randColor = Math.random();
+        const colorType = randColor < 0.45 ? "silver" : (randColor < 0.85 ? "coral" : "glow");
+
+        const x = minX + Math.random() * (-25 - minX);
+        const baseY = Math.max(85, Math.min(groundY - 65, centerY + (Math.random() - 0.5) * 260));
+
+        fishList.push({
+          x,
+          y: baseY,
+          baseY,
+          vx,
+          scatterVx: 0,
+          scatterVy: 0,
+          size,
+          layer,
+          colorType,
+          waveAmp: 10 + Math.random() * 12,
+          waveFreq: 0.04 + Math.random() * 0.03,
+          phase: Math.random() * Math.PI * 2,
+          tailPhase: Math.random() * Math.PI * 2
+        });
+      }
+    }
+
+    // =========================================================================
+    // SPEC 2: CHẾ ĐỘ SĂN BOSS & VƯỢT HẦM (LOGIC & HIỆU ỨNG CHIÊU THỨC THEO SKIN)
+    // =========================================================================
+
+    function spawnPlayerAttack(isHeavy) {
+      const dmg = isHeavy ? 40 : 10;
+      const vx = isHeavy ? 13 : 8.5;
+      const startX = bird.x + bird.radius + 6;
+      const startY = bird.y;
+
+      let style = "feather";
+      let color1 = "#ffffff";
+      let color2 = "#ffd700";
+      let size = isHeavy ? 18 : 10;
+
+      // Ánh xạ đồ họa chiêu thức tương xứng giá trị 27 skin
+      if (equippedSkin === "immortalPhoenix") {
+        const form = skinForms.immortalPhoenix || "solar";
+        if (form === "azure") {
+          style = isHeavy ? "heavyAzurePhoenix" : "azurePhoenix";
+          color1 = "#38bdf8";
+          color2 = "#ffffff";
+          size = isHeavy ? 26 : 14;
+        } else {
+          style = isHeavy ? "heavySolarPhoenix" : "solarPhoenix";
+          color1 = "#f59e0b";
+          color2 = "#ef4444";
+          size = isHeavy ? 26 : 14;
+        }
+      } else if (equippedSkin === "symbioteWeaver") {
+        const form = skinForms.symbioteWeaver || "spider";
+        if (form === "venom") {
+          style = isHeavy ? "heavyVenomTendril" : "venomTendril";
+          color1 = "#0f172a";
+          color2 = "#a855f7";
+          size = isHeavy ? 24 : 12;
+        } else {
+          style = isHeavy ? "heavySpiderWeb" : "spiderWeb";
+          color1 = "#ffffff";
+          color2 = "#ef4444";
+          size = isHeavy ? 22 : 11;
+        }
+      } else if (equippedSkin === "bladeSovereign") {
+        const form = skinForms.bladeSovereign || "divine";
+        if (form === "abyssal") {
+          style = isHeavy ? "heavyAbyssalBlade" : "abyssalBlade";
+          color1 = "#dc2626";
+          color2 = "#7c3aed";
+          size = isHeavy ? 26 : 14;
+        } else {
+          style = isHeavy ? "heavyDivineSword" : "divineSword";
+          color1 = "#fde047";
+          color2 = "#ffffff";
+          size = isHeavy ? 26 : 14;
+        }
+      } else if (equippedSkin === "classic") {
+        style = "feather";
+        color1 = "#f8fafc";
+        color2 = "#fde047";
+      } else if (equippedSkin === "ocean") {
+        style = "waterArrow";
+        color1 = "#0284c7";
+        color2 = "#38bdf8";
+      } else if (equippedSkin === "emerald") {
+        style = "emeraldShuriken";
+        color1 = "#10b981";
+        color2 = "#34d399";
+      } else if (equippedSkin === "sunset") {
+        style = "fireball";
+        color1 = "#f97316";
+        color2 = "#ef4444";
+      } else if (equippedSkin === "magma") {
+        style = "magmaRock";
+        color1 = "#dc2626";
+        color2 = "#f97316";
+      } else if (equippedSkin === "frost") {
+        style = "iceArrow";
+        color1 = "#67e8f9";
+        color2 = "#ffffff";
+      } else if (equippedSkin === "phantom") {
+        style = "ghostFlame";
+        color1 = "#8b5cf6";
+        color2 = "#38bdf8";
+      } else if (equippedSkin === "cyberpunk") {
+        style = "neonLaser";
+        color1 = "#06b6d4";
+        color2 = "#ec4899";
+      } else if (equippedSkin === "galaxy") {
+        style = "galaxyStar";
+        color1 = "#a855f7";
+        color2 = "#ec4899";
+      } else if (equippedSkin === "rainbow") {
+        style = "rainbowOrb";
+        color1 = "#f43f5e";
+        color2 = "#10b981";
+      } else if (equippedSkin === "royal") {
+        style = "royalSpear";
+        color1 = "#eab308";
+        color2 = "#ffffff";
+      } else if (equippedSkin === "shadowDragon") {
+        style = isHeavy ? "heavyShadowDragon" : "shadowDragon";
+        color1 = "#1e1b4b";
+        color2 = "#ec4899";
+      } else if (equippedSkin === "thunderGod") {
+        style = isHeavy ? "heavyThunderGod" : "thunderGod";
+        color1 = "#38bdf8";
+        color2 = "#fde047";
+      } else if (equippedSkin === "nebulaPhoenix") {
+        style = "nebulaComet";
+        color1 = "#c084fc";
+        color2 = "#38bdf8";
+      } else if (equippedSkin === "bloodMoon") {
+        style = "bloodMoonCrescent";
+        color1 = "#991b1b";
+        color2 = "#ef4444";
+      } else if (equippedSkin === "mechaTitan") {
+        style = "mechaMissile";
+        color1 = "#475569";
+        color2 = "#f97316";
+      } else if (equippedSkin === "cosmicSovereign") {
+        style = "cosmicPlanet";
+        color1 = "#6366f1";
+        color2 = "#f59e0b";
+      } else if (equippedSkin === "voidSingularity") {
+        style = isHeavy ? "heavyVoidSingularity" : "voidSingularity";
+        color1 = "#09090b";
+        color2 = "#f97316";
+      } else if (equippedSkin === "celestialDragon") {
+        style = "celestialPearl";
+        color1 = "#10b981";
+        color2 = "#fbbf24";
+      } else if (equippedSkin === "archangelSeraph") {
+        style = "seraphSpear";
+        color1 = "#ffffff";
+        color2 = "#fde047";
+      } else if (equippedSkin === "abyssalOverlord") {
+        style = "abyssalOrb";
+        color1 = "#7f1d1d";
+        color2 = "#f97316";
+      } else if (equippedSkin === "quantumGlitch") {
+        style = "quantumCube";
+        color1 = "#06b6d4";
+        color2 = "#f43f5e";
+      } else if (equippedSkin === "chronosEternal") {
+        style = isHeavy ? "heavyChronosClock" : "chronosClock";
+        color1 = "#38bdf8";
+        color2 = "#fbbf24";
+        size = isHeavy ? 26 : 14;
+      } else if (equippedSkin === "genesisPrimordial") {
+        style = isHeavy ? "heavyGenesisDna" : "genesisDna";
+        color1 = "#fde047";
+        color2 = "#8b5cf6";
+        size = isHeavy ? 26 : 14;
+      } else if (equippedSkin === "oceanEmperor") {
+        style = isHeavy ? "heavyTrident" : "trident";
+        color1 = "#38bdf8";
+        color2 = "#fbbf24";
+        size = isHeavy ? 24 : 12;
+      } else if (equippedSkin === "frostMonarch") {
+        style = isHeavy ? "heavyFrostLance" : "frostLance";
+        color1 = "#f0f9ff";
+        color2 = "#7dd3fc";
+        size = isHeavy ? 24 : 12;
+      } else if (equippedSkin === "cyberSamurai") {
+        style = isHeavy ? "heavySakuraSlash" : "sakuraSlash";
+        color1 = "#f472b6";
+        color2 = "#dc2626";
+        size = isHeavy ? 24 : 12;
+      } else if (equippedSkin === "pharaohRa") {
+        style = isHeavy ? "heavySolarAnkh" : "solarAnkh";
+        color1 = "#fde047";
+        color2 = "#f59e0b";
+        size = isHeavy ? 24 : 12;
+      } else if (equippedSkin === "sylvanQueen") {
+        style = isHeavy ? "heavyPetalStorm" : "petalStorm";
+        color1 = "#6ee7b7";
+        color2 = "#f472b6";
+        size = isHeavy ? 24 : 12;
+      } else if (equippedSkin === "stormLeviathan") {
+        style = isHeavy ? "heavyStormFang" : "stormFang";
+        color1 = "#2dd4bf";
+        color2 = "#fde047";
+        size = isHeavy ? 26 : 14;
+      } else if (equippedSkin === "eclipseReaper") {
+        style = isHeavy ? "heavySoulScythe" : "soulScythe";
+        color1 = "#38bdf8";
+        color2 = "#0f172a";
+        size = isHeavy ? 26 : 14;
+      } else if (equippedSkin === "astralMecha") {
+        style = isHeavy ? "heavyPhotonBeam" : "photonBeam";
+        color1 = "#38bdf8";
+        color2 = "#fde047";
+        size = isHeavy ? 26 : 14;
+      } else if (equippedSkin === "sacredQilin") {
+        style = isHeavy ? "heavyQilinOrb" : "qilinOrb";
+        color1 = "#10b981";
+        color2 = "#fde047";
+        size = isHeavy ? 26 : 14;
+      } else if (equippedSkin === "celestialMaestro") {
+        style = isHeavy ? "heavySoundWave" : "soundWave";
+        color1 = "#fde047";
+        color2 = "#c084fc";
+        size = isHeavy ? 26 : 14;
+      } else if (equippedSkin === "pixelOverlord") {
+        const curEra = skinForms.pixelOverlord || "8bit";
+        if (curEra === "8bit") {
+          style = isHeavy ? "heavyPixel8bit" : "pixel8bit";
+          color1 = "#9bbc0f";
+          color2 = "#306230";
+          size = isHeavy ? 26 : 12;
+        } else if (curEra === "16bit") {
+          style = isHeavy ? "heavyPixel16bit" : "pixel16bit";
+          color1 = "#fde047";
+          color2 = "#dc2626";
+          size = isHeavy ? 26 : 12;
+        } else if (curEra === "neon") {
+          style = isHeavy ? "heavyPixelNeon" : "pixelNeon";
+          color1 = "#ff2a85";
+          color2 = "#00f5d4";
+          size = isHeavy ? 26 : 12;
+        } else if (curEra === "glitch") {
+          style = isHeavy ? "heavyPixelGlitch" : "pixelGlitch";
+          color1 = "#ff0055";
+          color2 = "#00ffcc";
+          size = isHeavy ? 26 : 12;
+        }
+      }
+
+      playerProjectiles.push({
+        x: startX,
+        y: startY,
+        vx,
+        vy: 0,
+        dmg,
+        isHeavy,
+        style,
+        color1,
+        color2,
+        size,
+        rot: 0,
+        rotSpeed: isHeavy ? 0.12 : 0.08,
+        radius: size,
+        trail: [],
+        age: 0
+      });
+
+      // Muzzle Flash hiệu ứng xuất chiêu
+      particles.push({
+        x: bird.x + 20,
+        y: bird.y,
+        vx: 0,
+        vy: 0,
+        life: 12,
+        maxLife: 12,
+        color: color1 || "#fde047",
+        kind: "shockwave",
+        size: isHeavy ? 18 : 8
+      });
+      const muzzleCount = isHeavy ? 8 : 4;
+      for (let i = 0; i < muzzleCount; i++) {
+        const ang = (Math.random() - 0.5) * 1.3;
+        const spd = 2.5 + Math.random() * (isHeavy ? 5.0 : 3.5);
+        particles.push({
+          x: bird.x + 20,
+          y: bird.y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          life: 14 + Math.random() * 10,
+          maxLife: 24,
+          color: Math.random() < 0.5 ? color1 : color2,
+          kind: isHeavy ? "star" : "spark",
+          size: isHeavy ? 2.5 : 1.5
+        });
+      }
+
+      if (isHeavy) {
+        if (style === "heavyDivineSword") {
+          playerProjectiles.push(
+            { x: startX - 16, y: startY - 26, vx, vy: 0, dmg: 0, isCompanion: true, style: "divineSword", color1, color2, size: 14, radius: 10, trail: [], age: 0 },
+            { x: startX - 16, y: startY + 26, vx, vy: 0, dmg: 0, isCompanion: true, style: "divineSword", color1, color2, size: 14, radius: 10, trail: [], age: 0 },
+            { x: startX - 32, y: startY - 48, vx, vy: 0, dmg: 0, isCompanion: true, style: "divineSword", color1, color2, size: 12, radius: 8, trail: [], age: 0 },
+            { x: startX - 32, y: startY + 48, vx, vy: 0, dmg: 0, isCompanion: true, style: "divineSword", color1, color2, size: 12, radius: 8, trail: [], age: 0 }
+          );
+        } else if (style === "heavyVenomTendril") {
+          playerProjectiles.push(
+            { x: startX - 12, y: startY - 20, vx, vy: 0, dmg: 0, isCompanion: true, style: "venomTendril", color1, color2, size: 12, radius: 8, trail: [], age: 0 },
+            { x: startX - 12, y: startY + 20, vx, vy: 0, dmg: 0, isCompanion: true, style: "venomTendril", color1, color2, size: 12, radius: 8, trail: [], age: 0 }
+          );
+        } else if (style === "heavyAbyssalBlade") {
+          playerProjectiles.push(
+            { x: startX - 14, y: startY - 24, vx: vx * 0.96, vy: 0, dmg: 0, isCompanion: true, style: "abyssalBlade", color1, color2, size: 16, radius: 10, trail: [], age: 0 },
+            { x: startX - 14, y: startY + 24, vx: vx * 0.96, vy: 0, dmg: 0, isCompanion: true, style: "abyssalBlade", color1, color2, size: 16, radius: 10, trail: [], age: 0 }
+          );
+        } else if (style === "heavyFrostLance") {
+          playerProjectiles.push(
+            { x: startX - 14, y: startY - 22, vx, vy: 0, dmg: 0, isCompanion: true, style: "frostLance", color1, color2, size: 14, radius: 10, trail: [], age: 0 },
+            { x: startX - 14, y: startY + 22, vx, vy: 0, dmg: 0, isCompanion: true, style: "frostLance", color1, color2, size: 14, radius: 10, trail: [], age: 0 }
+          );
+        } else if (style === "heavyPixel16bit") {
+          playerProjectiles.push(
+            { x: startX - 10, y: startY - 22, vx: vx * 0.96, vy: 0, dmg: 0, isCompanion: true, style: "pixel16bit", color1, color2, size: 12, radius: 8, trail: [], age: 0 },
+            { x: startX - 10, y: startY + 22, vx: vx * 0.96, vy: 0, dmg: 0, isCompanion: true, style: "pixel16bit", color1, color2, size: 12, radius: 8, trail: [], age: 0 }
+          );
+        }
+      }
+    }
+
+    function spawnHitImpact(proj, boss) {
+      if (proj.isCompanion || proj.dmg === 0) return;
+      const bx = boss.x;
+      const by = boss.y;
+      const style = (proj.style || "").toLowerCase();
+
+      if (style.includes("solarphoenix")) {
+        makeParticles(bx, by, "#f97316", "spark", 14);
+        makeParticles(bx, by, "#fde047", "star", 10);
+        if (proj.isHeavy) {
+          particles.push({
+            x: bx, y: by, vx: -0.4, vy: 0,
+            life: 28, maxLife: 28,
+            color: "#ea580c", kind: "phoenixWingBurst", size: 0.95
+          });
+        }
+      } else if (style.includes("azurephoenix")) {
+        makeParticles(bx, by, "#38bdf8", "snowflake", 12);
+        makeParticles(bx, by, "#ffffff", "spark", 10);
+        if (proj.isHeavy) {
+          particles.push({
+            x: bx, y: by, vx: -0.4, vy: 0,
+            life: 28, maxLife: 28,
+            color: "#0284c7", kind: "phoenixWingBurst", size: 0.95
+          });
+        }
+      } else if (style === "fireball") {
+        makeParticles(bx, by, "#f97316", "ember", 12);
+        makeParticles(bx, by, "#fde047", "spark", 8);
+        if (proj.isHeavy) {
+          particles.push({
+            x: bx, y: by, vx: 0, vy: 0,
+            life: 24, maxLife: 24,
+            color: "#f97316", kind: "shockwave", size: 16
+          });
+        }
+      } else if (style === "magmarock") {
+        makeParticles(bx, by, "#292524", "pixel", 6);
+        makeParticles(bx, by, "#dc2626", "pixel", 6);
+        makeParticles(bx, by, "#f97316", "lava", 10);
+        if (proj.isHeavy) {
+          particles.push({
+            x: bx, y: by, vx: 0, vy: 0,
+            life: 24, maxLife: 24,
+            color: "#dc2626", kind: "shockwave", size: 18
+          });
+        }
+      } else if (style === "icearrow") {
+        makeParticles(bx, by, "#67e8f9", "snowflake", 14);
+        makeParticles(bx, by, "#ffffff", "pixel", 8);
+        if (proj.isHeavy) {
+          particles.push({
+            x: bx, y: by, vx: 0, vy: 0,
+            life: 24, maxLife: 24,
+            color: "#67e8f9", kind: "shockwave", size: 18
+          });
+        }
+      } else if (style.includes("spiderweb")) {
+        makeParticles(bx, by, "#ffffff", "spark", 12);
+        if (proj.isHeavy) {
+          particles.push({
+            x: bx, y: by, vx: 0, vy: 0,
+            life: 35, maxLife: 35,
+            color: "#ffffff", kind: "webBurst", size: 0.9
+          });
+        }
+      } else if (style.includes("venomtendril")) {
+        makeParticles(bx, by, "#a855f7", "spark", 12);
+        makeParticles(bx, by, "#0f172a", "pixel", 10);
+        if (proj.isHeavy) {
+          particles.push({
+            x: bx, y: by, vx: -0.2, vy: 0,
+            life: 28, maxLife: 28,
+            color: "#9333ea", kind: "symbioteLash", size: 0.9
+          });
+        }
+      } else if (style.includes("divinesword")) {
+        makeParticles(bx, by, "#fde047", "royal", 14);
+        makeParticles(bx, by, "#ffffff", "spark", 10);
+        if (proj.isHeavy) {
+          particles.push({
+            x: bx, y: by, vx: -0.3, vy: 0,
+            life: 30, maxLife: 30,
+            color: "#fde047", kind: "bladeCross", size: 36
+          });
+        }
+      } else if (style.includes("abyssalblade") || style === "bloodmooncrescent") {
+        makeParticles(bx, by, "#dc2626", "spark", 14);
+        makeParticles(bx, by, "#7c3aed", "spark", 10);
+        particles.push({
+          x: bx, y: by, vx: 0, vy: 0,
+          life: 20, maxLife: 20,
+          color: "#ef4444", kind: "slash", size: 28
+        });
+      } else if (style.includes("thundergod")) {
+        makeParticles(bx, by, "#38bdf8", "bolt", 16);
+        makeParticles(bx, by, "#fde047", "spark", 12);
+        if (proj.isHeavy) {
+          particles.push({
+            x: bx, y: by, vx: 0, vy: 0,
+            life: 24, maxLife: 24,
+            color: "#fde047", kind: "shockwave", size: 32
+          });
+        }
+      } else if (style.includes("chronosclock")) {
+        makeParticles(bx, by, "#38bdf8", "star", 10);
+        particles.push({
+          x: bx, y: by, vx: 0, vy: 0,
+          life: 30, maxLife: 30,
+          color: "#fbbf24", kind: "timeRing", size: 22
+        });
+        if (proj.isHeavy) {
+          for (const num of ["XII", "III", "VI", "IX"]) {
+            particles.push({
+              x: bx + (Math.random() - 0.5) * 40,
+              y: by + (Math.random() - 0.5) * 40,
+              vx: (Math.random() - 0.5) * 3,
+              vy: (Math.random() - 0.5) * 3,
+              life: 35, maxLife: 35,
+              color: "#fde047", kind: "glyph", text: num, size: 14
+            });
+          }
+        }
+      } else if ((style.includes("genesisdna") || style === "genesisdna")) {
+        for (const c of ["#ef4444", "#3b82f6", "#10b981", "#f59e0b", "#8b5cf6", "#ec4899"]) {
+          makeParticles(bx, by, c, "star", 3);
+        }
+        particles.push({
+          x: bx, y: by, vx: 0, vy: 0,
+          life: 25, maxLife: 25,
+          color: "#fde047", kind: "shockwave", size: 28
+        });
+      } else if ((style.includes("quantumcube") || style === "quantumcube")) {
+        makeParticles(bx, by, "#06b6d4", "pixel", 12);
+        makeParticles(bx, by, "#ec4899", "pixel", 12);
+      } else if (style.includes("voidsingularity")) {
+        particles.push({
+          x: bx, y: by, vx: 0, vy: 0,
+          life: 25, maxLife: 25,
+          color: "#f97316", kind: "implosion", size: 28
+        });
+        makeParticles(bx, by, "#7c3aed", "spark", 10);
+      } else if (style === "waterarrow") {
+        makeParticles(bx, by, "#38bdf8", "bubble", 12);
+      } else if (style === "emeraldshuriken") {
+        makeParticles(bx, by, "#10b981", "leaf", 12);
+      } else if (style === "feather") {
+        makeParticles(bx, by, "#f8fafc", "feather", 8);
+      } else if (style.includes("trident")) {
+        makeParticles(bx, by, "#38bdf8", "bubble", 12);
+        makeParticles(bx, by, "#0284c7", "spark", 10);
+        if (proj.isHeavy) {
+          particles.push({
+            x: bx, y: by, vx: 0, vy: 0,
+            life: 24, maxLife: 24,
+            color: "#0284c7", kind: "shockwave", size: 18
+          });
+        }
+      } else if (style.includes("frostlance")) {
+        makeParticles(bx, by, "#f0f9ff", "snowflake", 14);
+        makeParticles(bx, by, "#ffffff", "pixel", 10);
+        if (proj.isHeavy) {
+          particles.push({
+            x: bx, y: by, vx: 0, vy: 0,
+            life: 24, maxLife: 24,
+            color: "#7dd3fc", kind: "shockwave", size: 18
+          });
+        }
+      } else if (style.includes("sakuraslash")) {
+        makeParticles(bx, by, "#f472b6", "leaf", 12);
+        particles.push({
+          x: bx, y: by, vx: 2.5, vy: 0,
+          life: 18, maxLife: 18,
+          color: "#dc2626", kind: "slash", size: 24
+        });
+      } else if (style.includes("solarankh")) {
+        makeParticles(bx, by, "#fde047", "royal", 12);
+        makeParticles(bx, by, "#ffffff", "spark", 8);
+        if (proj.isHeavy) {
+          particles.push({
+            x: bx, y: by, vx: 0, vy: 0,
+            life: 24, maxLife: 24,
+            color: "#f59e0b", kind: "shockwave", size: 20
+          });
+        }
+      } else if (style.includes("petalstorm")) {
+        makeParticles(bx, by, "#6ee7b7", "leaf", 12);
+        makeParticles(bx, by, "#f472b6", "star", 10);
+      } else if (style.includes("stormfang")) {
+        makeParticles(bx, by, "#38bdf8", "bolt", 8);
+        makeParticles(bx, by, "#fde047", "spark", 10);
+        if (proj.isHeavy) {
+          particles.push({
+            x: bx, y: by, vx: 0, vy: 0,
+            life: 24, maxLife: 24,
+            color: "#2dd4bf", kind: "shockwave", size: 20
+          });
+        }
+      } else if (style.includes("soulscythe")) {
+        makeParticles(bx, by, "#38bdf8", "wisp", 10);
+        makeParticles(bx, by, "#0f172a", "wisp", 8);
+        particles.push({
+          x: bx, y: by, vx: 2.2, vy: 0,
+          life: 16, maxLife: 16,
+          color: "#38bdf8", kind: "slash", size: 22
+        });
+        if (proj.isHeavy) {
+          particles.push({
+            x: bx, y: by, vx: 0, vy: 0,
+            life: 22, maxLife: 22,
+            color: "#0f172a", kind: "implosion", size: 26
+          });
+        }
+      } else if (style.includes("photonbeam")) {
+        makeParticles(bx, by, "#38bdf8", "pixel", 12);
+        makeParticles(bx, by, "#fbbf24", "pixel", 8);
+        makeParticles(bx, by, "#ffffff", "spark", 8);
+        if (proj.isHeavy) {
+          particles.push({
+            x: bx, y: by, vx: 0, vy: 0,
+            life: 24, maxLife: 24,
+            color: "#38bdf8", kind: "shockwave", size: 22
+          });
+        }
+      } else if (style.includes("qilinorb")) {
+        const qCols = ["#fde047", "#38bdf8", "#f472b6", "#10b981", "#fb923c"];
+        for (const qc of qCols) {
+          makeParticles(bx, by, qc, "royal", 3);
+        }
+        if (proj.isHeavy) {
+          particles.push({
+            x: bx, y: by, vx: 0, vy: 0,
+            life: 24, maxLife: 24,
+            color: "#10b981", kind: "shockwave", size: 20
+          });
+        }
+      } else if (style.includes("soundwave")) {
+        const notes = ["♪", "♫", "𝄞"];
+        for (let i = 0; i < 6; i++) {
+          particles.push({
+            x: bx + (Math.random() - 0.5) * 20,
+            y: by + (Math.random() - 0.5) * 20,
+            vx: (Math.random() - 0.5) * 3,
+            vy: (Math.random() - 0.5) * 3,
+            life: 24, maxLife: 24,
+            color: Math.random() < 0.6 ? "#fde047" : "#c084fc",
+            kind: "glyph",
+            text: notes[i % notes.length],
+            size: 16
+          });
+        }
+        if (proj.isHeavy) {
+          particles.push({
+            x: bx, y: by, vx: 0, vy: 0,
+            life: 24, maxLife: 24,
+            color: "#fde047", kind: "shockwave", size: 22
+          });
+        }
+      } else if (style.includes("pixel8bit")) {
+        makeParticles(bx, by, "#9bbc0f", "pixel", 12);
+        particles.push({
+          x: bx, y: by, vx: 0, vy: 0,
+          life: 20, maxLife: 20, color: "#9bbc0f", kind: "pixelShockwave", size: 16
+        });
+      } else if (style.includes("pixel16bit")) {
+        makeParticles(bx, by, "#fde047", "pixel", 7);
+        makeParticles(bx, by, "#dc2626", "pixel", 7);
+        particles.push({
+          x: bx, y: by, vx: 0, vy: 0,
+          life: 20, maxLife: 20, color: "#fde047", kind: "pixelShockwave", size: 18
+        });
+      } else if (style.includes("pixelneon")) {
+        makeParticles(bx, by, "#ff2a85", "pixel", 7);
+        makeParticles(bx, by, "#00f5d4", "pixel", 7);
+        particles.push({
+          x: bx, y: by, vx: 0, vy: 0,
+          life: 20, maxLife: 20, color: "#ff2a85", kind: "pixelShockwave", size: 16
+        });
+        particles.push({
+          x: bx, y: by, vx: 0, vy: 0,
+          life: 24, maxLife: 24, color: "#00f5d4", kind: "pixelShockwave", size: 24
+        });
+      } else if (style.includes("pixelglitch")) {
+        makeParticles(bx, by, "#ff0055", "pixel", 6);
+        makeParticles(bx, by, "#00ffcc", "pixel", 6);
+        makeParticles(bx, by, "#ffffff", "pixel", 6);
+        particles.push({
+          x: bx - 4, y: by, vx: 0, vy: 0,
+          life: 20, maxLife: 20, color: "#ff0055", kind: "pixelShockwave", size: 16
+        });
+        particles.push({
+          x: bx + 4, y: by, vx: 0, vy: 0,
+          life: 24, maxLife: 24, color: "#00ffcc", kind: "pixelShockwave", size: 22
+        });
+      } else {
+        makeParticles(bx, by, proj.color1 || "#ffd700", "star", 10);
+        makeParticles(bx, by, proj.color2 || "#ffffff", "spark", 8);
+      }
+    }
+
+    function handleBossPlayerHit(cause = "bossBullet", meta = null) {
+      if (devMode || shieldInvuln > 0) return false;
+      if (bossShield) {
+        bossShield = false;
+        shieldInvuln = 55;
+        bossProjectiles = bossProjectiles.filter(p => {
+          if (p.kind === "shockwaveWall") {
+            return Math.abs(p.x - bird.x) > 130;
+          }
+          const d = Math.hypot(p.x - bird.x, p.y - bird.y);
+          return d > 130;
+        });
+        screenShake = 8;
+        particles.push({
+          x: bird.x, y: bird.y, vx: 0, vy: 0,
+          life: 25, maxLife: 25,
+          color: "#10b981", kind: "shockwave", size: 8
+        });
+        return false;
+      }
+      endGame(cause, meta);
+      return true;
+    }
+
+    function updateBossRaid(dt, physics, speed) {
+      if (!boss) spawnBoss(bossRound);
+
+      let cdMult = selectedLevel === "easy" ? 1.25 : (selectedLevel === "hard" ? 0.8 : 1.0);
+      const isEnraged = !boss.defeated && (boss.hp / boss.maxHp <= 0.4);
+      if (isEnraged) {
+        cdMult *= 0.88;
+        if (Math.floor(worldTime) % 6 === 0) {
+          const eyeX = boss.x - (W <= 600 ? 11 : 14);
+          const eyeY = boss.y - (W <= 600 ? 1.6 : 2);
+          const enragedColor = (boss.type === "mechaCarrier" || boss.type === "ancientDragon" || boss.type === "solarEmperor")
+            ? (Math.random() < 0.5 ? "#ef4444" : "#f59e0b")
+            : (boss.type === "voidEntity"
+              ? (Math.random() < 0.5 ? "#c084fc" : "#e879f9")
+              : (Math.random() < 0.5 ? "#38bdf8" : "#22d3ee"));
+          particles.push({
+            x: eyeX + (Math.random() - 0.5) * 4,
+            y: eyeY + (Math.random() - 0.5) * 4,
+            vx: -0.8 - Math.random() * 1.4,
+            vy: (Math.random() - 0.5) * 1.5,
+            life: 16,
+            maxLife: 16,
+            color: enragedColor,
+            kind: "ember",
+            size: 2.2
+          });
+        }
+      }
+
+      if (boss.castAnimTimer > 0) {
+        boss.castAnimTimer = Math.max(0, boss.castAnimTimer - dt);
+      }
+      if (boss.type === "glacialEmpress" && boss.castAnimTimer > 0 && Math.random() < 0.7) {
+        particles.push({
+          x: boss.x - 40,
+          y: boss.y + 4,
+          vx: -3.2 - Math.random() * 1.5,
+          vy: (Math.random() - 0.5) * 1.5,
+          life: 14 + Math.random() * 6,
+          maxLife: 20,
+          color: "#e0f2fe",
+          kind: "spark",
+          size: 2.2
+        });
+      }
+      const spdMult = selectedLevel === "easy" ? 0.85 : (selectedLevel === "hard" ? 1.15 : 1.0);
+      const mobileSpd = W <= 600 ? 0.62 : 1.0;
+      const finalSpd = spdMult * mobileSpd;
+
+      if (boss.webDebuff > 0) {
+        boss.webDebuff -= dt;
+      }
+
+      // Vị trí mục tiêu và trượt vào mượt mà
+      const targetX = W > 600 ? W - 135 : W - 62;
+      boss.targetX = targetX;
+      boss.entryX += (targetX - boss.entryX) * 0.1 * dt;
+      boss.x = boss.entryX + boss.recoilX;
+      boss.radius = W <= 600 ? 36 : 44;
+
+      // Giảm chấn độ giật và chớp sáng trúng đạn
+      if (boss.hitFlash > 0) boss.hitFlash = Math.max(0, boss.hitFlash - dt);
+      boss.recoilX *= Math.pow(0.82, dt);
+      if (Math.abs(boss.recoilX) < 0.05) boss.recoilX = 0;
+
+      // Trôi nhịp nhàng khi còn sống (dao động chậm hơn 0.7x khi đang quét Laser)
+      if (!boss.defeated) {
+        const moveAmp = boss.webDebuff > 0 ? 30 : 85;
+        const phaseStep = (boss.laserActiveTimer > 0 ? 0.024 : 0.035) * dt;
+        boss.laserPhase = (boss.laserPhase !== undefined ? boss.laserPhase : worldTime * 0.035) + phaseStep;
+        boss.y = boss.baseY + Math.sin(boss.laserPhase) * moveAmp;
+
+        // Boss 1 Hàng Không Mẫu Hạm: nòng pháo bám theo chim trong góc ±0.45 rad (hướng trái Math.PI)
+        if (boss.type === "mechaCarrier") {
+          const aimAng = Math.atan2(bird.y - boss.y, bird.x - boss.x);
+          let diff = aimAng - Math.PI;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          const clampedDiff = Math.max(-0.45, Math.min(0.45, diff));
+          boss.turretAngle = Math.PI + clampedDiff;
+        }
+
+        // Boss 2 Hắc Long: Tụ chiêu Cầu Lửa 0.4s (24 frames) há hàm và hút tàn lửa
+        if (boss.type === "ancientDragon" && boss.isChargingFireball) {
+          boss.chargeTimer -= dt;
+          boss.jawOpen = Math.min(1.0, (boss.jawOpen || 0) + 0.12 * dt);
+          if (Math.random() < 0.85) {
+            const startAng = Math.random() * Math.PI * 2;
+            const startDist = 32 + Math.random() * 24;
+            const mouthX = boss.x - 34;
+            const mouthY = boss.y + 6;
+            const sx = mouthX + Math.cos(startAng) * startDist;
+            const sy = mouthY + Math.sin(startAng) * startDist;
+            particles.push({
+              x: sx,
+              y: sy,
+              vx: (mouthX - sx) * 0.12,
+              vy: (mouthY - sy) * 0.12,
+              life: 14,
+              maxLife: 14,
+              color: Math.random() < 0.5 ? "#f97316" : "#fde047",
+              kind: "ember",
+              size: 2.2
+            });
+          }
+
+          if (boss.chargeTimer <= 0) {
+            boss.isChargingFireball = false;
+            boss.jawOpen = 0;
+            const baseAngle = Math.atan2(bird.y - boss.y, bird.x - boss.x);
+            const offsets = W <= 600 ? [-0.45, 0, 0.45] : [-0.55, -0.28, 0, 0.28, 0.55];
+            for (const offset of offsets) {
+              const ang = baseAngle + offset;
+              bossProjectiles.push({
+                x: boss.x - 25,
+                y: boss.y + 4,
+                vx: Math.cos(ang) * 3.8 * finalSpd,
+                vy: Math.sin(ang) * 3.8 * finalSpd,
+                radius: 11,
+                kind: "fireball",
+                color: "#f97316",
+                grazed: false
+              });
+            }
+            boss.skillCooldown = 160 * cdMult;
+          }
+        }
+      }
+
+      // Chuỗi 3 vệt Nhật Thực Hỏa Trảo (solarEmperor)
+      if (boss.clawWavesLeft > 0 && !boss.defeated && boss.stunTimer <= 0) {
+        boss.clawWaveTimer -= dt;
+        if (boss.clawWaveTimer <= 0) {
+          boss.clawWavesLeft--;
+          boss.clawWaveTimer = 22;
+          const clawOriginX = boss.x - 28;
+          const clawOriginY = boss.y + 12;
+          const dy = bird.y - clawOriginY;
+          const dx = Math.max(1, clawOriginX - bird.x);
+          const targetVy = (dy / dx) * 4.6 * finalSpd;
+          const clampedVy = Math.max(-1.35 * finalSpd, Math.min(1.35 * finalSpd, targetVy));
+          bossProjectiles.push({
+            x: clawOriginX,
+            y: clawOriginY,
+            vx: -4.6 * finalSpd,
+            vy: clampedVy,
+            kind: "solarClaw",
+            radius: 18,
+            w: 24,
+            h: 68,
+            color: "#f97316",
+            trail: [],
+            grazed: false
+          });
+          makeParticles(clawOriginX, clawOriginY, "#f97316", "ember", 8);
+        }
+      }
+
+      // Xử lý chuỗi nổ 3 nhịp khi Boss bị hạ gục
+      if (boss.defeated) {
+        bossDefeatedTimer -= dt;
+
+        if (boss.deathTimer > 0) {
+          const prevDeath = boss.deathTimer;
+          boss.deathTimer -= dt;
+
+          const milestones = [22, 8];
+          for (const m of milestones) {
+            if (prevDeath >= m && boss.deathTimer < m) {
+              const ex = boss.x + (Math.random() - 0.5) * 16;
+              const ey = boss.y + (Math.random() - 0.5) * 16;
+              makeParticles(ex, ey, "#ef4444", "spark", 18);
+              makeParticles(ex, ey, "#fde047", "star", 16);
+              makeParticles(ex, ey, "#ffffff", "pixel", 16);
+              particles.push({
+                x: ex, y: ey, vx: 0, vy: 0,
+                life: 24, maxLife: 24,
+                color: "#f59e0b", kind: "shockwave", size: 22
+              });
+              screenShake = Math.max(screenShake, 10);
+            }
+          }
+        }
+
+        if (bossDefeatedTimer <= 0) {
+          bossRound++;
+          spawnBoss(bossRound);
+        }
+      } else {
+        if (boss.stunTimer > 0) {
+          boss.stunTimer -= dt;
+        } else {
+          // Chỉ đếm hồi chiêu khi Boss đã vào vị trí chiến đấu
+          if (Math.abs(boss.entryX - targetX) < 12) {
+            if (!boss.isChargingFireball) {
+              boss.skillCooldown -= dt;
+            }
+          }
+        }
+
+        if (boss.skillCooldown <= 0 && !boss.isChargingFireball) {
+          boss.skillStep = (boss.skillStep || 0) + 1;
+
+          if (boss.type === "mechaCarrier") {
+            if (boss.skillStep % 2 === 1) {
+              boss.laserWarnTimer = W <= 600 ? 84 : 58;
+              boss.laserActiveTimer = 64;
+              boss.laserY = boss.y;
+              boss.skillCooldown = 150 * cdMult;
+            } else {
+              const baseAngle = boss.turretAngle || Math.atan2(bird.y - boss.y, bird.x - boss.x);
+              const beakX = boss.x - 48;
+              const beakY = boss.y + 4;
+              for (const offset of [-0.25, 0, 0.25]) {
+                const ang = baseAngle + offset;
+                bossProjectiles.push({
+                  x: beakX,
+                  y: beakY,
+                  vx: Math.cos(ang) * 4.4 * finalSpd,
+                  vy: Math.sin(ang) * 4.4 * finalSpd,
+                  radius: 10,
+                  kind: "plasma",
+                  color: "#38bdf8",
+                  trail: [],
+                  grazed: false
+                });
+              }
+              makeParticles(beakX, beakY, "#38bdf8", "spark", 8);
+              boss.skillCooldown = 130 * cdMult;
+            }
+          } else if (boss.type === "ancientDragon") {
+            if (boss.skillStep % 2 === 1) {
+              // Kích hoạt tụ chiêu Cầu Lửa
+              boss.isChargingFireball = true;
+              boss.chargeTimer = 24;
+              boss.jawOpen = 0.2;
+            } else {
+              boss.castAnimTimer = 18;
+              const gapTop = Math.random() < 0.5;
+              const gapH = W <= 600 ? 175 : 140;
+              const gapY = gapTop ? 50 : groundY - (gapH + 50);
+              bossProjectiles.push({
+                x: boss.x - 30,
+                vx: -3.5 * finalSpd,
+                kind: "shockwaveWall",
+                gapY: gapY,
+                gapH: gapH,
+                width: 22,
+                color: "#dc2626",
+                grazed: false
+              });
+              boss.skillCooldown = 180 * cdMult;
+            }
+          } else if (boss.type === "voidEntity") {
+            if (boss.skillStep % 2 === 1) {
+              const px1 = bird.x + 90 + Math.random() * (W * 0.4);
+              const py1 = 120 + Math.random() * (groundY - 240);
+              const px2 = bird.x + 120 + Math.random() * (W * 0.35);
+              const py2 = 120 + Math.random() * (groundY - 240);
+              boss.rifts.push(
+                { x: px1, y: py1, timer: 48, linkTimer: 14, fired: false, rot: 0 },
+                { x: px2, y: py2, timer: 48, linkTimer: 14, fired: false, rot: 0 }
+              );
+              boss.skillCooldown = 160 * cdMult;
+            } else {
+              const spawnX = Math.min(W - 20, bird.x + 350 + Math.random() * 200);
+              const spawnY = -20;
+              const targetX = bird.x + (Math.random() - 0.5) * 60;
+              const targetY = bird.y + (Math.random() - 0.5) * 60;
+              const ang = Math.atan2(targetY - spawnY, targetX - spawnX);
+              const meteorSpd = 4.8 * finalSpd;
+
+              bossProjectiles.push({
+                x: spawnX,
+                y: spawnY,
+                vx: Math.cos(ang) * meteorSpd,
+                vy: Math.sin(ang) * meteorSpd,
+                radius: 16,
+                rot: 0,
+                kind: "voidMeteor",
+                color: "#a855f7",
+                trail: [],
+                grazed: false
+              });
+              boss.skillCooldown = 150 * cdMult;
+            }
+          } else if (boss.type === "abyssalKraken") {
+            if (boss.skillStep % 2 === 1) {
+              // Chiêu 1: Bão Bong Bóng Nổ (bubbleBomb)
+              const count = W <= 600 ? 3 : 4;
+              for (let i = 0; i < count; i++) {
+                const spreadY = (i - (count - 1) / 2) * 36;
+                const targetVy = ((bird.y - (boss.y + spreadY)) / 85) * finalSpd;
+                bossProjectiles.push({
+                  x: boss.x - 34,
+                  y: boss.y + spreadY,
+                  vx: -2.8 * finalSpd,
+                  vy: Math.max(-2.5 * finalSpd, Math.min(2.5 * finalSpd, targetVy)),
+                  radius: 15,
+                  burstTimer: 65,
+                  kind: "bubbleBomb",
+                  color: "#2dd4bf",
+                  trail: [],
+                  grazed: false
+                });
+              }
+              boss.skillCooldown = 140 * cdMult;
+            } else {
+              // Chiêu 2: Roi Xúc Tu (tentacleSweep)
+              boss.castAnimTimer = 22;
+              const isTop = Math.random() < 0.5;
+              const y1 = isTop ? 0 : groundY * 0.54;
+              const y2 = isTop ? groundY * 0.46 : groundY;
+              const wTimer = W <= 600 ? 80 : 60;
+              boss.hazards.push({
+                type: "tentacleSweep",
+                side: isTop ? "top" : "bottom",
+                y1: y1,
+                y2: y2,
+                warnTimer: wTimer,
+                maxWarn: wTimer,
+                activeTimer: 0
+              });
+              boss.skillCooldown = 160 * cdMult;
+            }
+          } else if (boss.type === "stormArchon") {
+            if (boss.skillStep % 2 === 1) {
+              // Chiêu 1 Mới: Lôi Linh Trận (thunderSprite)
+              boss.castAnimTimer = 20;
+              const count = W <= 600 ? 2 : 3;
+              const minGap = 115;
+              const wTimer = W <= 600 ? 62 : 44;
+              const minY = 85;
+              const maxY = groundY - 85;
+              const lanes = [];
+              for (let i = 0; i < count; i++) {
+                let py = minY + Math.random() * (maxY - minY);
+                let attempts = 0;
+                while (lanes.some(ly => Math.abs(ly - py) < minGap) && attempts < 25) {
+                  py = minY + Math.random() * (maxY - minY);
+                  attempts++;
+                }
+                lanes.push(py);
+                boss.hazards.push({
+                  type: "thunderSprite",
+                  startX: boss.x,
+                  startY: boss.y,
+                  x: boss.x,
+                  y: boss.y,
+                  targetX: boss.x - 48,
+                  targetY: py,
+                  moveTimer: 22,
+                  warnTimer: wTimer,
+                  activeTimer: 22
+                });
+              }
+              boss.skillCooldown = 150 * cdMult;
+            } else {
+              // Chiêu 2: Cầu Lôi Liên Hoàn (linkedOrb) xuất phát từ đúng quả cầu điện dưới vuốt (boss.x - 2, boss.y + 30)
+              const targetY = Math.max(70, Math.min(groundY - 70, bird.y + (Math.random() - 0.5) * 40));
+              bossProjectiles.push({
+                x: boss.x - 2,
+                y: boss.y + 30,
+                y1: targetY - 47.5,
+                y2: targetY + 47.5,
+                vx: -3.8 * finalSpd,
+                radius: 11,
+                kind: "linkedOrb",
+                color: "#38bdf8",
+                trail: [],
+                grazed: false
+              });
+              boss.skillCooldown = 150 * cdMult;
+            }
+          } else if (boss.type === "glacialEmpress") {
+            if (boss.skillStep % 2 === 1) {
+              // Chiêu 1: Mưa Gai Băng (iceShardDelay)
+              boss.castAnimTimer = 20;
+              const count = W <= 600 ? 3 : 4;
+              for (let i = 0; i < count; i++) {
+                const sy = boss.y + (i - (count - 1) / 2) * 32;
+                bossProjectiles.push({
+                  x: boss.x - 50,
+                  y: sy,
+                  delayTimer: (i + 1) * 18,
+                  vx: 0,
+                  vy: 0,
+                  ang: Math.PI,
+                  radius: 9,
+                  kind: "iceShardDelay",
+                  color: "#7dd3fc",
+                  trail: [],
+                  grazed: false
+                });
+              }
+              boss.skillCooldown = 160 * cdMult;
+            } else {
+              // Chiêu 2: Bão Tuyết Đẩy Lùi (windPushTimer + iceRing)
+              boss.windPushTimer = 90;
+              const count = 6;
+              for (let i = 0; i < count; i++) {
+                const spreadAngle = Math.PI - 0.55 + (i / (count - 1)) * 1.1;
+                bossProjectiles.push({
+                  x: boss.x - 30,
+                  y: boss.y,
+                  vx: Math.cos(spreadAngle) * 3.6 * finalSpd,
+                  vy: Math.sin(spreadAngle) * 3.6 * finalSpd,
+                  radius: 8,
+                  kind: "iceRing",
+                  color: "#e0f2fe",
+                  trail: [],
+                  grazed: false
+                });
+              }
+              boss.skillCooldown = 180 * cdMult;
+            }
+          } else if (boss.type === "chronosColossus") {
+            if (boss.skillStep % 2 === 1) {
+              // Chiêu 1: Kim Quét 360° (chronoBolt) - Đợt 1
+              makeParticles(boss.x - 2, boss.y + 18, "#f59e0b", "spark", 8);
+              const count = W <= 600 ? 4 : 5;
+              for (let i = 0; i < count; i++) {
+                const ang = Math.PI - 0.65 + (i / (count - 1)) * 1.3;
+                bossProjectiles.push({
+                  x: boss.x - 2,
+                  y: boss.y + 18,
+                  vx: Math.cos(ang) * 4.0 * finalSpd,
+                  vy: Math.sin(ang) * 4.0 * finalSpd,
+                  radius: 8,
+                  kind: "chronoBolt",
+                  color: "#f59e0b",
+                  trail: [],
+                  grazed: false
+                });
+              }
+              boss.chronoWave2Timer = 24;
+              boss.skillCooldown = 160 * cdMult;
+            } else {
+              // Chiêu 2: Đảo Nhịp Đạn (timeStopOrb)
+              makeParticles(boss.x - 2, boss.y + 18, "#38bdf8", "spark", 8);
+              const count = W <= 600 ? 4 : 5;
+              for (let i = 0; i < count; i++) {
+                const offsetVy = (i - (count - 1) / 2) * 1.3 * finalSpd;
+                bossProjectiles.push({
+                  x: boss.x - 2,
+                  y: boss.y + 18,
+                  vx: -4.0 * finalSpd,
+                  vy: offsetVy,
+                  radius: 10,
+                  flyTimer: 24,
+                  pauseTimer: 0,
+                  lockAngle: 0,
+                  kind: "timeStopOrb",
+                  color: "#38bdf8",
+                  trail: [],
+                  grazed: false
+                });
+              }
+              boss.skillCooldown = 170 * cdMult;
+            }
+          } else if (boss.type === "solarEmperor") {
+            if (boss.skillStep % 2 === 1) {
+              // Chiêu 1 Mới: Nhật Thực Hỏa Trảo (solarClaw)
+              boss.castAnimTimer = 18;
+              boss.clawWavesLeft = 3;
+              boss.clawWaveTimer = 12;
+              boss.skillCooldown = 180 * cdMult;
+            } else {
+              // Chiêu 2: Vụ Nổ Siêu Tân Tinh (supernovaTimer)
+              boss.castAnimTimer = 24;
+              boss.supernovaTimer = 72;
+              boss.skillCooldown = 200 * cdMult;
+            }
+          }
+        }
+      }
+
+      // Bộ đếm Laser của Hàng Không Mẫu Hạm: gắn chặt tọa độ Laser vào Mắt Boss (-14, -2)
+      const eyeX = boss.x - (W <= 600 ? 11 : 14);
+      boss.laserY = boss.y - (W <= 600 ? 1.6 : 2);
+
+      if (boss.laserWarnTimer > 0) {
+        boss.laserWarnTimer -= dt;
+      } else if (boss.laserActiveTimer > 0) {
+        boss.laserActiveTimer -= dt;
+        boss.recoilX = Math.min(14, boss.recoilX + 0.8 * dt);
+        if (Math.abs(bird.y - boss.laserY) < 10 + bird.radius && bird.x <= eyeX) {
+          if (handleBossPlayerHit("bossLaser")) return;
+        }
+      }
+
+      // Xử lý Khe nứt Hư Không
+      for (const rift of boss.rifts) {
+        if (rift.linkTimer > 0) rift.linkTimer -= dt;
+        rift.timer -= dt;
+        rift.rot = (rift.rot || 0) + (1.0 + (48 - Math.max(0, rift.timer)) * 0.08) * 0.06 * dt;
+        if (rift.timer <= 0 && !rift.fired) {
+          rift.fired = true;
+          const ang = Math.atan2(bird.y - rift.y, bird.x - rift.x);
+          bossProjectiles.push({
+            x: rift.x,
+            y: rift.y,
+            vx: Math.cos(ang) * 5.2 * finalSpd,
+            vy: Math.sin(ang) * 5.2 * finalSpd,
+            radius: 9,
+            kind: "voidDart",
+            color: "#c084fc",
+            trail: [],
+            grazed: false
+          });
+          makeParticles(rift.x, rift.y, "#c084fc", "spark", 8);
+        }
+      }
+      boss.rifts = boss.rifts.filter(r => r.timer > -15);
+
+      // Xử lý Đợt 2 của Chúa Tể Thời Gian (chronoWave2Timer)
+      if (boss.chronoWave2Timer > 0) {
+        boss.chronoWave2Timer -= dt;
+        if (boss.chronoWave2Timer <= 0) {
+          const count = W <= 600 ? 4 : 5;
+          makeParticles(boss.x - 2, boss.y + 18, "#38bdf8", "spark", 8);
+          for (let i = 0; i < count; i++) {
+            const ang = Math.PI - 0.65 + (i / (count - 1)) * 1.3;
+            bossProjectiles.push({
+              x: boss.x - 2,
+              y: boss.y + 18,
+              vx: Math.cos(ang) * 4.0 * finalSpd,
+              vy: Math.sin(ang) * 4.0 * finalSpd,
+              radius: 8,
+              kind: "chronoBolt",
+              color: "#38bdf8",
+              trail: [],
+              grazed: false
+            });
+          }
+        }
+      }
+
+      // Xử lý Siêu Tân Tinh (solarEmperor)
+      if (boss.supernovaTimer > 0) {
+        if (boss.stunTimer > 0) {
+          boss.supernovaTimer = 0;
+        } else {
+          boss.supernovaTimer -= dt;
+          if (Math.random() < 0.85) {
+            const sa = Math.random() * Math.PI * 2;
+            const sd = 45 + Math.random() * 35;
+            particles.push({
+              x: boss.x + Math.cos(sa) * sd,
+              y: boss.y + Math.sin(sa) * sd,
+              vx: -Math.cos(sa) * 3.5,
+              vy: -Math.sin(sa) * 3.5,
+              life: 14,
+              maxLife: 14,
+              color: Math.random() < 0.6 ? "#f97316" : "#fde047",
+              kind: "ember",
+              size: 2.5
+            });
+          }
+          if (boss.supernovaTimer <= 0) {
+            transformFlashColor = "#f59e0b";
+            transformFlash = 12;
+            screenShake = 12;
+            for (let i = 0; i < 8; i++) {
+              const spiralAng = (i * Math.PI * 2) / 8 + worldTime * 0.1;
+              bossProjectiles.push({
+                x: boss.x,
+                y: boss.y,
+                vx: Math.cos(spiralAng) * 3.8 * finalSpd,
+                vy: Math.sin(spiralAng) * 3.8 * finalSpd,
+                radius: 12,
+                spiralOffset: i * 0.4,
+                kind: "solarSpiral",
+                color: "#f97316",
+                trail: [],
+                grazed: false
+              });
+            }
+          }
+        }
+      }
+
+      // Xử lý Gió Bão Tuyết Đẩy Lùi (glacialEmpress)
+      if (boss.windPushTimer > 0) {
+        boss.windPushTimer -= dt;
+        bird.velocity += Math.sin(worldTime * 0.2) * 0.14 * dt;
+        if (Math.random() < 0.65) {
+          particles.push({
+            x: W + 10,
+            y: Math.random() * groundY,
+            vx: -6.5 - Math.random() * 4.5,
+            vy: (Math.random() - 0.5) * 1.5,
+            life: 25,
+            maxLife: 25,
+            color: "#e0f2fe",
+            kind: "spark",
+            size: 1.8
+          });
+        }
+      }
+
+      // Xử lý Hazards (roi xúc tu, tinh linh sét)
+      if (boss.hazards && boss.hazards.length > 0) {
+        for (const h of boss.hazards) {
+          if (h.type === "tentacleSweep") {
+            if (h.warnTimer > 0) {
+              h.warnTimer -= dt;
+              if (h.warnTimer <= 0) h.activeTimer = 32;
+            } else if (h.activeTimer > 0) {
+              h.activeTimer -= dt;
+              if (bird.y > h.y1 - bird.radius && bird.y < h.y2 + bird.radius) {
+                if (handleBossPlayerHit("bossBullet", { vx: -5, vy: 0, color: "#2dd4bf" })) return;
+              }
+            }
+          } else if (h.type === "thunderSprite") {
+            if (h.moveTimer > 0) {
+              h.moveTimer -= dt;
+              const p = 1 - Math.max(0, h.moveTimer) / 22;
+              const smoothP = p * p * (3 - 2 * p);
+              h.x = h.startX + (h.targetX - h.startX) * smoothP;
+              h.y = h.startY + (h.targetY - h.startY) * smoothP;
+            } else if (h.warnTimer > 0) {
+              h.warnTimer -= dt;
+              if (h.warnTimer <= 0) {
+                h.activeTimer = 22;
+                screenShake = 7;
+              }
+            } else if (h.activeTimer > 0) {
+              h.activeTimer -= dt;
+              if (Math.abs(bird.y - h.y) < 11 + bird.radius && bird.x <= h.x) {
+                if (handleBossPlayerHit("bossBullet", { vx: -5, vy: 0, color: "#38bdf8" })) return;
+              }
+              if (h.activeTimer <= 0) {
+                makeParticles(h.x, h.y, "#38bdf8", "spark", 8);
+              }
+            }
+          }
+        }
+        boss.hazards = boss.hazards.filter(h => (h.moveTimer > 0 || h.warnTimer > 0 || h.activeTimer > 0));
+      }
+
+      // Cập nhật vị trí và vệt đạn của Boss
+      for (const p of bossProjectiles) {
+        if (p.kind === "shockwaveWall") {
+          p.x += p.vx * dt;
+          if (Math.floor(worldTime) % 3 === 0) {
+            particles.push({
+              x: p.x + p.width + (Math.random() - 0.5) * 4,
+              y: (Math.random() < 0.5 ? Math.random() * p.gapY : (p.gapY + p.gapH) + Math.random() * (groundY - (p.gapY + p.gapH))),
+              vx: 2 + Math.random() * 2,
+              vy: (Math.random() - 0.5) * 1.5,
+              life: 14,
+              maxLife: 14,
+              color: Math.random() < 0.6 ? "#f97316" : "#fde047",
+              kind: "ember",
+              size: 2.2
+            });
+          }
+          if (!p.grazed && bird.x + bird.radius > p.x && bird.x - bird.radius < p.x + p.width) {
+            if (bird.y > p.gapY && bird.y < p.gapY + p.gapH) {
+              if (bird.y - p.gapY < 26 || (p.gapY + p.gapH) - bird.y < 26) {
+                p.grazed = true;
+                bossRage = Math.min(100, bossRage + 14);
+                makeParticles(bird.x, bird.y, "#ffffff", "spark", 5);
+                floatingTexts.push({ x: bird.x, y: bird.y - 18, text: "GRAZE!", color: "#fef08a", life: 42, maxLife: 42, vy: -0.9 });
+                if (bossRage >= 100) {
+                  bossRage = 0;
+                  overdriveTimer = 240;
+                  screenShake = 8;
+                  floatingTexts.push({ x: bird.x, y: bird.y - 28, text: "⚡ OVERDRIVE!", color: "#38bdf8", life: 42, maxLife: 42, vy: -0.9 });
+                }
+              }
+            }
+          }
+        } else if (p.kind === "linkedOrb") {
+          p.x += p.vx * dt;
+          if (!p.grazed && Math.abs(bird.x - p.x) < bird.radius + 26) {
+            const nearTop = Math.abs(bird.y - p.y1) < bird.radius + 26;
+            const nearBot = Math.abs(bird.y - p.y2) < bird.radius + 26;
+            if (nearTop || nearBot) {
+              p.grazed = true;
+              bossRage = Math.min(100, bossRage + 14);
+              makeParticles(bird.x, bird.y, "#ffffff", "spark", 5);
+              floatingTexts.push({ x: bird.x, y: bird.y - 18, text: "GRAZE!", color: "#fef08a", life: 42, maxLife: 42, vy: -0.9 });
+              if (bossRage >= 100) {
+                bossRage = 0;
+                overdriveTimer = 240;
+                screenShake = 8;
+                floatingTexts.push({ x: bird.x, y: bird.y - 28, text: "⚡ OVERDRIVE!", color: "#38bdf8", life: 42, maxLife: 42, vy: -0.9 });
+              }
+            }
+          }
+        } else {
+          // Xử lý các loại đạn đặc biệt
+          if (p.kind === "bubbleBomb") {
+            p.burstTimer -= dt;
+            if (p.burstTimer <= 0 && !p.exploded) {
+              p.exploded = true;
+              p.destroyed = true;
+              makeParticles(p.x, p.y, "#2dd4bf", "spark", 10);
+              const angles = [Math.PI / 4, (3 * Math.PI) / 4, (-3 * Math.PI) / 4, -Math.PI / 4];
+              for (const a of angles) {
+                bossProjectiles.push({
+                  x: p.x,
+                  y: p.y,
+                  vx: Math.cos(a) * 4.2 * finalSpd,
+                  vy: Math.sin(a) * 4.2 * finalSpd,
+                  radius: 7,
+                  kind: "waterDart",
+                  color: "#2dd4bf",
+                  trail: [],
+                  grazed: false
+                });
+              }
+            }
+          } else if (p.kind === "iceShardDelay") {
+            if (p.delayTimer > 0) {
+              p.delayTimer -= dt;
+              p.ang = Math.atan2(bird.y - p.y, bird.x - p.x);
+              if (p.delayTimer <= 0) {
+                p.kind = "iceShard";
+                p.vx = Math.cos(p.ang) * 5.8 * finalSpd;
+                p.vy = Math.sin(p.ang) * 5.8 * finalSpd;
+              }
+            }
+          } else if (p.kind === "timeStopOrb") {
+            if (p.flyTimer > 0) {
+              p.flyTimer -= dt;
+              if (p.flyTimer <= 0) {
+                p.pauseTimer = 36;
+                p.vx = 0;
+                p.vy = 0;
+              }
+            } else if (p.pauseTimer > 0) {
+              p.pauseTimer -= dt;
+              p.lockAngle = Math.atan2(bird.y - p.y, bird.x - p.x);
+              if (p.pauseTimer <= 0) {
+                p.vx = Math.cos(p.lockAngle) * 5.6 * finalSpd;
+                p.vy = Math.sin(p.lockAngle) * 5.6 * finalSpd;
+              }
+            }
+          }
+
+          p.x += p.vx * dt;
+          if (p.vy) p.y += p.vy * dt;
+          if (p.kind === "voidMeteor") {
+            p.rot = (p.rot || 0) + 0.05 * dt;
+          }
+          if (p.kind === "solarSpiral") {
+            p.y += Math.sin(worldTime * 0.15 + (p.spiralOffset || 0)) * 1.5;
+          }
+          if (p.kind === "solarClaw" && Math.floor(worldTime) % 2 === 0) {
+            particles.push({
+              x: p.x + 8 + (Math.random() - 0.5) * 6,
+              y: p.y + (Math.random() - 0.5) * 50,
+              vx: 1.5 + Math.random() * 2,
+              vy: (Math.random() - 0.5) * 1.5,
+              life: 14,
+              maxLife: 14,
+              color: Math.random() < 0.6 ? "#f97316" : "#fef08a",
+              kind: "ember",
+              size: 2.4
+            });
+          }
+          if (p.kind === "solarClaw") {
+            const nearX = Math.abs(bird.x - p.x) < 24 + bird.radius;
+            const grazeY = Math.abs(bird.y - p.y) >= 34 + bird.radius && Math.abs(bird.y - p.y) < 56 + bird.radius;
+            if (!p.grazed && nearX && grazeY) {
+              p.grazed = true;
+              bossRage = Math.min(100, bossRage + 14);
+              makeParticles(bird.x, bird.y, "#ffffff", "spark", 5);
+              floatingTexts.push({ x: bird.x, y: bird.y - 18, text: "GRAZE!", color: "#fef08a", life: 42, maxLife: 42, vy: -0.9 });
+              if (bossRage >= 100) {
+                bossRage = 0;
+                overdriveTimer = 240;
+                screenShake = 8;
+                floatingTexts.push({ x: bird.x, y: bird.y - 28, text: "⚡ OVERDRIVE!", color: "#38bdf8", life: 42, maxLife: 42, vy: -0.9 });
+              }
+            }
+          }
+          if (p.kind === "iceShard" && Math.floor(worldTime) % 2 === 0) {
+            particles.push({
+              x: p.x + (Math.random() - 0.5) * 4,
+              y: p.y + (Math.random() - 0.5) * 4,
+              vx: -p.vx * 0.1,
+              vy: (Math.random() - 0.5) * 1.0,
+              life: 12,
+              maxLife: 12,
+              color: "#e0f2fe",
+              kind: "spark",
+              size: 1.6
+            });
+          }
+          if (p.kind === "fireball" && Math.floor(worldTime) % 3 === 0) {
+            particles.push({
+              x: p.x + (Math.random() - 0.5) * 6,
+              y: p.y + (Math.random() - 0.5) * 6,
+              vx: -p.vx * 0.15,
+              vy: -p.vy * 0.15,
+              life: 14,
+              maxLife: 14,
+              color: Math.random() < 0.5 ? "#f97316" : "#fde047",
+              kind: "ember",
+              size: 2.2
+            });
+          }
+          const dist = Math.hypot(bird.x - p.x, bird.y - p.y);
+          if (p.kind !== "solarClaw" && !p.grazed && dist >= bird.radius + p.radius && dist < bird.radius + p.radius + 26) {
+            p.grazed = true;
+            bossRage = Math.min(100, bossRage + 14);
+            makeParticles(bird.x, bird.y, "#ffffff", "spark", 5);
+            floatingTexts.push({ x: bird.x, y: bird.y - 18, text: "GRAZE!", color: "#fef08a", life: 42, maxLife: 42, vy: -0.9 });
+            if (bossRage >= 100) {
+              bossRage = 0;
+              overdriveTimer = 240;
+              screenShake = 8;
+              floatingTexts.push({ x: bird.x, y: bird.y - 28, text: "⚡ OVERDRIVE!", color: "#38bdf8", life: 42, maxLife: 42, vy: -0.9 });
+            }
+          }
+        }
+      }
+
+      // Xóa đạn bay ra khỏi màn hình
+      bossProjectiles = bossProjectiles.filter(p => {
+        if (p.destroyed) return false;
+        if (p.kind === "shockwaveWall" || p.kind === "linkedOrb") return p.x > -50;
+        return p.x > -60 && p.x < W + 120 && p.y > -80 && p.y < H + 60;
+      });
+
+      // Va chạm đạn Boss với Chim
+      for (const p of bossProjectiles) {
+        if (p.kind === "shockwaveWall") {
+          if (bird.x + bird.radius > p.x && bird.x - bird.radius < p.x + p.width) {
+            if (bird.y - bird.radius < p.gapY || bird.y + bird.radius > p.gapY + p.gapH) {
+              if (handleBossPlayerHit("bossBullet", { vx: p.vx || -4, vy: p.vy || 0, color: p.color || "#ef4444" })) return;
+            }
+          }
+        } else if (p.kind === "linkedOrb") {
+          const d1 = Math.hypot(bird.x - p.x, bird.y - p.y1);
+          const d2 = Math.hypot(bird.x - p.x, bird.y - p.y2);
+          const inBetween = Math.abs(bird.x - p.x) < bird.radius + 6 && bird.y >= p.y1 && bird.y <= p.y2;
+          if (d1 < bird.radius + p.radius || d2 < bird.radius + p.radius || inBetween) {
+            if (handleBossPlayerHit("bossBullet", { vx: p.vx || -4, vy: 0, color: p.color || "#fde047" })) return;
+          }
+        } else if (p.kind === "solarClaw") {
+          if (Math.abs(bird.x - p.x) < 12 + bird.radius && Math.abs(bird.y - p.y) < 34 + bird.radius) {
+            if (handleBossPlayerHit("bossBullet", { vx: p.vx || -4.6, vy: p.vy || 0, color: "#f97316" })) return;
+          }
+        } else {
+          const dist = Math.hypot(bird.x - p.x, bird.y - p.y);
+          if (dist < bird.radius + p.radius) {
+            if (handleBossPlayerHit("bossBullet", { vx: p.vx || -4, vy: p.vy || 0, color: p.color || "#ef4444" })) return;
+          }
+        }
+      }
+
+      // Bắn đạn tự động của chim
+      if (overdriveTimer > 0) {
+        overdriveTimer -= dt;
+      }
+
+      playerShootTimer -= dt;
+      if (playerShootTimer <= 0) {
+        playerShootTimer = overdriveTimer > 0 ? 30 : 72;
+        spawnPlayerAttack(false);
+      }
+
+      // Sinh ngọc sốc điện
+      gemSpawnTimer -= dt;
+      if (gemSpawnTimer <= 0) {
+        gemSpawnTimer = 270;
+        const minGemX = bird.x + 100;
+        const maxGemX = Math.max(minGemX + 60, W * 0.65);
+        shockGems.push({
+          x: minGemX + Math.random() * (maxGemX - minGemX),
+          y: 120 + Math.random() * (groundY - 240),
+          radius: 14,
+          rot: 0,
+          collected: false
+        });
+      }
+
+      for (const gem of shockGems) {
+        gem.x -= (W > 600 ? 2.4 : 1.5) * dt;
+        gem.rot += 0.04 * dt;
+        const dist = Math.hypot(bird.x - gem.x, bird.y - gem.y);
+        if (dist < bird.radius + gem.radius) {
+          gem.collected = true;
+          screenShake = 6;
+          spawnPlayerAttack(true);
+          makeParticles(gem.x, gem.y, "#fde047", "star", 14);
+          makeParticles(gem.x, gem.y, "#38bdf8", "spark", 10);
+        }
+      }
+      shockGems = shockGems.filter(g => !g.collected && g.x > -40);
+
+      // Cập nhật Shield Orb
+      shieldOrbTimer -= dt;
+      if (shieldOrbTimer <= 0) {
+        shieldOrbTimer = 1080 + Math.random() * 240;
+        shieldOrbs.push({
+          x: W + 20,
+          y: 120 + Math.random() * (groundY - 240),
+          radius: 15,
+          vx: W > 600 ? -2.2 : -1.4
+        });
+      }
+
+      for (let i = shieldOrbs.length - 1; i >= 0; i--) {
+        const orb = shieldOrbs[i];
+        orb.x += orb.vx * dt;
+        const d = Math.hypot(bird.x - orb.x, bird.y - orb.y);
+        if (d < bird.radius + orb.radius) {
+          bossShield = true;
+          makeParticles(orb.x, orb.y, "#10b981", "spark", 12);
+          floatingTexts.push({ x: bird.x, y: bird.y - 20, text: "🛡 KHIÊN HỘ MỆNH", color: "#10b981", life: 42, maxLife: 42, vy: -0.9 });
+          shieldOrbs.splice(i, 1);
+        } else if (orb.x < -40) {
+          shieldOrbs.splice(i, 1);
+        }
+      }
+
+      // Cập nhật đạn của người chơi
+      for (const proj of playerProjectiles) {
+        proj.age = (proj.age || 0) + dt;
+        if (!proj.trail) proj.trail = [];
+        proj.trail.push({ x: proj.x, y: proj.y });
+        const maxTrail = proj.isHeavy ? 12 : 7;
+        if (proj.trail.length > maxTrail) proj.trail.shift();
+
+        if (Math.random() < 0.42) {
+          particles.push({
+            x: proj.x - Math.random() * 8,
+            y: proj.y + (Math.random() - 0.5) * 8,
+            vx: -1.2 - Math.random() * 1.8,
+            vy: (Math.random() - 0.5) * 1.0,
+            life: 12 + Math.random() * 8,
+            maxLife: 20,
+            color: Math.random() < 0.6 ? (proj.color1 || "#ffd700") : (proj.color2 || "#ffffff"),
+            kind: proj.isHeavy ? "star" : "spark",
+            size: proj.isHeavy ? 2.2 : 1.4
+          });
+        }
+
+        proj.x += proj.vx * dt;
+        if (proj.vy) proj.y += proj.vy * dt;
+        if (proj.rot !== undefined) proj.rot += (proj.rotSpeed || 0.08) * dt;
+
+        if (proj.isHeavy) {
+          for (const bp of bossProjectiles) {
+            if (bp.kind !== "shockwaveWall") {
+              const d = Math.hypot(proj.x - bp.x, proj.y - bp.y);
+              if (d < (proj.radius || 16) + bp.radius + 6) {
+                makeParticles(bp.x, bp.y, "#38bdf8", "spark", 6);
+                bp.x = -999;
+              }
+            }
+          }
+        }
+
+        if (!boss.defeated) {
+          const bDist = Math.hypot(proj.x - boss.x, proj.y - boss.y);
+          if (bDist < boss.radius + (proj.radius || 14)) {
+            // Kiểm tra Ngắt Chiêu & STUN
+            const isHazardCharging = boss.hazards && boss.hazards.some(h => (h.warnTimer > 0 || (h.moveTimer && h.moveTimer > 0)));
+            if (proj.isHeavy && (boss.laserWarnTimer > 0 || (boss.rifts && boss.rifts.length > 0) || boss.isChargingFireball || boss.supernovaTimer > 0 || isHazardCharging || boss.clawWavesLeft > 0)) {
+              boss.laserWarnTimer = 0;
+              boss.laserActiveTimer = 0;
+              boss.rifts = [];
+              boss.hazards = [];
+              boss.isChargingFireball = false;
+              boss.chargeTimer = 0;
+              boss.jawOpen = 0;
+              boss.supernovaTimer = 0;
+              boss.windPushTimer = 0;
+              boss.chronoWave2Timer = 0;
+              boss.clawWavesLeft = 0;
+              boss.clawWaveTimer = 0;
+              boss.castAnimTimer = 0;
+              boss.stunTimer = 132;
+              screenShake = 12;
+              floatingTexts.push({ x: boss.x, y: boss.y - boss.radius - 15, text: "💥 STUNNED!", color: "#fde047", life: 42, maxLife: 42, vy: -0.9 });
+            }
+
+            const dmgMult = boss.stunTimer > 0 ? 1.5 : 1.0;
+            boss.hp -= Math.round(proj.dmg * dmgMult);
+            boss.hitFlash = proj.isHeavy ? 6 : 3;
+            boss.recoilX = Math.min(12, boss.recoilX + (proj.isHeavy ? 7 : 3.5));
+
+            if (proj.style && proj.style.toLowerCase().includes("spiderweb") && proj.isHeavy) {
+              boss.webDebuff = 36;
+            }
+            spawnHitImpact(proj, boss);
+            proj.destroyed = true;
+
+            if (boss.hp <= 0 && !boss.defeated) {
+              boss.defeated = true;
+              boss.deathTimer = 36;
+              bossDefeatedTimer = 90;
+              bossProjectiles = [];
+              boss.rifts = [];
+              boss.hazards = [];
+              boss.supernovaTimer = 0;
+              boss.windPushTimer = 0;
+              boss.chronoWave2Timer = 0;
+              boss.laserWarnTimer = 0;
+              boss.laserActiveTimer = 0;
+              boss.isChargingFireball = false;
+              boss.chargeTimer = 0;
+              boss.jawOpen = 0;
+              boss.clawWavesLeft = 0;
+              boss.clawWaveTimer = 0;
+              boss.castAnimTimer = 0;
+              screenShake = 14;
+              score += 1;
+              wallet += 30;
+              saveCollection();
+              if (score > bestScore) {
+                bestScore = score;
+                saveBestScore();
+              }
+              if (score > allTimeBest) {
+                allTimeBest = score;
+                saveAllTimeBest();
+                checkAchievementUnlocks();
+              }
+
+              makeParticles(boss.x, boss.y, "#ef4444", "spark", 20);
+              makeParticles(boss.x, boss.y, "#fde047", "star", 16);
+              makeParticles(boss.x, boss.y, "#ffffff", "pixel", 18);
+              particles.push({
+                x: boss.x, y: boss.y, vx: 0, vy: 0,
+                life: 30, maxLife: 30,
+                color: "#f59e0b", kind: "shockwave", size: 24
+              });
+              floatingTexts.push({
+                x: boss.x, y: boss.y - 20,
+                text: "+30 XU!", color: "#fde047",
+                life: 48, maxLife: 48, vy: -1.1
+              });
+            }
+          }
+        }
+      }
+      playerProjectiles = playerProjectiles.filter(p => !p.destroyed && p.x < W + 60);
+    }
+
+    function updateTapGlide(dt, physics, speed) {
+      const cfg = TUNNEL_SETTINGS[selectedLevel] || TUNNEL_SETTINGS.normal;
+      const lastTunnel = tunnels[tunnels.length - 1];
+      const needSpawn = !lastTunnel || (lastTunnel.x + lastTunnel.length + lastTunnel.nextGap <= W + 50);
+
+      if (needSpawn) {
+        spawnTunnel();
+      }
+
+      const laserPad = 2.5;
+      for (const tunnel of tunnels) {
+        tunnel.x -= speed * dt;
+
+        if (bird.x + bird.radius > tunnel.x + 2 && bird.x - bird.radius < tunnel.x + tunnel.length - 2) {
+          const hitsCeiling = bird.y - bird.radius + laserPad < tunnel.gapY;
+          const hitsFloor = bird.y + bird.radius - laserPad > tunnel.gapY + tunnel.gap;
+
+          if (hitsCeiling || hitsFloor) {
+            if (devMode) {
+              if (hitsCeiling) {
+                bird.y = tunnel.gapY + bird.radius - laserPad;
+                if (bird.velocity < 0) bird.velocity = 0;
+              }
+              if (hitsFloor) {
+                bird.y = tunnel.gapY + tunnel.gap - bird.radius + laserPad;
+                if (bird.velocity > 0) bird.velocity = 0;
+              }
+            } else {
+              endGame();
+              return;
+            }
+          }
+        }
+
+        if (!tunnel.scored && tunnel.x + tunnel.length < bird.x) {
+          tunnel.scored = true;
+          tunnelsCleared++;
+          const prevScore = score;
+          score += 1;
+          syncHighScores(prevScore);
+        }
+      }
+      tunnels = tunnels.filter(t => t.x + t.length > -80);
+
+      for (const ring of tunnelRings) {
+        ring.x -= speed * dt;
+        if (!ring.collected) {
+          const dist = Math.hypot(bird.x - ring.x, bird.y - ring.y);
+          if (dist < bird.radius + ring.radius) {
+            ring.collected = true;
+            const prevScore = score;
+            score += 2;
+            wallet += 1;
+            floatingTexts.push({ x: ring.x, y: ring.y - 14, text: "+2Đ +1 XU", color: "#22d3ee", life: 36, maxLife: 36, vy: -0.9 });
+            if (ring.tunnel) {
+              ring.tunnel.collectedRings = (ring.tunnel.collectedRings || 0) + 1;
+              if (ring.tunnel.totalRings > 0 && ring.tunnel.collectedRings === ring.tunnel.totalRings) {
+                score += 3;
+                wallet += 2;
+                makeParticles(ring.x, ring.y, "#fde047", "royal", 16);
+                floatingTexts.push({ x: bird.x, y: bird.y - 46, text: "⚡ HOÀN HẢO! +3Đ +2 XU", color: "#fde047", life: 52, maxLife: 52, vy: -1.1 });
+              }
+            }
+            saveCollection();
+            syncHighScores(prevScore);
+            makeParticles(ring.x, ring.y, "#06b6d4", "star", 12);
+            makeParticles(ring.x, ring.y, "#ffffff", "spark", 8);
+          }
+        }
+      }
+      tunnelRings = tunnelRings.filter(r => !r.collected && r.x > -80);
+
+      for (const gust of gusts) {
+        gust.x -= speed * dt;
+        if (bird.x > gust.x && bird.x < gust.x + gust.width) {
+          if (gust.dir === "up") {
+            bird.velocity -= cfg.gustForce * dt;
+          } else {
+            bird.velocity += cfg.gustForce * dt;
+          }
+          bird.velocity = Math.max(-physics.maxFallSpeed * 0.85, Math.min(physics.maxFallSpeed * 0.85, bird.velocity));
+        }
+      }
+      gusts = gusts.filter(g => g.x + g.width > -80);
+    }
+
+    function drawBoss() {
+      if (!boss) return;
+      if (boss.defeated && boss.deathTimer <= 0) return;
+
+      ctx.save();
+      let drawBossX = boss.x;
+      let drawBossY = boss.y;
+      if (boss.stunTimer > 0 || (boss.defeated && boss.deathTimer > 0)) {
+        drawBossX += (Math.random() - 0.5) * 6;
+        drawBossY += (Math.random() - 0.5) * 6;
+      }
+      ctx.translate(drawBossX, drawBossY);
+      if (W <= 600) {
+        ctx.scale(0.82, 0.82);
+      }
+
+      // Trạng thái Cuồng Nộ Phase 2 (HP <= 40%)
+      const isEnraged = !boss.defeated && (boss.hp / boss.maxHp <= 0.4);
+      const animSpd = isEnraged ? 1.35 : 1.0;
+      const animTime = worldTime * animSpd;
+
+      // Nhịp thở hữu cơ cho cả 8 quái vật
+      const breath = 1 + Math.sin(animTime * 0.08) * 0.035;
+      ctx.scale(1, breath);
+
+      // Thu nhỏ dần trong 12 frames cuối khi bị tiêu diệt
+      if (boss.defeated && boss.deathTimer > 0 && boss.deathTimer < 12) {
+        const sc = Math.max(0, boss.deathTimer / 12);
+        ctx.scale(sc, sc);
+      }
+
+      // Ngôi sao choáng váng khi bị stun
+      if (boss.stunTimer > 0) {
+        ctx.save();
+        for (let i = 0; i < 3; i++) {
+          const starAng = worldTime * 0.12 + (i * Math.PI * 2) / 3;
+          const sx = Math.cos(starAng) * (boss.radius + 12);
+          const sy = -boss.radius - 12 + Math.sin(starAng) * 6;
+          ctx.fillStyle = "#fde047";
+          ctx.beginPath();
+          ctx.arc(sx, sy, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      if (boss.type === "mechaCarrier") {
+        // Boss 1: Chim Ưng Cơ Khí (Cyber Griffin)
+        const wingRot = Math.sin(animTime * 0.12) * 0.3;
+
+        // 1. ĐÔI CÁNH CƠ KHÍ 2 LỚP
+        // Cánh sau (màu tối #1e293b)
+        ctx.save();
+        ctx.translate(14, -8);
+        ctx.rotate(-0.25 + wingRot * 0.8);
+        ctx.fillStyle = "#1e293b";
+        ctx.strokeStyle = "#475569";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(28, -38);
+        ctx.lineTo(46, -26);
+        ctx.lineTo(24, 6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        // 2. THÂN & VUỐT ĐẠI BÀNG THÉP
+        // Thân thuôn khí động học có Gradient dọc 3D & Viền phản sáng mảnh 1.5px
+        const griffinBodyGrad = ctx.createLinearGradient(0, -26, 0, 24);
+        griffinBodyGrad.addColorStop(0, "#475569");
+        griffinBodyGrad.addColorStop(0.5, "#334155");
+        griffinBodyGrad.addColorStop(1, "#1e293b");
+        ctx.fillStyle = griffinBodyGrad;
+        ctx.strokeStyle = "#475569";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(-32, -6);
+        ctx.lineTo(-14, -26);
+        ctx.lineTo(28, -18);
+        ctx.lineTo(38, 2);
+        ctx.lineTo(24, 20);
+        ctx.lineTo(-16, 24);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Viền phản sáng mảnh (1.5px rim light) mép trước hướng sang chim
+        ctx.strokeStyle = "#94a3b8";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-14, -26);
+        ctx.lineTo(-32, -6);
+        ctx.lineTo(-16, 24);
+        ctx.stroke();
+
+        // Đường mạch năng lượng Cyan #38bdf8
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(-22, -2);
+        ctx.lineTo(-4, -12);
+        ctx.lineTo(18, -10);
+        ctx.moveTo(-20, 4);
+        ctx.lineTo(-4, 12);
+        ctx.lineTo(16, 10);
+        ctx.stroke();
+
+        // Cặp vuốt thép gấp dưới bụng
+        ctx.fillStyle = "#64748b";
+        ctx.strokeStyle = "#94a3b8";
+        ctx.lineWidth = 1.5;
+        for (const [vx, vy] of [[-12, 22], [4, 20]]) {
+          ctx.beginPath();
+          ctx.moveTo(vx, vy);
+          ctx.lineTo(vx - 8, vy + 10);
+          ctx.lineTo(vx - 2, vy + 12);
+          ctx.lineTo(vx + 4, vy + 4);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        // Cánh trước (#334155 viền #64748b, 4 thanh lông kim loại xếp quạt có lửa phản lực cam)
+        ctx.save();
+        ctx.translate(10, -4);
+        ctx.rotate(wingRot);
+        const feathers = [
+          { x: 34, y: -44, w: 9 },
+          { x: 48, y: -30, w: 8 },
+          { x: 44, y: -12, w: 8 },
+          { x: 32, y: 4, w: 7 }
+        ];
+        for (const f of feathers) {
+          ctx.fillStyle = "#334155";
+          ctx.strokeStyle = "#64748b";
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(f.x, f.y);
+          ctx.lineTo(f.x - f.w, f.y + 6);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          // Tia lửa phản lực nhỏ màu cam ở đầu lông cánh
+          const flameLen = 6 + Math.sin(worldTime * 0.4 + f.x) * 3;
+          ctx.fillStyle = "#f97316";
+          ctx.beginPath();
+          ctx.moveTo(f.x - 2, f.y - 2);
+          ctx.lineTo(f.x + flameLen, f.y - flameLen * 0.4);
+          ctx.lineTo(f.x - 1, f.y + 3);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // 3. ĐẦU ĐẠI BÀNG THÉP & MỎ KHOẰM NHỌN
+        ctx.fillStyle = "#334155";
+        ctx.strokeStyle = "#64748b";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(-22, -18);
+        ctx.lineTo(-38, -6);
+        ctx.lineTo(-34, 12);
+        ctx.lineTo(-18, 14);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Mỏ thép khoằm nhọn: (-36, -4) -> (-50, 4) -> (-34, 10) màu #94a3b8
+        ctx.fillStyle = "#94a3b8";
+        ctx.strokeStyle = "#cbd5e1";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-36, -4);
+        ctx.lineTo(-50, 4);
+        ctx.lineTo(-34, 10);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Đường xẻ mỏ
+        ctx.strokeStyle = "#475569";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(-36, 3);
+        ctx.lineTo(-46, 4);
+        ctx.stroke();
+
+        // 4. MẮT ĐỎ PHÁT LASER: Cố định tại (-14, -2)
+        const isLaser = boss.laserWarnTimer > 0 || boss.laserActiveTimer > 0;
+        const eyeScale = isLaser ? 1.3 : 1.0;
+        const eyeR = 6.5 * eyeScale;
+
+        // Vòng đệm hốc mắt kim loại
+        ctx.fillStyle = "#1e293b";
+        ctx.beginPath();
+        ctx.arc(-14, -2, eyeR + 3, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Quầng mắt đỏ
+        ctx.fillStyle = "rgba(239, 68, 68, 0.45)";
+        ctx.beginPath();
+        ctx.arc(-14, -2, eyeR + (isLaser ? 5 : 2), 0, Math.PI * 2);
+        ctx.fill();
+
+        // Lõi mắt đỏ rực #ef4444
+        ctx.fillStyle = "#ef4444";
+        ctx.beginPath();
+        ctx.arc(-14, -2, eyeR, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Tâm trắng #ffffff
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(-14, -2, eyeR * 0.4, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Tia sáng chớp vàng khi gồng/bắn Laser
+        if (isLaser) {
+          ctx.strokeStyle = "rgba(253, 224, 71, 0.85)";
+          ctx.lineWidth = 1.5;
+          for (let i = 0; i < 4; i++) {
+            const a = (i * Math.PI) / 2 + worldTime * 0.12;
+            ctx.beginPath();
+            ctx.moveTo(-14 + Math.cos(a) * (eyeR + 2), -2 + Math.sin(a) * (eyeR + 2));
+            ctx.lineTo(-14 + Math.cos(a) * (eyeR + 12), -2 + Math.sin(a) * (eyeR + 12));
+            ctx.stroke();
+          }
+        }
+
+      } else if (boss.type === "ancientDragon") {
+        // Boss 2: Hắc Long Cổ Đại (Ancient Dragon)
+
+        // 1. ĐUÔI RỒNG CÓ GAI dài 46px uốn sóng phía sau (x = 24 -> 66)
+        const tailWave = Math.sin(animTime * 0.1) * 8;
+        ctx.save();
+        ctx.strokeStyle = "#7f1d1d";
+        ctx.fillStyle = "#0f172a";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(24, 6);
+        ctx.quadraticCurveTo(42, 6 + tailWave * 1.2, 66, 4 - tailWave);
+        ctx.stroke();
+
+        // 3 gai sống lưng màu #7f1d1d
+        for (let i = 0; i < 3; i++) {
+          const gx = 28 + i * 12;
+          const gy = 6 + Math.sin(animTime * 0.1 + i * 0.8) * 5;
+          ctx.fillStyle = "#7f1d1d";
+          ctx.beginPath();
+          ctx.moveTo(gx - 4, gy);
+          ctx.lineTo(gx, gy - 10);
+          ctx.lineTo(gx + 4, gy);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // Chóp đuôi hình mũi tên đỏ #dc2626
+        const tipX = 66;
+        const tipY = 4 - tailWave;
+        ctx.fillStyle = "#dc2626";
+        ctx.strokeStyle = "#7f1d1d";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(tipX, tipY - 8);
+        ctx.lineTo(tipX + 14, tipY);
+        ctx.lineTo(tipX, tipY + 8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        // 2. CÁNH DƠI 2 LỚP
+        // Cánh sau (tối hơn #0c0a09, viền #991b1b)
+        ctx.save();
+        ctx.rotate(Math.sin(animTime * 0.08 + 0.3) * 0.25);
+        ctx.fillStyle = "#0c0a09";
+        ctx.strokeStyle = "#991b1b";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(14, -6);
+        ctx.quadraticCurveTo(34, -58, -6, -66);
+        ctx.quadraticCurveTo(-1, -40, -20, -36);
+        ctx.quadraticCurveTo(-10, -18, 14, -6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        // Cánh trước đập mượt (#1c1917, viền #dc2626) - khi gồng chiêu mở rộng biên độ thêm +0.25 rad
+        const wingAmp = 0.35 + (boss.castAnimTimer > 0 ? 0.25 : 0);
+        const wingFlap = Math.sin(animTime * 0.08) * wingAmp;
+        ctx.save();
+        ctx.rotate(wingFlap);
+        ctx.fillStyle = "#1c1917";
+        ctx.strokeStyle = "#dc2626";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(10, 0);
+        ctx.quadraticCurveTo(30, -50, -10, -60);
+        ctx.quadraticCurveTo(-5, -35, -25, -30);
+        ctx.quadraticCurveTo(-15, -15, 10, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Gân màng cánh đỏ
+        ctx.strokeStyle = "rgba(220, 38, 38, 0.65)";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(10, 0);
+        ctx.lineTo(-10, -60);
+        ctx.moveTo(5, -15);
+        ctx.lineTo(-25, -30);
+        ctx.stroke();
+        ctx.restore();
+
+        // 3. THÂN & ĐẦU RỒNG GÓC CẠNH (Gradient dọc 3D #1e293b -> #09090b)
+        const dragonGrad = ctx.createLinearGradient(0, -28, 0, 28);
+        dragonGrad.addColorStop(0, "#1e293b");
+        dragonGrad.addColorStop(1, "#09090b");
+        ctx.fillStyle = dragonGrad;
+        ctx.strokeStyle = "#7f1d1d";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(-44, 0);
+        ctx.lineTo(-20, -28);
+        ctx.lineTo(24, -32);
+        ctx.lineTo(36, 0);
+        ctx.lineTo(24, 32);
+        ctx.lineTo(-20, 28);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Viền phản sáng 1.5px (Rim Light) mép trái hướng sang chim (#ef4444)
+        ctx.save();
+        ctx.strokeStyle = "#ef4444";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-20, -28);
+        ctx.lineTo(-44, 0);
+        ctx.lineTo(-20, 28);
+        ctx.stroke();
+        ctx.restore();
+
+        // Cặp sừng rồng uốn ngược (#450a0a, viền #7f1d1d)
+        ctx.fillStyle = "#450a0a";
+        ctx.strokeStyle = "#7f1d1d";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(10, -28);
+        ctx.quadraticCurveTo(24, -48, 44, -46);
+        ctx.quadraticCurveTo(28, -34, 18, -24);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // 4. MẮT RỒNG ĐỎ-VÀNG & LÔNG MÀY RỒNG XẾCH SẮC CẠNH
+        ctx.fillStyle = "#ef4444";
+        ctx.beginPath();
+        ctx.arc(-16, -10, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#facc15";
+        ctx.beginPath();
+        ctx.arc(-16, -10, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#7f1d1d";
+        ctx.beginPath();
+        ctx.arc(-15, -10, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Lông mày rồng xếch sắc cạnh che nhẹ nửa trên mắt
+        ctx.fillStyle = "#1e293b";
+        ctx.strokeStyle = "#dc2626";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(-25, -16);
+        ctx.lineTo(-10, -11);
+        ctx.lineTo(-11, -15);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // 5. HÀM TRÊN CÓ RĂNG NANH
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.moveTo(-38, 0);
+        ctx.lineTo(-33, 7);
+        ctx.lineTo(-28, 0);
+        ctx.lineTo(-23, 7);
+        ctx.lineTo(-18, 0);
+        ctx.fill();
+
+        // 6. HÀM DƯỚI TÁCH RỜI CÓ RĂNG NANH (xoay theo boss.jawOpen)
+        const jawRad = (boss.jawOpen || 0) * 0.42;
+        ctx.save();
+        ctx.translate(-18, 4);
+        ctx.rotate(jawRad);
+        ctx.fillStyle = "#0f172a";
+        ctx.strokeStyle = "#7f1d1d";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(-20, 0);
+        ctx.lineTo(0, 0);
+        ctx.lineTo(2, 8);
+        ctx.lineTo(-16, 8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Răng nanh hàm dưới
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.moveTo(-16, 0);
+        ctx.lineTo(-13, -6);
+        ctx.lineTo(-10, 0);
+        ctx.lineTo(-7, -6);
+        ctx.lineTo(-4, 0);
+        ctx.fill();
+        ctx.restore();
+
+        // Quả cầu lửa đang tụ trong họng khi gồng chiêu
+        if (boss.isChargingFireball) {
+          ctx.fillStyle = "#f97316";
+          ctx.beginPath();
+          ctx.arc(-22, 5, 8 + (boss.jawOpen || 0) * 4, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#fde047";
+          ctx.beginPath();
+          ctx.arc(-22, 5, 4.5 + (boss.jawOpen || 0) * 2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+      } else if (boss.type === "voidEntity") {
+        // Boss 3: Quái Vật Nhãn Ma (Void Beholder)
+
+        // 1. 6 XÚC TU BÓNG TỐI (vươn tỏa ra phía sau và trên/dưới)
+        for (let i = 0; i < 6; i++) {
+          const tentacleWave = Math.sin(animTime * 0.09 + i * 1.05) * 12;
+          const a = -Math.PI * 0.7 + (i / 5) * Math.PI * 1.4;
+          const rootX = Math.cos(a) * 22;
+          const rootY = Math.sin(a) * 22;
+          const midX = rootX + Math.cos(a) * 24;
+          const midY = rootY + Math.sin(a) * 20 + tentacleWave;
+          const endX = rootX + Math.cos(a) * 48 + 10;
+          const endY = rootY + Math.sin(a) * 38 + tentacleWave * 1.4;
+
+          ctx.save();
+          ctx.strokeStyle = "#1e1b4b";
+          ctx.lineWidth = 4.5;
+          ctx.beginPath();
+          ctx.moveTo(rootX, rootY);
+          ctx.quadraticCurveTo(midX, midY, endX, endY);
+          ctx.stroke();
+
+          ctx.strokeStyle = "#a855f7";
+          ctx.lineWidth = 2.0;
+          ctx.stroke();
+
+          // Đốm sáng hư không ở chóp xúc tu
+          ctx.fillStyle = "#d8b4fe";
+          ctx.beginPath();
+          ctx.arc(endX, endY, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // 2. ĐẦU QUÁI VẬT TRÒN-MÉO HỮU CƠ (Gradient dọc 3D #1e1b4b -> #05020a)
+        ctx.save();
+        const voidGrad = ctx.createLinearGradient(0, -28, 0, 28);
+        voidGrad.addColorStop(0, "#1e1b4b");
+        voidGrad.addColorStop(1, "#05020a");
+        ctx.fillStyle = voidGrad;
+        ctx.strokeStyle = "#9333ea";
+        ctx.lineWidth = 3.0;
+        ctx.beginPath();
+        ctx.moveTo(-32, -4);
+        ctx.bezierCurveTo(-34, -28, -6, -34, 14, -26);
+        ctx.bezierCurveTo(34, -20, 36, 18, 14, 28);
+        ctx.bezierCurveTo(-8, 34, -32, 26, -32, -4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Viền phản sáng 1.5px (Rim Light) mép trái hướng sang chim (#c084fc)
+        ctx.strokeStyle = "#c084fc";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-6, -34);
+        ctx.bezierCurveTo(-34, -28, -32, -4, -32, -4);
+        ctx.bezierCurveTo(-32, 26, -8, 34, 14, 28);
+        ctx.stroke();
+
+        // 3 chóp gai thịt nhọn trên đỉnh đầu
+        for (const [gx, gy, hx, hy] of [[-14, -26, -18, -36], [0, -30, 2, -42], [14, -24, 18, -34]]) {
+          ctx.fillStyle = "#581c87";
+          ctx.strokeStyle = "#c084fc";
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(gx - 3, gy);
+          ctx.lineTo(hx, hy);
+          ctx.lineTo(gx + 3, gy);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // 3. CON MẮT TRỤC TÂM KHỔNG LỒ BIẾT NHÌN THEO CHIM
+        const eyeX = -6;
+        const eyeY = -2;
+        const eyeAngle = Math.atan2(bird.y - (boss.y + eyeY), bird.x - (boss.x + eyeX));
+        const pupilDist = 5.5;
+        const px = eyeX + Math.cos(eyeAngle) * pupilDist;
+        const py = eyeY + Math.sin(eyeAngle) * pupilDist;
+
+        // Tròng trắng tím mờ
+        ctx.fillStyle = "#f3e8ff";
+        ctx.strokeStyle = "#a855f7";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.ellipse(eyeX, eyeY, 13, 11, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Tròng đen & Đồng tử đỏ rực hư không
+        ctx.fillStyle = "#581c87";
+        ctx.beginPath();
+        ctx.arc(px, py, 6.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#ef4444";
+        ctx.beginPath();
+        ctx.arc(px, py, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(px - 1.5, py - 1.5, 1.4, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Lông mày xếch hung dữ trên mắt
+        ctx.strokeStyle = "#9333ea";
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(eyeX - 14, eyeY - 10);
+        ctx.lineTo(eyeX + 12, eyeY - 14);
+        ctx.stroke();
+
+        // 4. HÀM RỘNG MỞ PHÍA TRƯỚC VỚI 5 RĂNG NANH SẮC NHỌN
+        ctx.fillStyle = "#1e1b4b";
+        ctx.strokeStyle = "#a855f7";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(-34, -4);
+        ctx.lineTo(-20, -1);
+        ctx.lineTo(-18, 14);
+        ctx.lineTo(-32, 16);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // 5 răng nanh phát sáng tím nhạt
+        ctx.fillStyle = "#f3e8ff";
+        const fangs = [
+          [-32, -4, -28, 4],
+          [-26, -3, -23, 5],
+          [-21, -1, -18, 6],
+          [-30, 16, -26, 8],
+          [-24, 15, -21, 9]
+        ];
+        for (const [fx, fy, tx, ty] of fangs) {
+          ctx.beginPath();
+          ctx.moveTo(fx - 1.5, fy);
+          ctx.lineTo(tx, ty);
+          ctx.lineTo(fx + 1.5, fy);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+      } else if (boss.type === "abyssalKraken") {
+        // Boss 4: Hải Ma Kraken
+
+        // 1. 4 XÚC TU DÀI PHÍA SAU (uốn sóng mềm, có 3 giác hút)
+        for (let i = 0; i < 4; i++) {
+          const tWave = Math.sin(animTime * 0.1 + i * 0.8) * 14;
+          const startY = -18 + i * 12;
+          const endX = 30 + (i % 2 === 0 ? 38 : 46);
+          const endY = startY + tWave;
+
+          ctx.save();
+          ctx.strokeStyle = "#0f766e";
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.moveTo(14, startY);
+          ctx.quadraticCurveTo(34, startY - tWave * 0.8, endX, endY);
+          ctx.stroke();
+
+          ctx.strokeStyle = "#2dd4bf";
+          ctx.lineWidth = 2.2;
+          ctx.stroke();
+
+          // 3 giác hút tròn nhỏ #5eead4 dọc mép xúc tu
+          for (let s = 1; s <= 3; s++) {
+            const frac = s / 3.5;
+            const gx = 14 + (endX - 14) * frac;
+            const gy = startY + (endY - startY) * frac + 3;
+            ctx.fillStyle = "#5eead4";
+            ctx.beginPath();
+            ctx.arc(gx, gy, 2.2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        // 2. ĐẦU KRAKEN & GIÁP SAN HÔ (Gradient dọc 3D #0d9488 -> #042f2e)
+        ctx.save();
+        const krakenGrad = ctx.createLinearGradient(0, -28, 0, 28);
+        krakenGrad.addColorStop(0, "#0d9488");
+        krakenGrad.addColorStop(1, "#042f2e");
+        ctx.fillStyle = krakenGrad;
+        ctx.strokeStyle = "#2dd4bf";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(-32, 0);
+        ctx.lineTo(-18, -26);
+        ctx.lineTo(16, -30);
+        ctx.lineTo(34, -10);
+        ctx.lineTo(34, 10);
+        ctx.lineTo(16, 30);
+        ctx.lineTo(-18, 26);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Viền phản sáng 1.5px (Rim Light) mép trái hướng sang chim (#5eead4)
+        ctx.strokeStyle = "#5eead4";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-18, -26);
+        ctx.lineTo(-32, 0);
+        ctx.lineTo(-18, 26);
+        ctx.stroke();
+
+        // Vương miện gai san hô tím-ngọc trên trán
+        const coralSpikes = [
+          { x1: -12, y1: -26, x2: -14, y2: -42 },
+          { x1: -2, y1: -28, x2: 0, y2: -46 },
+          { x1: 8, y1: -29, x2: 12, y2: -44 }
+        ];
+        for (const sp of coralSpikes) {
+          ctx.fillStyle = "#0f766e";
+          ctx.strokeStyle = "#5eead4";
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(sp.x1 - 3, sp.y1);
+          ctx.lineTo(sp.x2, sp.y2);
+          ctx.lineTo(sp.x1 + 3, sp.y1);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Mắt quỷ biển vàng-đen với lông mày xếch
+        ctx.fillStyle = "#facc15";
+        ctx.beginPath();
+        ctx.arc(-14, -6, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#042f2e";
+        ctx.beginPath();
+        ctx.arc(-15, -6, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(-16, -7, 1.2, 0, Math.PI * 2);
+        ctx.fill();
+        // Lông mày xếch
+        ctx.strokeStyle = "#2dd4bf";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(-22, -12);
+        ctx.lineTo(-8, -8);
+        ctx.stroke();
+
+        // 3. CẶP CÀNG KRAKEN KHỔNG LỒ PHÍA TRƯỚC (khi gồng chiêu: ép góc -0.35 nửa đầu rồi bung mạnh +0.35)
+        let clawAng = Math.sin(animTime * 0.12) * 0.22;
+        if (boss.castAnimTimer > 0) {
+          clawAng = boss.castAnimTimer > 11 ? -0.35 : 0.35;
+        }
+
+        // Càng trên
+        ctx.save();
+        ctx.translate(-24, -10);
+        ctx.rotate(-clawAng);
+        ctx.fillStyle = "#0d9488";
+        ctx.strokeStyle = "#2dd4bf";
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.quadraticCurveTo(-14, -14, -28, -6);
+        ctx.quadraticCurveTo(-18, 0, -4, 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Răng càng
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.moveTo(-16, -3);
+        ctx.lineTo(-14, 2);
+        ctx.lineTo(-12, -2);
+        ctx.fill();
+        ctx.restore();
+
+        // Càng dưới
+        ctx.save();
+        ctx.translate(-24, 10);
+        ctx.rotate(clawAng);
+        ctx.fillStyle = "#0d9488";
+        ctx.strokeStyle = "#2dd4bf";
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.quadraticCurveTo(-14, 14, -28, 6);
+        ctx.quadraticCurveTo(-18, 0, -4, -4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Răng càng
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.moveTo(-16, 3);
+        ctx.lineTo(-14, -2);
+        ctx.lineTo(-12, 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Mỏ sắc mực khổng lồ ở giữa 2 càng: (-26, 0)
+        ctx.fillStyle = "#134e4a";
+        ctx.strokeStyle = "#5eead4";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(-22, -4);
+        ctx.lineTo(-32, 0);
+        ctx.lineTo(-22, 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+      } else if (boss.type === "stormArchon") {
+        // Boss 5: Lôi Điểu Thần Sấm (Thunderbird)
+        let wingFlap = Math.sin(animTime * 0.14) * 0.38;
+        if (boss.castAnimTimer > 0) {
+          wingFlap -= 0.35; // Nâng góc cánh cao hơn khi gồng chiêu
+        }
+
+        // 1. ĐÔI CÁNH SẤM SÉT KHỔNG LỒ (Đầu lông kiểu tia sét zíc-zắc)
+        // Cánh sau xanh thẫm #0f172a
+        ctx.save();
+        ctx.translate(14, -6);
+        ctx.rotate(-0.2 + wingFlap * 0.8);
+        ctx.fillStyle = "#0f172a";
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(26, -34);
+        ctx.lineTo(38, -32);
+        ctx.lineTo(48, -48);
+        ctx.lineTo(34, -14);
+        ctx.lineTo(44, 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        // 2. THÂN & ĐẦU QUÁI ĐIỂU (Gradient dọc 3D #2563eb -> #0f172a)
+        const stormGrad = ctx.createLinearGradient(0, -28, 0, 28);
+        stormGrad.addColorStop(0, "#2563eb");
+        stormGrad.addColorStop(1, "#0f172a");
+        ctx.fillStyle = stormGrad;
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(-28, -6);
+        ctx.lineTo(-14, -26);
+        ctx.lineTo(22, -18);
+        ctx.lineTo(34, 4);
+        ctx.lineTo(20, 24);
+        ctx.lineTo(-14, 26);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Viền phản sáng 1.5px (Rim Light) mép trái hướng sang chim (#7dd3fc)
+        ctx.save();
+        ctx.strokeStyle = "#7dd3fc";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-14, -26);
+        ctx.lineTo(-28, -6);
+        ctx.lineTo(-14, 26);
+        ctx.stroke();
+        ctx.restore();
+
+        // Cánh trước (vỗ mạnh, lông cánh zíc-zắc tia sét)
+        ctx.save();
+        ctx.translate(10, -2);
+        ctx.rotate(wingFlap);
+        ctx.fillStyle = "#1e3a8a";
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(20, -32);
+        ctx.lineTo(32, -30);
+        ctx.lineTo(46, -52);
+        ctx.lineTo(36, -22);
+        ctx.lineTo(54, -28);
+        ctx.lineTo(38, -6);
+        ctx.lineTo(48, 6);
+        ctx.lineTo(24, 12);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Lõi năng lượng vàng dọc cánh
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(32, -24);
+        ctx.lineTo(42, -26);
+        ctx.stroke();
+
+        // 2 đường tia điện mảnh #fde047 chạy dọc mép cánh khi gồng chiêu
+        if (boss.castAnimTimer > 0) {
+          ctx.strokeStyle = "#fde047";
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(20, -32);
+          ctx.lineTo(32, -30);
+          ctx.lineTo(46, -52);
+          ctx.moveTo(36, -22);
+          ctx.lineTo(54, -28);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // 3. ĐẦU CHIM ƯNG & MÀO 3 TIA SÉT
+        // Đầu chim hướng trái
+        ctx.fillStyle = "#1e3a8a";
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(-16, -20);
+        ctx.lineTo(-34, -4);
+        ctx.lineTo(-28, 14);
+        ctx.lineTo(-10, 16);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Mào 3 tia sét dựng ngược trên đỉnh đầu (#fde047, viền #ea580c)
+        for (const [mx, my, dx, dy] of [[-20, -18, -26, -34], [-12, -22, -14, -42], [-4, -20, -2, -36]]) {
+          ctx.fillStyle = "#fde047";
+          ctx.strokeStyle = "#ea580c";
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(mx - 3, my);
+          ctx.lineTo(dx, dy);
+          ctx.lineTo(mx + 3, my);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        // Mỏ vàng khoằm sắc bén: (-24, -2) -> (-46, 4) -> (-22, 10)
+        ctx.fillStyle = "#fde047";
+        ctx.strokeStyle = "#b45309";
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(-26, -4);
+        ctx.lineTo(-46, 4);
+        ctx.lineTo(-24, 10);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Mắt chim ưng trắng-cyan sáng quắc với lông mày xếch
+        ctx.fillStyle = "#38bdf8";
+        ctx.beginPath();
+        ctx.arc(-18, -4, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(-19, -4, 2, 0, Math.PI * 2);
+        ctx.fill();
+        // Lông mày xếch
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(-24, -8);
+        ctx.lineTo(-12, -5);
+        ctx.stroke();
+
+        // 4. VUỐT QUẮP CẦU LÔI ĐIỆN
+        ctx.save();
+        ctx.translate(-2, 22);
+        // Cặp vuốt vàng
+        ctx.fillStyle = "#fde047";
+        ctx.strokeStyle = "#b45309";
+        ctx.lineWidth = 1.5;
+        for (const side of [-1, 1]) {
+          ctx.beginPath();
+          ctx.moveTo(side * 6, -4);
+          ctx.lineTo(side * 9, 6);
+          ctx.lineTo(side * 3, 8);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        // Quả cầu sét xanh #38bdf8
+        ctx.fillStyle = "#38bdf8";
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(0, 8, 9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Tia điện nhỏ zíc-zắc chớp nháy
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 1.2;
+        for (let i = 0; i < 3; i++) {
+          const a = animTime * 0.2 + (i * Math.PI * 2) / 3;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * 7, 8 + Math.sin(a) * 7);
+          ctx.lineTo(Math.cos(a) * 14 + (Math.random() - 0.5) * 4, 8 + Math.sin(a) * 14);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+      } else if (boss.type === "glacialEmpress") {
+        // Boss 6: Băng Long Ma Nữ (Frost Wyrm)
+        const wyrmWave = Math.sin(animTime * 0.09) * 10;
+        const wingFlap = Math.sin(animTime * 0.07) * 0.28;
+
+        // 1. THÂN & ĐUÔI RỒNG BĂNG UỐN LƯỢN (x = 0 -> 68)
+        ctx.save();
+        ctx.strokeStyle = "#0284c7";
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.moveTo(10, 0);
+        ctx.bezierCurveTo(28, wyrmWave * 1.2, 46, -wyrmWave * 1.2, 68, wyrmWave);
+        ctx.stroke();
+
+        ctx.strokeStyle = "#7dd3fc";
+        ctx.lineWidth = 4;
+        ctx.stroke();
+
+        // 5 gai pha lê trắng dọc sống lưng
+        for (let i = 1; i <= 5; i++) {
+          const frac = i / 6;
+          const sx = 10 + (68 - 10) * frac;
+          const sy = (frac < 0.5 ? wyrmWave * 1.2 : -wyrmWave * 1.2) * (1 - frac * 0.3);
+          ctx.fillStyle = "#ffffff";
+          ctx.strokeStyle = "#0284c7";
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(sx - 3, sy);
+          ctx.lineTo(sx + 2, sy - 12);
+          ctx.lineTo(sx + 5, sy);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        // Chóp đuôi: Mũi thương băng nhọn hoắt hình thoi
+        const tipX = 68;
+        const tipY = wyrmWave;
+        ctx.fillStyle = "#bae6fd";
+        ctx.strokeStyle = "#0284c7";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(tipX - 4, tipY);
+        ctx.lineTo(tipX + 8, tipY - 8);
+        ctx.lineTo(tipX + 22, tipY);
+        ctx.lineTo(tipX + 8, tipY + 8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        // 2. ĐÔI CÁNH BĂNG SẮC CẠNH (màng bán trong suốt, khung xương xanh đậm)
+        // Cánh sau
+        ctx.save();
+        ctx.translate(14, -8);
+        ctx.rotate(-0.2 + wingFlap * 0.7);
+        ctx.fillStyle = "rgba(186, 230, 253, 0.55)";
+        ctx.strokeStyle = "#0369a1";
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(26, -42);
+        ctx.lineTo(44, -30);
+        ctx.lineTo(20, 6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        // Cánh trước
+        ctx.save();
+        ctx.translate(8, -4);
+        ctx.rotate(wingFlap);
+        ctx.fillStyle = "rgba(186, 230, 253, 0.75)";
+        ctx.strokeStyle = "#0369a1";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(22, -48);
+        ctx.lineTo(36, -34);
+        ctx.lineTo(52, -38);
+        ctx.lineTo(34, -12);
+        ctx.lineTo(44, 4);
+        ctx.lineTo(16, 10);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Khung xương cánh băng
+        ctx.strokeStyle = "#0284c7";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(22, -48);
+        ctx.moveTo(10, -20);
+        ctx.lineTo(52, -38);
+        ctx.stroke();
+        ctx.restore();
+
+        // 3. ĐẦU RỒNG BĂNG, SỪNG PHA LÊ & 4 NANH BĂNG (Gradient dọc 3D #ffffff -> #7dd3fc)
+        ctx.save();
+        const frostGrad = ctx.createLinearGradient(0, -28, 0, 28);
+        frostGrad.addColorStop(0, "#ffffff");
+        frostGrad.addColorStop(1, "#7dd3fc");
+        ctx.fillStyle = frostGrad;
+        ctx.strokeStyle = "#0284c7";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(-10, -18);
+        ctx.lineTo(-38, -6);
+        ctx.lineTo(-44, 4);
+        ctx.lineTo(-24, 14);
+        ctx.lineTo(6, 10);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Viền phản sáng 1.5px (Rim Light) mép trái hướng sang chim (#e0f2fe)
+        ctx.strokeStyle = "#e0f2fe";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-10, -18);
+        ctx.lineTo(-38, -6);
+        ctx.lineTo(-44, 4);
+        ctx.lineTo(-24, 14);
+        ctx.stroke();
+
+        // Cặp sừng pha lê cong ngược (#7dd3fc)
+        ctx.fillStyle = "#7dd3fc";
+        ctx.strokeStyle = "#0284c7";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-16, -16);
+        ctx.quadraticCurveTo(-6, -36, 18, -34);
+        ctx.quadraticCurveTo(2, -24, -6, -14);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        // Mắt rồng băng lam sáng rực & Lông mày xếch
+        ctx.fillStyle = "#38bdf8";
+        ctx.beginPath();
+        ctx.arc(-22, -3, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(-23, -3, 2, 0, Math.PI * 2);
+        ctx.fill();
+        // Lông mày xếch
+        ctx.strokeStyle = "#0284c7";
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(-30, -9);
+        ctx.lineTo(-16, -6);
+        ctx.stroke();
+
+        // Miệng rồng băng & 4 răng nanh pha lê nhọn hoắt
+        ctx.fillStyle = "#0369a1";
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(-40, 4);
+        ctx.lineTo(-24, 4);
+        ctx.lineTo(-22, 10);
+        ctx.lineTo(-36, 10);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // 4 răng nanh băng trắng
+        ctx.fillStyle = "#ffffff";
+        for (let i = 0; i < 4; i++) {
+          const fx = -38 + i * 4.2;
+          ctx.beginPath();
+          ctx.moveTo(fx - 1.5, 4);
+          ctx.lineTo(fx, 9);
+          ctx.lineTo(fx + 1.5, 4);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+      } else if (boss.type === "chronosColossus") {
+        // Boss 7: Ma Thú Cú Thời Gian (Chrono Gargoyle)
+        const wingRot = Math.sin(animTime * 0.1) * 0.32;
+
+        // 1. ĐÔI CÁNH CƠ KHÍ CÓ BÁNH RĂNG
+        // Khớp vai gắn 2 bánh răng đồng xoay chậm
+        ctx.save();
+        ctx.translate(14, -8);
+        ctx.rotate(animTime * 0.05);
+        ctx.fillStyle = "#78350f";
+        ctx.strokeStyle = "#f59e0b";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(0, 0, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        for (let r = 0; r < 6; r++) {
+          const ra = (r * Math.PI) / 3;
+          ctx.fillRect(Math.cos(ra) * 6 - 1.5, Math.sin(ra) * 6 - 1.5, 3, 3);
+        }
+        ctx.restore();
+
+        // Cánh lông kim loại màu đồng tối (#451a03 viền #fbbf24)
+        ctx.save();
+        ctx.translate(12, -4);
+        ctx.rotate(wingRot);
+        ctx.fillStyle = "#451a03";
+        ctx.strokeStyle = "#fbbf24";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(26, -38);
+        ctx.lineTo(44, -28);
+        ctx.lineTo(54, -42);
+        ctx.lineTo(40, -12);
+        ctx.lineTo(48, 4);
+        ctx.lineTo(20, 14);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Xương cánh đồng
+        ctx.strokeStyle = "#f59e0b";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(36, -22);
+        ctx.stroke();
+        ctx.restore();
+
+        // 2. THÂN & ĐẦU MA THÚ CÓ SỪNG (Gradient dọc 3D #78350f -> #1c0a00)
+        const chronoGrad = ctx.createLinearGradient(0, -28, 0, 28);
+        chronoGrad.addColorStop(0, "#78350f");
+        chronoGrad.addColorStop(1, "#1c0a00");
+        ctx.fillStyle = chronoGrad;
+        ctx.strokeStyle = "#f59e0b";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(-28, -8);
+        ctx.lineTo(-14, -24);
+        ctx.lineTo(22, -18);
+        ctx.lineTo(34, 6);
+        ctx.lineTo(20, 26);
+        ctx.lineTo(-14, 24);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Viền phản sáng 1.5px (Rim Light) mép trái hướng sang chim (#fde047)
+        ctx.save();
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-14, -24);
+        ctx.lineTo(-28, -8);
+        ctx.lineTo(-14, 24);
+        ctx.stroke();
+        ctx.restore();
+
+        // Cặp sừng gargoyle uốn cong (#451a03)
+        ctx.fillStyle = "#451a03";
+        ctx.strokeStyle = "#f59e0b";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(-8, -22);
+        ctx.quadraticCurveTo(0, -42, 22, -38);
+        ctx.quadraticCurveTo(8, -26, 4, -18);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // 3. MẶT CÚ THẦN: MẮT ĐỒNG HỒ LA MÃ KHỔNG LỒ & MỎ SẮT
+        // Mắt đồng hồ cổ mặt tròn viền vàng #f59e0b
+        ctx.save();
+        ctx.translate(-14, -4);
+        ctx.fillStyle = "#fef08a";
+        ctx.strokeStyle = "#b45309";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // 4 vạch số đồng hồ chính (12, 3, 6, 9)
+        ctx.strokeStyle = "#78350f";
+        ctx.lineWidth = 1.4;
+        for (let i = 0; i < 4; i++) {
+          const a = (i * Math.PI) / 2;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * 6, Math.sin(a) * 6);
+          ctx.lineTo(Math.cos(a) * 8.5, Math.sin(a) * 8.5);
+          ctx.stroke();
+        }
+
+        // Kim giờ & kim phút quay ngược chiều
+        ctx.save();
+        ctx.rotate(animTime * 0.03);
+        ctx.strokeStyle = "#451a03";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(0, -6);
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.save();
+        ctx.rotate(-animTime * 0.1);
+        ctx.strokeStyle = "#dc2626";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(0, 7.5);
+        ctx.stroke();
+        ctx.restore();
+        ctx.restore();
+
+        // Lông mày cú xếch nghiêm nghị che mắt
+        ctx.strokeStyle = "#78350f";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(-24, -12);
+        ctx.lineTo(-6, -9);
+        ctx.stroke();
+
+        // Mỏ cú khoằm màu đồng tối: (-22, -2) -> (-40, 4) -> (-20, 10)
+        ctx.fillStyle = "#451a03";
+        ctx.strokeStyle = "#f59e0b";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(-22, -2);
+        ctx.lineTo(-40, 4);
+        ctx.lineTo(-20, 10);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // 4. VUỐT GẮP ĐỒNG HỒ CÁT THỜI GIAN PHÁT SÁNG XANH
+        ctx.save();
+        ctx.translate(-2, 18);
+
+        // Đồng hồ cát ma thuật
+        ctx.fillStyle = "#38bdf8";
+        ctx.strokeStyle = "#f59e0b";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(-7, -8);
+        ctx.lineTo(7, -8);
+        ctx.lineTo(-1, 0);
+        ctx.lineTo(7, 8);
+        ctx.lineTo(-7, 8);
+        ctx.lineTo(1, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Cát xanh đang chảy ở giữa
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(-1, -2, 2, 4);
+
+        // Vuốt gargoyle quặp đồng hồ
+        ctx.strokeStyle = "#78350f";
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(-8, -10);
+        ctx.lineTo(-6, -4);
+        ctx.moveTo(8, -10);
+        ctx.lineTo(6, -4);
+        ctx.stroke();
+        ctx.restore();
+
+      } else if (boss.type === "solarEmperor") {
+        // Boss 8: Hỏa Sư Ma Thần (Solar Behemoth)
+        const isSupernova = boss.supernovaTimer > 0;
+        const wingScale = isSupernova ? 1.2 : 1.0;
+        const wingRot = Math.sin(animTime * 0.13) * 0.35;
+        const manePulse = Math.sin(animTime * 0.15) * 6;
+
+        // 1. 4 CÁNH LỬA THIÊN THẦN (2 cặp cánh xòe rộng, bùng sáng khi Supernova)
+        ctx.save();
+        ctx.translate(14, -6);
+        ctx.scale(wingScale, wingScale);
+
+        // Cặp cánh dưới (nhỏ hơn, màu cam #ea580c)
+        ctx.save();
+        ctx.rotate(0.25 - wingRot * 0.7);
+        ctx.fillStyle = "#ea580c";
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(24, 20);
+        ctx.lineTo(46, 26);
+        ctx.lineTo(38, 8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        // Cặp cánh trên (lớn, vươn cao, viền vàng rực #fde047)
+        ctx.save();
+        ctx.rotate(-0.2 + wingRot);
+        ctx.fillStyle = isSupernova ? "#f97316" : "#ea580c";
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(26, -42);
+        ctx.lineTo(42, -34);
+        ctx.lineTo(56, -50);
+        ctx.lineTo(44, -14);
+        ctx.lineTo(54, 2);
+        ctx.lineTo(20, 10);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Lông cánh lửa bên trong
+        ctx.fillStyle = "#fde047";
+        ctx.beginPath();
+        ctx.moveTo(10, -6);
+        ctx.lineTo(32, -30);
+        ctx.lineTo(38, -18);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+
+        ctx.restore();
+
+        // 2. BỜM LỬA NHẬT THỰC (10 gai nhọn co giãn theo nhịp thở - khi gồng chiêu r2 *= 1.25)
+        for (let i = 0; i < 10; i++) {
+          const a = (i * Math.PI * 2) / 10 + animTime * 0.04;
+          const r1 = 26;
+          let r2 = 38 + manePulse + (i % 2 === 0 ? 6 : 0);
+          if (boss.castAnimTimer > 0) {
+            r2 *= 1.25;
+          }
+          ctx.fillStyle = (i % 2 === 0) ? "#f97316" : "#fde047";
+          ctx.strokeStyle = "#ea580c";
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a - 0.2) * r1, Math.sin(a - 0.2) * r1);
+          ctx.lineTo(Math.cos(a) * r2, Math.sin(a) * r2);
+          ctx.lineTo(Math.cos(a + 0.2) * r1, Math.sin(a + 0.2) * r1);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        // 3. ĐẦU SƯ TỬ LỬA & GƯƠNG MẶT DUNG NHAM (Gradient dọc 3D #7f1d1d -> #1c0404)
+        ctx.save();
+        const solarGrad = ctx.createLinearGradient(0, -28, 0, 28);
+        solarGrad.addColorStop(0, "#7f1d1d");
+        solarGrad.addColorStop(1, "#1c0404");
+        ctx.fillStyle = solarGrad;
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.moveTo(-36, -4);
+        ctx.lineTo(-24, -24);
+        ctx.lineTo(16, -26);
+        ctx.lineTo(28, 4);
+        ctx.lineTo(16, 26);
+        ctx.lineTo(-24, 24);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Viền phản sáng 1.5px (Rim Light) mép trái hướng sang chim (#fde047)
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-24, -24);
+        ctx.lineTo(-36, -4);
+        ctx.lineTo(-24, 24);
+        ctx.stroke();
+
+        // Mắt lửa trắng-vàng rực cháy với lông mày xếch cao
+        ctx.fillStyle = "#fde047";
+        ctx.beginPath();
+        ctx.ellipse(-18, -8, 5.5, 3.5, -0.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(-19, -8, 2, 0, Math.PI * 2);
+        ctx.fill();
+        // Lông mày lửa xếch
+        ctx.strokeStyle = "#ea580c";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(-25, -14);
+        ctx.lineTo(-12, -10);
+        ctx.stroke();
+
+        // Hàm sư tử dung nham & 4 răng nanh phát sáng
+        ctx.fillStyle = "#1c0404";
+        ctx.strokeStyle = "#f97316";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(-38, 2);
+        ctx.lineTo(-22, 0);
+        ctx.lineTo(-20, 16);
+        ctx.lineTo(-34, 18);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // 4 răng nanh dung nham vàng rực
+        ctx.fillStyle = "#fde047";
+        for (let t = 0; t < 4; t++) {
+          const rx = -34 + t * 4.5;
+          ctx.beginPath();
+          ctx.moveTo(rx - 1.5, 2);
+          ctx.lineTo(rx, 8);
+          ctx.lineTo(rx + 1.5, 2);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // 4. CẶP VUỐT LỬA VƯƠN RA PHÍA TRƯỚC SẴN SÀNG VỒ MỒI (khi gồng chiêu: lõi sáng #fef08a viền #ffffff)
+        ctx.save();
+        const isCasting = boss.castAnimTimer > 0;
+        ctx.strokeStyle = isCasting ? "#ffffff" : "#fde047";
+        ctx.lineWidth = 1.8;
+        for (const [vx, vy] of [[-26, 16], [-10, 24]]) {
+          ctx.fillStyle = isCasting ? "#fef08a" : "#f97316";
+          ctx.beginPath();
+          ctx.moveTo(vx, vy);
+          ctx.lineTo(vx - 12, vy + 8);
+          ctx.lineTo(vx - 6, vy + 12);
+          ctx.lineTo(vx + 4, vy + 6);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          // Móng vuốt dung nham vàng
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.moveTo(vx - 12, vy + 8);
+          ctx.lineTo(vx - 18, vy + 10);
+          ctx.lineTo(vx - 10, vy + 12);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // Lớp chớp sáng trắng khi trúng đạn (4 frames)
+      if (boss.hitFlash > 0) {
+        ctx.fillStyle = "rgba(255, 255, 255, 0.38)";
+        ctx.beginPath();
+        ctx.arc(0, 0, boss.radius + 6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Hiệu ứng Mạng Nhện debuff
+      if (boss.webDebuff > 0) {
+        const webAlpha = 0.65 * Math.min(1, boss.webDebuff / 10);
+        ctx.save();
+        ctx.strokeStyle = "rgba(255, 255, 255, " + webAlpha + ")";
+        ctx.lineWidth = 1.6;
+        const webR = boss.radius + 14;
+        ctx.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2;
+          ctx.moveTo(0, 0);
+          ctx.lineTo(Math.cos(a) * webR, Math.sin(a) * webR);
+        }
+        for (let r = 12; r <= webR; r += 12) {
+          ctx.moveTo(r, 0);
+          for (let i = 1; i <= 8; i++) {
+            const a = (i / 8) * Math.PI * 2;
+            ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+          }
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Vết nứt năng lượng sáng trên giáp thân khi Cuồng Nộ Phase 2 (isEnraged)
+      if (isEnraged) {
+        ctx.save();
+        const crackCol = (boss.type === "mechaCarrier" || boss.type === "ancientDragon" || boss.type === "solarEmperor")
+          ? "#fde047"
+          : (boss.type === "voidEntity" ? "#f472b6" : "#67e8f9");
+        ctx.strokeStyle = crackCol;
+        ctx.lineWidth = 1.6;
+        // Vết nứt 1
+        ctx.beginPath();
+        ctx.moveTo(-16, -10);
+        ctx.lineTo(-6, -2);
+        ctx.lineTo(6, -8);
+        ctx.lineTo(16, -3);
+        ctx.stroke();
+        // Vết nứt 2
+        ctx.beginPath();
+        ctx.moveTo(-12, 12);
+        ctx.lineTo(2, 6);
+        ctx.lineTo(14, 14);
+        ctx.stroke();
+        // Vết nứt 3
+        ctx.beginPath();
+        ctx.moveTo(-4, 0);
+        ctx.lineTo(8, 4);
+        ctx.lineTo(18, 1);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      ctx.restore();
+
+      // Vẽ Khe Nứt Hư Không với tia sét tím zíc-zắc
+      for (const rift of boss.rifts) {
+        // Trong 14 frame đầu vẽ tia sét tím zíc-zắc nối thẳng từ con mắt khổng lồ (boss.x - 6, boss.y - 2) đến tâm khe nứt
+        if (rift.linkTimer > 0) {
+          ctx.save();
+          ctx.strokeStyle = (Math.floor(worldTime * 0.5) % 2 === 0) ? "#c084fc" : "#ffffff";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          const eyeStartX = boss.x - 6;
+          const eyeStartY = boss.y - 2;
+          ctx.moveTo(eyeStartX, eyeStartY);
+          const segments = 6;
+          for (let s = 1; s < segments; s++) {
+            const t = s / segments;
+            const lx = eyeStartX + (rift.x - eyeStartX) * t;
+            const ly = eyeStartY + (rift.y - eyeStartY) * t + (Math.sin(worldTime * 0.4 + s * 1.5) * 8);
+            ctx.lineTo(lx, ly);
+          }
+          ctx.lineTo(rift.x, rift.y);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        ctx.save();
+        ctx.translate(rift.x, rift.y);
+        ctx.rotate(rift.rot || 0);
+
+        ctx.strokeStyle = "#c084fc";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 16, 7, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = "#180028";
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 12, 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Tia sét zíc-zắc tím
+        ctx.strokeStyle = "#e879f9";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-14, 0);
+        ctx.lineTo(-6, (Math.random() - 0.5) * 8);
+        ctx.lineTo(4, (Math.random() - 0.5) * 8);
+        ctx.lineTo(14, 0);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    function drawBossProjectiles() {
+      // 1. Vẽ Hazards (Roi Xúc Tu, Cột Sét, Tia Thái Dương Kép)
+      if (boss && boss.hazards && boss.hazards.length > 0) {
+        for (const h of boss.hazards) {
+          if (h.type === "tentacleSweep") {
+            if (h.warnTimer > 0) {
+              const alpha = (Math.floor(worldTime * 0.4) % 2 === 0) ? 0.28 : 0.16;
+              ctx.save();
+              ctx.fillStyle = "rgba(45, 212, 191, " + alpha + ")";
+              ctx.fillRect(0, h.y1, W, h.y2 - h.y1);
+              ctx.strokeStyle = "rgba(45, 212, 191, 0.85)";
+              ctx.lineWidth = 2;
+              ctx.setLineDash([10, 8]);
+              ctx.strokeRect(0, h.y1, W, h.y2 - h.y1);
+              ctx.restore();
+            } else if (h.activeTimer > 0) {
+              ctx.save();
+              ctx.fillStyle = "rgba(15, 118, 110, 0.45)";
+              ctx.fillRect(0, h.y1, W, h.y2 - h.y1);
+              // Vẽ 2 xúc tu lớn có giác hút vươn thẳng từ thân Kraken (boss.x, boss.y) quét ngang rồi rút lại
+              const sweepProg = 1 - Math.abs(h.activeTimer - 16) / 16;
+              const reachX = boss.x - (boss.x + 40) * sweepProg;
+              for (const [ty, col] of [[h.y1 + (h.y2 - h.y1) * 0.35, "#2dd4bf"], [h.y1 + (h.y2 - h.y1) * 0.65, "#a855f7"]]) {
+                ctx.strokeStyle = col;
+                ctx.lineWidth = 14;
+                ctx.beginPath();
+                ctx.moveTo(boss.x, boss.y);
+                const midX = (boss.x + reachX) / 2;
+                const midY = (boss.y + ty) / 2 + Math.sin(worldTime * 0.3) * 20;
+                ctx.quadraticCurveTo(midX, midY, reachX, ty);
+                ctx.stroke();
+
+                // Giác hút dọc xúc tu
+                ctx.fillStyle = "#ffffff";
+                for (let s = 1; s <= 4; s++) {
+                  const t = s / 5;
+                  const sx = boss.x + (reachX - boss.x) * t;
+                  const sy = boss.y + (ty - boss.y) * t + Math.sin(worldTime * 0.3 + s) * 8;
+                  ctx.beginPath();
+                  ctx.arc(sx, sy - 5, 3.5, 0, Math.PI * 2);
+                  ctx.fill();
+                }
+              }
+              ctx.restore();
+            }
+          } else if (h.type === "thunderSprite") {
+            ctx.save();
+            if (h.moveTimer > 0) {
+              // 1. Quả cầu điện xanh-vàng r: 9 có 2 cánh sét mini xoay nhanh
+              const wingAng = worldTime * 0.4;
+              ctx.fillStyle = "#fde047";
+              ctx.beginPath();
+              ctx.arc(h.x, h.y, 9, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.strokeStyle = "#38bdf8";
+              ctx.lineWidth = 2;
+              ctx.stroke();
+              // 2 cánh sét mini
+              for (const dir of [-1, 1]) {
+                ctx.save();
+                ctx.translate(h.x, h.y);
+                ctx.rotate(wingAng * dir);
+                ctx.strokeStyle = "#38bdf8";
+                ctx.lineWidth = 1.8;
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.lineTo(dir * 14, -6);
+                ctx.lineTo(dir * 8, 2);
+                ctx.stroke();
+                ctx.restore();
+              }
+            } else if (h.warnTimer > 0) {
+              // 2. Tinh Linh đứng yên tụ điện, vòng năng lượng thu nhỏ và tia ngắm nét đứt sang mép trái x = 0
+              const maxW = W <= 600 ? 62 : 44;
+              const warnProgress = Math.max(0, h.warnTimer) / maxW;
+              const ringR = 8 + warnProgress * 18;
+
+              ctx.strokeStyle = "rgba(56, 189, 248, 0.85)";
+              ctx.lineWidth = 1.5;
+              ctx.beginPath();
+              ctx.arc(h.x, h.y, ringR, 0, Math.PI * 2);
+              ctx.stroke();
+
+              ctx.fillStyle = "#fde047";
+              ctx.beginPath();
+              ctx.arc(h.x, h.y, 9, 0, Math.PI * 2);
+              ctx.fill();
+
+              ctx.strokeStyle = "rgba(253, 224, 71, 0.8)";
+              ctx.lineWidth = 1.5;
+              ctx.setLineDash([8, 6]);
+              ctx.beginPath();
+              ctx.moveTo(h.x, h.y);
+              ctx.lineTo(0, h.y);
+              ctx.stroke();
+            } else if (h.activeTimer > 0) {
+              // 3. Khai hỏa chùm tia sét ngang 3 lớp từ (h.x, h.y) sang x = 0
+              // Lớp ngoài #38bdf8
+              ctx.strokeStyle = "#38bdf8";
+              ctx.lineWidth = 18;
+              ctx.beginPath();
+              ctx.moveTo(h.x, h.y);
+              for (let x = h.x - 20; x >= 0; x -= 30) {
+                const jY = h.y + Math.sin(x * 0.12 + worldTime) * 6 + ((x % 60 === 0) ? 5 : -5);
+                ctx.lineTo(x, jY);
+              }
+              ctx.lineTo(0, h.y);
+              ctx.stroke();
+
+              // Lớp giữa #fde047
+              ctx.strokeStyle = "#fde047";
+              ctx.lineWidth = 8;
+              ctx.beginPath();
+              ctx.moveTo(h.x, h.y);
+              for (let x = h.x - 20; x >= 0; x -= 30) {
+                const jY = h.y - Math.sin(x * 0.12 + worldTime) * 4 + ((x % 60 === 0) ? -3 : 3);
+                ctx.lineTo(x, jY);
+              }
+              ctx.lineTo(0, h.y);
+              ctx.stroke();
+
+              // Lõi trắng #ffffff
+              ctx.strokeStyle = "#ffffff";
+              ctx.lineWidth = 3;
+              ctx.beginPath();
+              ctx.moveTo(h.x, h.y);
+              ctx.lineTo(0, h.y);
+              ctx.stroke();
+
+              ctx.fillStyle = "#ffffff";
+              ctx.beginPath();
+              ctx.arc(h.x, h.y, 8, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.restore();
+          }
+        }
+      }
+
+      // 2. Cảnh báo Siêu Tân Tinh (solarEmperor)
+      if (boss && boss.supernovaTimer > 0) {
+        ctx.save();
+        const prog = boss.supernovaTimer / 72;
+        const ringR = 14 + prog * 60;
+        ctx.strokeStyle = (Math.floor(worldTime * 0.4) % 2 === 0) ? "#ef4444" : "#fde047";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(boss.x, boss.y, ringR, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Tia Laser của Hàng Không Mẫu Hạm: bắn từ Mắt Boss (-14, -2) và quét mượt theo Boss
+      if (boss && boss.type === "mechaCarrier") {
+        const eyeX = boss.x - (W <= 600 ? 11 : 14);
+        const eyeY = boss.y - (W <= 600 ? 1.6 : 2);
+
+        if (boss.laserWarnTimer > 0) {
+          // Pha Cảnh Báo: tia ngắm đỏ nét đứt chạy từ tâm mắt Boss sang mép trái x = 0
+          const isUrgent = boss.laserWarnTimer <= 18;
+          const warnAlpha = isUrgent
+            ? ((Math.floor(worldTime * 0.6) % 2 === 0) ? 0.95 : 0.25)
+            : (0.35 + 0.25 * Math.sin(worldTime * 0.3));
+
+          ctx.save();
+          ctx.strokeStyle = "rgba(239, 68, 68, " + warnAlpha + ")";
+          ctx.lineWidth = isUrgent ? 2.5 : 1.5;
+          ctx.setLineDash([8, 6]);
+          ctx.beginPath();
+          ctx.moveTo(eyeX, eyeY);
+          ctx.lineTo(0, eyeY);
+          ctx.stroke();
+          ctx.restore();
+
+          // Vòng năng lượng đỏ-vàng thu nhỏ dần tại tâm mắt Boss
+          const maxWarn = W <= 600 ? 84 : 58;
+          const progress = Math.max(0, Math.min(1, boss.laserWarnTimer / maxWarn));
+          const ringR = 6 + progress * 24;
+
+          ctx.strokeStyle = isUrgent ? "#ef4444" : "#fde047";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(eyeX, eyeY, ringR, 0, Math.PI * 2);
+          ctx.stroke();
+
+          // 4 tia sáng tụ vào mắt Boss
+          const rayLen = ringR + 8;
+          ctx.strokeStyle = "rgba(253, 224, 71, 0.75)";
+          ctx.lineWidth = 1.5;
+          for (let i = 0; i < 4; i++) {
+            const a = (Math.PI / 2) * i + worldTime * 0.05;
+            ctx.beginPath();
+            ctx.moveTo(eyeX + Math.cos(a) * rayLen, eyeY + Math.sin(a) * rayLen);
+            ctx.lineTo(eyeX + Math.cos(a) * (ringR * 0.3), eyeY + Math.sin(a) * (ringR * 0.3));
+            ctx.stroke();
+          }
+        } else if (boss.laserActiveTimer > 0) {
+          // Pha Bắn: chùm tia 3 lớp xuất phát từ (eyeX, boss.y) kéo tới x = 0
+          // 1. Hào quang ngoài: rgba(239, 68, 68, 0.30), cao 26px
+          ctx.fillStyle = "rgba(239, 68, 68, 0.30)";
+          ctx.fillRect(0, eyeY - 13, eyeX, 26);
+
+          // 2. Thân tia chính: #ef4444, cao 12px (nhấp nháy nhẹ ±2px)
+          const beamH = 12 + Math.sin(worldTime * 0.8) * 2;
+          ctx.fillStyle = "#ef4444";
+          ctx.fillRect(0, eyeY - beamH / 2, eyeX, beamH);
+
+          // 3. Lõi năng lượng: #ffffff, cao 4.5px
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, eyeY - 2.25, eyeX, 4.5);
+
+          // Sóng năng lượng chạy dọc tia: 3-4 vòng elip trắng-vàng mỏng chạy từ eyeX về 0
+          ctx.fillStyle = "rgba(255, 255, 255, 0.75)";
+          ctx.strokeStyle = "rgba(253, 224, 71, 0.85)";
+          ctx.lineWidth = 1.2;
+          for (let i = 0; i < 4; i++) {
+            const pulseOffset = (worldTime * 18 + i * (eyeX / 4)) % eyeX;
+            const px = eyeX - pulseOffset;
+            if (px > 0 && px < eyeX) {
+              ctx.beginPath();
+              ctx.ellipse(px, eyeY, 12, beamH * 0.45, 0, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.stroke();
+            }
+          }
+
+          // Ngôi sao 4 cánh chớp sáng ngay tại mắt Boss (eyeX, boss.y)
+          ctx.save();
+          ctx.translate(eyeX, eyeY);
+          ctx.fillStyle = "#ffffff";
+          const starScale = 1.0 + 0.2 * Math.sin(worldTime * 0.8);
+          for (const rot of [0, Math.PI / 2]) {
+            ctx.save();
+            ctx.rotate(rot);
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 18 * starScale, 4 * starScale, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+          ctx.fillStyle = "rgba(253, 224, 71, 0.85)";
+          for (const rot of [Math.PI / 4, -Math.PI / 4]) {
+            ctx.save();
+            ctx.rotate(rot);
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 10 * starScale, 2.5 * starScale, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+          ctx.restore();
+        }
+      }
+
+      // Đạn Plasma, Cầu Lửa, Sóng Kích, Mũi Tên và Thiên Thạch
+      for (const p of bossProjectiles) {
+        if (p.kind === "shockwaveWall") {
+          // Dải kiếm khí lửa 3 lớp cong hình lưỡi liềm (#991b1b 12px -> #f97316 6px -> #fde047 2.5px)
+          ctx.save();
+          for (const [sy1, sy2] of [[0, p.gapY], [p.gapY + p.gapH, groundY]]) {
+            if (sy2 <= sy1) continue;
+            const midY = (sy1 + sy2) / 2;
+
+            // Lớp 1: #991b1b dày 12px
+            ctx.strokeStyle = "#991b1b";
+            ctx.lineWidth = 12;
+            ctx.beginPath();
+            ctx.moveTo(p.x, sy1);
+            ctx.quadraticCurveTo(p.x - 14, midY, p.x, sy2);
+            ctx.stroke();
+
+            // Lớp 2: #f97316 dày 6px
+            ctx.strokeStyle = "#f97316";
+            ctx.lineWidth = 6;
+            ctx.beginPath();
+            ctx.moveTo(p.x, sy1);
+            ctx.quadraticCurveTo(p.x - 14, midY, p.x, sy2);
+            ctx.stroke();
+
+            // Lớp 3 (Lõi): #fde047 dày 2.5px
+            ctx.strokeStyle = "#fde047";
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(p.x, sy1);
+            ctx.quadraticCurveTo(p.x - 14, midY, p.x, sy2);
+            ctx.stroke();
+          }
+
+          // Mấu chỉ thị phát sáng khe hở an toàn
+          ctx.fillStyle = "#fde047";
+          ctx.beginPath();
+          ctx.arc(p.x, p.gapY, 5, 0, Math.PI * 2);
+          ctx.arc(p.x, p.gapY + p.gapH, 5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+        } else if (p.kind === "plasma") {
+          // Đạn Plasma với đuôi thuôn nhọn 22px
+          const ang = Math.atan2(p.vy, p.vx);
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(ang);
+
+          // Dải đuôi thuôn nhọn 22px
+          const grad = ctx.createLinearGradient(-22, 0, 0, 0);
+          grad.addColorStop(0, "rgba(56, 189, 248, 0)");
+          grad.addColorStop(1, "rgba(56, 189, 248, 0.65)");
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.moveTo(-22, 0);
+          ctx.lineTo(0, -p.radius * 0.7);
+          ctx.lineTo(0, p.radius * 0.7);
+          ctx.closePath();
+          ctx.fill();
+
+          // Lõi đạn Plasma cyan
+          ctx.fillStyle = "#38bdf8";
+          ctx.beginPath();
+          ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(0, 0, p.radius * 0.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+        } else if (p.kind === "fireball") {
+          // Cầu Lửa hình giọt nước 3 lớp định hướng theo vận tốc
+          const ang = Math.atan2(p.vy, p.vx);
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(ang);
+
+          // Lớp 1 (ngoài): Cam rực rỡ
+          ctx.fillStyle = "#ea580c";
+          ctx.beginPath();
+          ctx.moveTo(-p.radius * 1.8, 0);
+          ctx.quadraticCurveTo(-p.radius * 0.6, -p.radius * 1.1, p.radius, 0);
+          ctx.quadraticCurveTo(-p.radius * 0.6, p.radius * 1.1, -p.radius * 1.8, 0);
+          ctx.fill();
+
+          // Lớp 2 (giữa): Vàng sáng
+          ctx.fillStyle = "#fde047";
+          ctx.beginPath();
+          ctx.moveTo(-p.radius * 1.2, 0);
+          ctx.quadraticCurveTo(-p.radius * 0.4, -p.radius * 0.7, p.radius * 0.7, 0);
+          ctx.quadraticCurveTo(-p.radius * 0.4, p.radius * 0.7, -p.radius * 1.2, 0);
+          ctx.fill();
+
+          // Lớp 3 (lõi): Trắng nóng
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(p.radius * 0.2, 0, p.radius * 0.35, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+        } else if (p.kind === "voidDart") {
+          // Mũi tên Hư Không sắc nhọn đuôi 20px
+          const ang = Math.atan2(p.vy, p.vx);
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(ang);
+
+          const grad = ctx.createLinearGradient(-20, 0, 0, 0);
+          grad.addColorStop(0, "rgba(192, 132, 252, 0)");
+          grad.addColorStop(1, "rgba(192, 132, 252, 0.7)");
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.moveTo(-20, 0);
+          ctx.lineTo(0, -4);
+          ctx.lineTo(0, 4);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = "#c084fc";
+          ctx.beginPath();
+          ctx.moveTo(8, 0);
+          ctx.lineTo(-4, -6);
+          ctx.lineTo(0, 0);
+          ctx.lineTo(-4, 6);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+
+        } else if (p.kind === "voidMeteor") {
+          // Cảnh báo tam giác trên đỉnh nếu thiên thạch chưa vào màn hình
+          if (p.y < 10) {
+            ctx.save();
+            ctx.fillStyle = "#facc15";
+            ctx.beginPath();
+            ctx.moveTo(p.x, 6);
+            ctx.lineTo(p.x - 8, 22);
+            ctx.lineTo(p.x + 8, 22);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = "#000000";
+            ctx.font = "bold 10px Arial";
+            ctx.textAlign = "center";
+            ctx.fillText("!", p.x, 19);
+            ctx.restore();
+          }
+
+          // Đuôi khí quyển 2 lớp bốc cháy phía sau thiên thạch
+          const ang = Math.atan2(p.vy, p.vx);
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(ang);
+
+          const tailGrad = ctx.createLinearGradient(-35, 0, 0, 0);
+          tailGrad.addColorStop(0, "rgba(126, 34, 206, 0)");
+          tailGrad.addColorStop(0.5, "rgba(168, 85, 247, 0.45)");
+          tailGrad.addColorStop(1, "rgba(232, 121, 249, 0.8)");
+          ctx.fillStyle = tailGrad;
+          ctx.beginPath();
+          ctx.moveTo(-35, 0);
+          ctx.lineTo(0, -p.radius * 0.9);
+          ctx.lineTo(0, p.radius * 0.9);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+
+          // Thân Thiên Thạch xoay tròn
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot || 0);
+          ctx.fillStyle = "#581c87";
+          ctx.strokeStyle = "#c084fc";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          for (let i = 0; i < 7; i++) {
+            const a = (i / 7) * Math.PI * 2;
+            const r = p.radius * (0.8 + Math.sin(i * 2.3) * 0.2);
+            const x = Math.cos(a) * r;
+            const y = Math.sin(a) * r;
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+
+        } else if (p.kind === "bubbleBomb") {
+          // Bóng nước lớn: khi burstTimer < 20 phồng lên 1.25x và nhấp nháy viền đỏ-trắng
+          ctx.save();
+          const isAboutToBurst = p.burstTimer < 20;
+          const drawR = p.radius * (isAboutToBurst ? 1.25 : 1.0);
+          ctx.fillStyle = "rgba(45, 212, 191, 0.72)";
+          ctx.strokeStyle = isAboutToBurst ? ((Math.floor(worldTime * 0.4) % 2 === 0) ? "#ef4444" : "#ffffff") : "#2dd4bf";
+          ctx.lineWidth = isAboutToBurst ? 2.8 : 2.2;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, drawR, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          // Highlight trắng phản chiếu góc trên trái
+          ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+          ctx.beginPath();
+          ctx.arc(p.x - drawR * 0.35, p.y - drawR * 0.35, drawR * 0.3, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+        } else if (p.kind === "waterDart") {
+          // Tia nước nhỏ tỏa 4 hướng
+          const ang = Math.atan2(p.vy, p.vx);
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(ang);
+          ctx.fillStyle = "#2dd4bf";
+          ctx.beginPath();
+          ctx.moveTo(8, 0);
+          ctx.lineTo(-8, -4);
+          ctx.lineTo(-4, 0);
+          ctx.lineTo(-8, 4);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(2, 0, 2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+        } else if (p.kind === "linkedOrb") {
+          // Cầu Lôi Liên Hoàn: 2 cầu điện nối dây sét
+          ctx.save();
+          // Cầu trên (p.x, p.y1)
+          ctx.fillStyle = "#fde047";
+          ctx.strokeStyle = "#38bdf8";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y1, p.radius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(p.x, p.y1, p.radius * 0.45, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Cầu dưới (p.x, p.y2)
+          ctx.fillStyle = "#fde047";
+          ctx.strokeStyle = "#38bdf8";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y2, p.radius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(p.x, p.y2, p.radius * 0.45, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 2 sợi hồ quang xanh #38bdf8 và trắng #ffffff đan xoắn
+          const steps = 14;
+          const dy = (p.y2 - p.y1) / steps;
+          // Sợi 1: Cyan #38bdf8
+          ctx.strokeStyle = "#38bdf8";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y1);
+          for (let s = 1; s <= steps; s++) {
+            const sy = p.y1 + s * dy;
+            const wave = Math.sin(worldTime * 0.35 + s * 0.6) * 7;
+            ctx.lineTo(p.x + wave, sy);
+          }
+          ctx.stroke();
+
+          // Sợi 2: Trắng #ffffff (ngược pha)
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y1);
+          for (let s = 1; s <= steps; s++) {
+            const sy = p.y1 + s * dy;
+            const wave = -Math.sin(worldTime * 0.35 + s * 0.6) * 7;
+            ctx.lineTo(p.x + wave, sy);
+          }
+          ctx.stroke();
+          ctx.restore();
+
+        } else if (p.kind === "iceShardDelay" || p.kind === "iceShard") {
+          // Mưa Gai Băng (vòng ma pháp bông tuyết 6 cạnh xoay chậm khi delayTimer > 0)
+          if (p.delayTimer > 0) {
+            ctx.save();
+            ctx.translate(p.x, p.y);
+            const sfRot = worldTime * 0.05;
+            ctx.rotate(sfRot);
+            ctx.strokeStyle = "#7dd3fc";
+            ctx.lineWidth = 1.4;
+            for (let a = 0; a < 3; a++) {
+              const ang = (a * Math.PI) / 3;
+              ctx.beginPath();
+              ctx.moveTo(-11 * Math.cos(ang), -11 * Math.sin(ang));
+              ctx.lineTo(11 * Math.cos(ang), 11 * Math.sin(ang));
+              ctx.stroke();
+            }
+            ctx.strokeStyle = "#ffffff";
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.arc(0, 0, 8, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.ang || Math.PI);
+          ctx.fillStyle = "#7dd3fc";
+          ctx.strokeStyle = "#0284c7";
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(12, 0);
+          ctx.lineTo(-10, -5);
+          ctx.lineTo(-4, 0);
+          ctx.lineTo(-10, 5);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(2, 0, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+        } else if (p.kind === "iceRing") {
+          // Mảnh băng tỏa hình quạt
+          const ang = Math.atan2(p.vy, p.vx);
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(ang);
+          ctx.fillStyle = "#e0f2fe";
+          ctx.strokeStyle = "#38bdf8";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(10, 0);
+          ctx.lineTo(0, -6);
+          ctx.lineTo(-8, 0);
+          ctx.lineTo(0, 6);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+
+        } else if (p.kind === "chronoBolt") {
+          // Kim Quét 360°
+          const ang = Math.atan2(p.vy, p.vx);
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(ang);
+          ctx.fillStyle = "#f59e0b";
+          ctx.strokeStyle = "#38bdf8";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(12, 0);
+          ctx.lineTo(-10, -3.5);
+          ctx.lineTo(-6, 0);
+          ctx.lineTo(-10, 3.5);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(0, 0, 2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+        } else if (p.kind === "timeStopOrb") {
+          // Đảo Nhịp Đạn
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.fillStyle = "#38bdf8";
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          // Vòng timeRing xoay quanh và tia ngắm nét đứt vàng 120px khi đang pause
+          if (p.pauseTimer > 0) {
+            ctx.strokeStyle = "#fde047";
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.arc(0, 0, p.radius + 6, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // Tia ngắm nét đứt vàng mảnh dài 120px chỉ hướng sắp lao tới
+            ctx.save();
+            ctx.rotate(p.lockAngle || 0);
+            ctx.strokeStyle = "rgba(253, 224, 71, 0.85)";
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash([6, 4]);
+            ctx.beginPath();
+            ctx.moveTo(p.radius + 8, 0);
+            ctx.lineTo(120, 0);
+            ctx.stroke();
+
+            // Mũi ngắm chỉ hướng chim
+            ctx.fillStyle = "#ef4444";
+            ctx.beginPath();
+            ctx.moveTo(p.radius + 12, 0);
+            ctx.lineTo(p.radius + 4, -4);
+            ctx.lineTo(p.radius + 4, 4);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+          }
+          ctx.restore();
+
+        } else if (p.kind === "solarClaw") {
+          // Nhật Thực Hỏa Trảo: 3 vệt móng vuốt lửa cong song song hình lưỡi liềm
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          const clawAng = Math.atan2(p.vy || 0, p.vx || -1);
+          ctx.rotate(clawAng + Math.PI);
+
+          for (const offset of [-16, 0, 16]) {
+            // Vỏ ngoài đỏ sẫm #dc2626
+            ctx.strokeStyle = "#dc2626";
+            ctx.lineWidth = 7;
+            ctx.beginPath();
+            ctx.arc(offset * 0.4, 0, 32 + offset * 0.2, -0.65, 0.65);
+            ctx.stroke();
+
+            // Thân cam #f97316
+            ctx.strokeStyle = "#f97316";
+            ctx.lineWidth = 3.5;
+            ctx.beginPath();
+            ctx.arc(offset * 0.4, 0, 32 + offset * 0.2, -0.6, 0.6);
+            ctx.stroke();
+
+            // Lõi vàng sáng #fef08a nhọn 2 đầu
+            ctx.strokeStyle = "#fef08a";
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.arc(offset * 0.4, 0, 32 + offset * 0.2, -0.45, 0.45);
+            ctx.stroke();
+          }
+          ctx.restore();
+        } else if (p.kind === "solarSpiral") {
+          // Cầu lửa mặt trời xoắn ốc có đuôi lửa thuôn dài 26px định hướng theo vận tốc
+          ctx.save();
+          const spAng = Math.atan2(p.vy || 0, p.vx || -1);
+          const tailGrad = ctx.createLinearGradient(
+            p.x - Math.cos(spAng) * 26, p.y - Math.sin(spAng) * 26,
+            p.x, p.y
+          );
+          tailGrad.addColorStop(0, "rgba(220, 38, 38, 0)");
+          tailGrad.addColorStop(0.5, "rgba(249, 115, 22, 0.6)");
+          tailGrad.addColorStop(1, "#fde047");
+          ctx.strokeStyle = tailGrad;
+          ctx.lineWidth = 6;
+          ctx.beginPath();
+          ctx.moveTo(p.x - Math.cos(spAng) * 26, p.y - Math.sin(spAng) * 26);
+          ctx.lineTo(p.x, p.y);
+          ctx.stroke();
+
+          ctx.translate(p.x, p.y);
+          ctx.fillStyle = "#f97316";
+          ctx.strokeStyle = "#fde047";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = "#ef4444";
+          ctx.beginPath();
+          ctx.arc(0, 0, p.radius * 0.55, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(0, 0, p.radius * 0.25, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+    }
+
+    function drawShockGems() {
+      for (const gem of shockGems) {
+        ctx.save();
+        ctx.translate(gem.x, gem.y);
+        ctx.rotate(gem.rot);
+
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.55)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, gem.radius + 3, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = "#38bdf8";
+        ctx.beginPath();
+        ctx.moveTo(0, -gem.radius);
+        ctx.lineTo(gem.radius * 0.75, 0);
+        ctx.lineTo(0, gem.radius);
+        ctx.lineTo(-gem.radius * 0.75, 0);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = "#fde047";
+        ctx.beginPath();
+        ctx.moveTo(0, -gem.radius * 0.5);
+        ctx.lineTo(gem.radius * 0.38, 0);
+        ctx.lineTo(0, gem.radius * 0.5);
+        ctx.lineTo(-gem.radius * 0.38, 0);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(0, 0, 3, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+    }
+
+    function drawPlayerProjectiles() {
+      // PASS 1: World-space motion trails (tapered ribbons behind every projectile)
+      for (const p of playerProjectiles) {
+        if (!p.trail || p.trail.length < 1) continue;
+        const pts = [...p.trail, { x: p.x, y: p.y }];
+        const total = pts.length;
+        if (total < 2) continue;
+
+        ctx.save();
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+
+        for (let i = 0; i < total - 1; i++) {
+          const p1 = pts[i];
+          const p2 = pts[i + 1];
+          const t = (i + 1) / total;
+
+          // Layer 1: Outer color trail
+          ctx.strokeStyle = p.color1 || "#ffd700";
+          ctx.globalAlpha = 0.52 * t;
+          ctx.lineWidth = (p.isHeavy ? p.size * 0.95 : p.size * 0.75) * t;
+          ctx.beginPath();
+          ctx.moveTo(p1.x, p1.y);
+          ctx.lineTo(p2.x, p2.y);
+          ctx.stroke();
+
+          // Layer 2: Inner white core trail
+          ctx.strokeStyle = "#ffffff";
+          ctx.globalAlpha = 0.78 * t;
+          ctx.lineWidth = Math.max(1, (p.isHeavy ? p.size * 0.38 : p.size * 0.28) * t);
+          ctx.beginPath();
+          ctx.moveTo(p1.x, p1.y);
+          ctx.lineTo(p2.x, p2.y);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // PASS 2: Projectile bodies
+      for (const p of playerProjectiles) {
+        ctx.save();
+        ctx.translate(p.x, p.y);
+
+        const isH = p.isHeavy;
+        const style = (p.style || "").toLowerCase();
+        const size = p.size || 12;
+        const c1 = p.color1 || "#ffd700";
+        const c2 = p.color2 || "#ffffff";
+        const age = p.age || 0;
+
+        if (style.includes("solarphoenix")) {
+          if (isH) {
+            // Dive phantom phoenix (span 54px, 3 silk ribbons, white bow shock)
+            const span = size * 2.1;
+            // Layer 1: Fire halo
+            ctx.fillStyle = "rgba(249, 115, 22, 0.35)";
+            ctx.beginPath();
+            ctx.moveTo(size * 1.3, 0);
+            ctx.lineTo(-size * 0.7, -span * 0.55);
+            ctx.lineTo(-size * 0.3, 0);
+            ctx.lineTo(-size * 0.7, span * 0.55);
+            ctx.closePath();
+            ctx.fill();
+
+            // Layer 2: Main body & wings
+            ctx.fillStyle = "#ea580c";
+            ctx.beginPath();
+            ctx.moveTo(size * 1.2, 0);
+            ctx.lineTo(-size * 0.6, -span * 0.48);
+            ctx.lineTo(-size * 0.2, -span * 0.15);
+            ctx.lineTo(-size * 0.8, 0);
+            ctx.lineTo(-size * 0.2, span * 0.15);
+            ctx.lineTo(-size * 0.6, span * 0.48);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = "#f59e0b";
+            ctx.beginPath();
+            ctx.moveTo(size * 0.9, 0);
+            ctx.lineTo(-size * 0.4, -span * 0.35);
+            ctx.lineTo(-size * 0.1, 0);
+            ctx.lineTo(-size * 0.4, span * 0.35);
+            ctx.closePath();
+            ctx.fill();
+
+            // Layer 3: Radiant core & head
+            ctx.fillStyle = "#fef08a";
+            ctx.beginPath();
+            ctx.arc(size * 0.5, 0, size * 0.3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = "#ffffff";
+            ctx.beginPath();
+            ctx.arc(size * 0.6, 0, size * 0.16, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = "#ef4444";
+            ctx.beginPath();
+            ctx.arc(size * 0.7, -size * 0.1, 2, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Bow shock wave at beak
+            ctx.strokeStyle = "#ffffff";
+            ctx.lineWidth = 2.4;
+            ctx.beginPath();
+            ctx.arc(size * 0.9, 0, size * 0.65, -Math.PI * 0.38, Math.PI * 0.38);
+            ctx.stroke();
+
+            // 3 streaming silk flame tails
+            ctx.lineWidth = 2.2;
+            const wTime = worldTime + age;
+            for (let k = -1; k <= 1; k++) {
+              const tailSine = Math.sin(wTime * 0.28 + k * 1.4) * (size * 0.35);
+              ctx.strokeStyle = k === 0 ? "#fde047" : "#f97316";
+              ctx.beginPath();
+              ctx.moveTo(-size * 0.6, k * size * 0.25);
+              ctx.quadraticCurveTo(-size * 1.3, k * size * 0.45 + tailSine, -size * 2.2, k * size * 0.6 + tailSine * 1.4);
+              ctx.stroke();
+            }
+          } else {
+            // Solar Feather
+            ctx.fillStyle = "rgba(249, 115, 22, 0.35)";
+            ctx.beginPath();
+            ctx.ellipse(0, 0, size * 1.35, size * 0.65, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = "#f97316";
+            ctx.beginPath();
+            ctx.moveTo(size * 1.1, 0);
+            ctx.quadraticCurveTo(0, -size * 0.55, -size * 0.8, -size * 0.25);
+            ctx.lineTo(-size * 0.5, 0);
+            ctx.lineTo(-size * 0.8, size * 0.25);
+            ctx.quadraticCurveTo(0, size * 0.55, size * 1.1, 0);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.strokeStyle = "#fde047";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(-size * 0.9, 0);
+            ctx.lineTo(size * 1.15, 0);
+            ctx.stroke();
+
+            ctx.fillStyle = "#ffffff";
+            ctx.beginPath();
+            ctx.arc(size * 0.25, 0, size * 0.22, 0, Math.PI * 2);
+            ctx.fill();
+
+            const flk = Math.sin((worldTime + age) * 0.4) * (size * 0.2);
+            ctx.fillStyle = "#ea580c";
+            ctx.beginPath();
+            ctx.moveTo(-size * 0.7, -size * 0.15);
+            ctx.lineTo(-size * 1.3, flk);
+            ctx.lineTo(-size * 0.7, size * 0.15);
+            ctx.closePath();
+            ctx.fill();
+          }
+        } else if (style.includes("azurephoenix")) {
+          if (isH) {
+            // Ice Phoenix Phantom + 4 orbiting ice shards
+            const span = size * 2.1;
+            ctx.fillStyle = "rgba(56, 189, 248, 0.35)";
+            ctx.beginPath();
+            ctx.moveTo(size * 1.3, 0);
+            ctx.lineTo(-size * 0.7, -span * 0.55);
+            ctx.lineTo(-size * 0.3, 0);
+            ctx.lineTo(-size * 0.7, span * 0.55);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = "#0284c7";
+            ctx.beginPath();
+            ctx.moveTo(size * 1.2, 0);
+            ctx.lineTo(-size * 0.6, -span * 0.48);
+            ctx.lineTo(-size * 0.2, -span * 0.15);
+            ctx.lineTo(-size * 0.8, 0);
+            ctx.lineTo(-size * 0.2, span * 0.15);
+            ctx.lineTo(-size * 0.6, span * 0.48);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = "#38bdf8";
+            ctx.beginPath();
+            ctx.moveTo(size * 0.9, 0);
+            ctx.lineTo(-size * 0.4, -span * 0.35);
+            ctx.lineTo(-size * 0.1, 0);
+            ctx.lineTo(-size * 0.4, span * 0.35);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = "#e0f2fe";
+            ctx.beginPath();
+            ctx.arc(size * 0.5, 0, size * 0.3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = "#ffffff";
+            ctx.beginPath();
+            ctx.arc(size * 0.6, 0, size * 0.16, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = "#ffffff";
+            ctx.lineWidth = 2.4;
+            ctx.beginPath();
+            ctx.arc(size * 0.9, 0, size * 0.65, -Math.PI * 0.38, Math.PI * 0.38);
+            ctx.stroke();
+
+            const orbitR = size * 1.25;
+            for (let k = 0; k < 4; k++) {
+              const ang = (worldTime + age) * 0.1 + (k * Math.PI) / 2;
+              const sx = Math.cos(ang) * orbitR;
+              const sy = Math.sin(ang) * (orbitR * 0.65);
+              ctx.save();
+              ctx.translate(sx, sy);
+              ctx.rotate(ang + Math.PI / 4);
+              ctx.fillStyle = "#7dd3fc";
+              ctx.strokeStyle = "#ffffff";
+              ctx.lineWidth = 1.2;
+              ctx.beginPath();
+              ctx.moveTo(5, 0);
+              ctx.lineTo(0, -3);
+              ctx.lineTo(-5, 0);
+              ctx.lineTo(0, 3);
+              ctx.closePath();
+              ctx.fill();
+              ctx.stroke();
+              ctx.restore();
+            }
+          } else {
+            // Crystal ice feather
+            ctx.fillStyle = "rgba(56, 189, 248, 0.32)";
+            ctx.beginPath();
+            ctx.ellipse(0, 0, size * 1.35, size * 0.65, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = "#38bdf8";
+            ctx.beginPath();
+            ctx.moveTo(size * 1.15, 0);
+            ctx.lineTo(0, -size * 0.5);
+            ctx.lineTo(-size * 0.8, -size * 0.25);
+            ctx.lineTo(-size * 0.5, 0);
+            ctx.lineTo(-size * 0.8, size * 0.25);
+            ctx.lineTo(0, size * 0.5);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.strokeStyle = "#ffffff";
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.moveTo(-size * 0.9, 0);
+            ctx.lineTo(size * 1.2, 0);
+            ctx.stroke();
+
+            ctx.fillStyle = "#ffffff";
+            ctx.beginPath();
+            ctx.arc(size * 0.25, 0, size * 0.2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (style.includes("spiderweb")) {
+          if (isH) {
+            // Web Net (radius 28px, corner dew drops)
+            const netR = size * 1.35;
+            ctx.save();
+            ctx.rotate((p.rot || 0) * 0.35);
+
+            ctx.fillStyle = "rgba(241, 245, 249, 0.18)";
+            ctx.beginPath();
+            ctx.arc(0, 0, netR + 3, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = "#f8fafc";
+            ctx.lineWidth = 1.6;
+            for (let i = 0; i < 8; i++) {
+              const a = (i * Math.PI * 2) / 8;
+              ctx.beginPath();
+              ctx.moveTo(0, 0);
+              ctx.lineTo(Math.cos(a) * netR, Math.sin(a) * netR);
+              ctx.stroke();
+            }
+
+            ctx.strokeStyle = "#cbd5e1";
+            ctx.lineWidth = 1.3;
+            for (const rFrac of [0.38, 0.72, 1.0]) {
+              ctx.beginPath();
+              for (let i = 0; i <= 8; i++) {
+                const a = (i * Math.PI * 2) / 8;
+                const wx = Math.cos(a) * netR * rFrac;
+                const wy = Math.sin(a) * netR * rFrac;
+                if (i === 0) ctx.moveTo(wx, wy);
+                else ctx.lineTo(wx, wy);
+              }
+              ctx.stroke();
+            }
+
+            ctx.fillStyle = "#ffffff";
+            for (let i = 0; i < 8; i++) {
+              const a = (i * Math.PI * 2) / 8;
+              ctx.beginPath();
+              ctx.arc(Math.cos(a) * netR, Math.sin(a) * netR, 2.2, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.beginPath();
+            ctx.arc(0, 0, 3.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = "rgba(226, 232, 240, 0.75)";
+            ctx.lineWidth = 1.2;
+            for (const offY of [-8, -3, 3, 8]) {
+              ctx.beginPath();
+              ctx.moveTo(-netR * 0.7, offY);
+              ctx.lineTo(-netR * 1.8, offY * 1.6);
+              ctx.stroke();
+            }
+            ctx.restore();
+          } else {
+            // Compressed silk core + trailing silk string
+            ctx.fillStyle = "#ffffff";
+            ctx.beginPath();
+            ctx.arc(0, 0, size * 0.65, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = "#cbd5e1";
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(-size * 0.9, 0);
+            ctx.lineTo(size * 0.9, 0);
+            ctx.moveTo(0, -size * 0.9);
+            ctx.lineTo(0, size * 0.9);
+            ctx.moveTo(-size * 0.6, -size * 0.6);
+            ctx.lineTo(size * 0.6, size * 0.6);
+            ctx.moveTo(-size * 0.6, size * 0.6);
+            ctx.lineTo(size * 0.6, -size * 0.6);
+            ctx.stroke();
+
+            const vib = Math.sin((worldTime + age) * 0.6) * 2;
+            ctx.strokeStyle = "rgba(255, 255, 255, 0.75)";
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.moveTo(-size * 0.6, 0);
+            ctx.quadraticCurveTo(-size * 1.5, vib, -size * 2.5, 0);
+            ctx.stroke();
+          }
+        } else if (style.includes("venomtendril")) {
+          if (isH) {
+            // Symbiote beast jaws with sharp triangular white teeth + 3 whipping tendrils
+            ctx.fillStyle = "#09090b";
+            ctx.strokeStyle = "#a855f7";
+            ctx.lineWidth = 2.5;
+
+            ctx.beginPath();
+            ctx.moveTo(size * 1.3, -size * 0.1);
+            ctx.quadraticCurveTo(0, -size * 0.9, -size * 0.8, -size * 0.2);
+            ctx.lineTo(-size * 0.5, 0);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(size * 1.3, size * 0.1);
+            ctx.quadraticCurveTo(0, size * 0.9, -size * 0.8, size * 0.2);
+            ctx.lineTo(-size * 0.5, 0);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = "#ffffff";
+            for (let t = 0; t < 4; t++) {
+              const tx = size * 0.1 + t * size * 0.28;
+              ctx.beginPath();
+              ctx.moveTo(tx - 3, -size * 0.35 + t * 1.2);
+              ctx.lineTo(tx, -2);
+              ctx.lineTo(tx + 3, -size * 0.35 + t * 1.2);
+              ctx.closePath();
+              ctx.fill();
+
+              ctx.beginPath();
+              ctx.moveTo(tx - 3, size * 0.35 - t * 1.2);
+              ctx.lineTo(tx, 2);
+              ctx.lineTo(tx + 3, size * 0.35 - t * 1.2);
+              ctx.closePath();
+              ctx.fill();
+            }
+
+            ctx.fillStyle = "#ec4899";
+            ctx.beginPath();
+            ctx.ellipse(-size * 0.2, -size * 0.45, 4, 2, -0.3, 0, Math.PI * 2);
+            ctx.fill();
+
+            const wTime = worldTime + age;
+            ctx.strokeStyle = "#9333ea";
+            ctx.lineWidth = 2.0;
+            for (let k = -1; k <= 1; k++) {
+              const tw = Math.sin(wTime * 0.3 + k * 1.8) * (size * 0.4);
+              ctx.beginPath();
+              ctx.moveTo(-size * 0.7, k * size * 0.2);
+              ctx.quadraticCurveTo(-size * 1.4, k * size * 0.5 + tw, -size * 2.3, k * size * 0.3 - tw);
+              ctx.stroke();
+            }
+          } else {
+            // Black fluid spear with writhing purple tendril
+            ctx.fillStyle = "#09090b";
+            ctx.strokeStyle = "#a855f7";
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.moveTo(size * 1.3, 0);
+            ctx.quadraticCurveTo(0, -size * 0.4, -size * 0.8, -size * 0.15);
+            ctx.lineTo(-size * 0.8, size * 0.15);
+            ctx.quadraticCurveTo(0, size * 0.4, size * 1.3, 0);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            const tw = Math.sin((worldTime + age) * 0.35) * (size * 0.35);
+            ctx.strokeStyle = "#c084fc";
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(-size * 0.7, -tw);
+            ctx.quadraticCurveTo(0, tw, size * 1.1, 0);
+            ctx.stroke();
+
+            ctx.fillStyle = "#ffffff";
+            ctx.beginPath();
+            ctx.arc(size * 0.6, 0, 2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (style.includes("divinesword")) {
+          // Platinum sword with golden crossguard and hilt
+          const bladeL = isH ? size * 1.8 : size * 1.3;
+          const bladeW = isH ? size * 0.42 : size * 0.32;
+
+          ctx.fillStyle = "#f8fafc";
+          ctx.beginPath();
+          ctx.moveTo(bladeL, 0);
+          ctx.lineTo(-size * 0.4, -bladeW);
+          ctx.lineTo(-size * 0.4, bladeW);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.strokeStyle = "#eab308";
+          ctx.lineWidth = isH ? 2.4 : 1.6;
+          ctx.beginPath();
+          ctx.moveTo(-size * 0.3, 0);
+          ctx.lineTo(bladeL * 0.85, 0);
+          ctx.stroke();
+
+          if (isH) {
+            ctx.fillStyle = "#fde047";
+            for (let r = 0; r < 3; r++) {
+              ctx.fillRect(size * 0.1 + r * size * 0.35, -1.2, size * 0.18, 2.4);
+            }
+          }
+
+          ctx.fillStyle = "#fde047";
+          ctx.strokeStyle = "#eab308";
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(-size * 0.35, -bladeW * 2.0);
+          ctx.lineTo(-size * 0.2, 0);
+          ctx.lineTo(-size * 0.35, bladeW * 2.0);
+          ctx.lineTo(-size * 0.5, bladeW * 1.6);
+          ctx.lineTo(-size * 0.42, 0);
+          ctx.lineTo(-size * 0.5, -bladeW * 1.6);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = "#94a3b8";
+          ctx.fillRect(-size * 0.75, -2, size * 0.35, 4);
+          ctx.fillStyle = "#38bdf8";
+          ctx.beginPath();
+          ctx.arc(-size * 0.82, 0, isH ? 3.5 : 2.5, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(bladeL * 0.95, 0);
+          ctx.lineTo(bladeL * 0.2, -bladeW * 0.6);
+          ctx.stroke();
+        } else if (style.includes("abyssalblade")) {
+          // Serrated blood-red crescent slash
+          ctx.save();
+          ctx.rotate(p.rot || 0);
+
+          const r = isH ? size * 1.3 : size * 0.95;
+          ctx.fillStyle = "rgba(220, 38, 38, 0.35)";
+          ctx.beginPath();
+          ctx.arc(0, 0, r + 4, -Math.PI * 0.58, Math.PI * 0.58);
+          ctx.quadraticCurveTo(-r * 0.3, 0, Math.cos(-Math.PI * 0.58) * (r + 4), Math.sin(-Math.PI * 0.58) * (r + 4));
+          ctx.fill();
+
+          ctx.fillStyle = "#dc2626";
+          ctx.strokeStyle = "#7c3aed";
+          ctx.lineWidth = isH ? 2.5 : 1.8;
+          ctx.beginPath();
+          ctx.arc(0, 0, r, -Math.PI * 0.55, Math.PI * 0.55);
+          ctx.quadraticCurveTo(-r * 0.25, 0, Math.cos(-Math.PI * 0.55) * r, Math.sin(-Math.PI * 0.55) * r);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = "#7f1d1d";
+          for (let s = -2; s <= 2; s++) {
+            const sang = (s * Math.PI) / 6;
+            ctx.beginPath();
+            ctx.moveTo(Math.cos(sang) * r * 0.7, Math.sin(sang) * r * 0.7);
+            ctx.lineTo(Math.cos(sang) * r * 0.4, Math.sin(sang) * r * 0.4);
+            ctx.lineTo(Math.cos(sang + 0.15) * r * 0.65, Math.sin(sang + 0.15) * r * 0.65);
+            ctx.closePath();
+            ctx.fill();
+          }
+
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(0, 0, r, -Math.PI * 0.48, Math.PI * 0.48);
+          ctx.stroke();
+
+          if (isH) {
+            ctx.strokeStyle = "#c084fc";
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(-r * 0.2, -r * 0.5);
+            ctx.lineTo(0, 0);
+            ctx.lineTo(-r * 0.2, r * 0.5);
+            ctx.stroke();
+          }
+          ctx.restore();
+        } else if (style.includes("chronosclock")) {
+          // Antique clock-hand arrow + rotating gear (Heavy: Astral Clock)
+          ctx.save();
+          if (isH) {
+            const clockR = size * 1.1;
+            ctx.strokeStyle = "#fbbf24";
+            ctx.lineWidth = 2.4;
+            ctx.beginPath();
+            ctx.arc(0, 0, clockR, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.fillStyle = "rgba(3, 105, 161, 0.45)";
+            ctx.beginPath();
+            ctx.arc(0, 0, clockR - 1, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = "#fde047";
+            for (let h = 0; h < 12; h++) {
+              const ha = (h * Math.PI * 2) / 12;
+              const hx = Math.cos(ha) * (clockR - 4);
+              const hy = Math.sin(ha) * (clockR - 4);
+              ctx.beginPath();
+              ctx.arc(hx, hy, h % 3 === 0 ? 2 : 1.2, 0, Math.PI * 2);
+              ctx.fill();
+            }
+
+            const minA = (worldTime + age) * 0.22;
+            const hrA = (worldTime + age) * 0.08;
+            ctx.strokeStyle = "#ffffff";
+            ctx.lineWidth = 2.0;
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(Math.cos(minA) * (clockR * 0.72), Math.sin(minA) * (clockR * 0.72));
+            ctx.stroke();
+
+            ctx.strokeStyle = "#fde047";
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(Math.cos(hrA) * (clockR * 0.48), Math.sin(hrA) * (clockR * 0.48));
+            ctx.stroke();
+
+            ctx.fillStyle = "#ffffff";
+            ctx.beginPath();
+            ctx.arc(0, 0, 3, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            ctx.rotate(p.rot || 0);
+            const gearR = size * 0.75;
+            ctx.fillStyle = "#d97706";
+            ctx.strokeStyle = "#fbbf24";
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            for (let g = 0; g < 6; g++) {
+              const ga = (g * Math.PI * 2) / 6;
+              const g1 = ga - 0.25;
+              const g2 = ga + 0.25;
+              const outR = gearR + 3;
+              if (g === 0) ctx.moveTo(Math.cos(g1) * gearR, Math.sin(g1) * gearR);
+              else ctx.lineTo(Math.cos(g1) * gearR, Math.sin(g1) * gearR);
+              ctx.lineTo(Math.cos(g1) * outR, Math.sin(g1) * outR);
+              ctx.lineTo(Math.cos(g2) * outR, Math.sin(g2) * outR);
+              ctx.lineTo(Math.cos(g2) * gearR, Math.sin(g2) * gearR);
+            }
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = "#38bdf8";
+            ctx.strokeStyle = "#ffffff";
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(size * 1.3, 0);
+            ctx.lineTo(size * 0.4, -size * 0.4);
+            ctx.lineTo(size * 0.5, 0);
+            ctx.lineTo(size * 0.4, size * 0.4);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = "#ffffff";
+            ctx.beginPath();
+            ctx.arc(0, 0, 3, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        } else if (style.includes("trident")) {
+          // Đinh Ba Thủy Triều vàng-lam 3 mũi
+          ctx.strokeStyle = "#0284c7";
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.moveTo(-size * 1.2, 0);
+          ctx.lineTo(size * 0.5, 0);
+          ctx.stroke();
+
+          ctx.fillStyle = "#fbbf24";
+          ctx.strokeStyle = "#b45309";
+          ctx.lineWidth = 1.2;
+          // Mũi giữa
+          ctx.beginPath();
+          ctx.moveTo(size * 0.4, -3);
+          ctx.lineTo(size * 1.3, 0);
+          ctx.lineTo(size * 0.4, 3);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          // 2 mũi bên uốn cong
+          for (const sy of [-1, 1]) {
+            ctx.beginPath();
+            ctx.moveTo(size * 0.1, sy * 2);
+            ctx.quadraticCurveTo(size * 0.6, sy * (size * 0.65), size * 1.05, sy * (size * 0.55));
+            ctx.lineTo(size * 0.7, sy * (size * 0.35));
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          }
+          if (isH) {
+            // Vòng sóng nước cuộn quanh mũi
+            ctx.strokeStyle = "rgba(56, 189, 248, 0.75)";
+            ctx.lineWidth = 2.4;
+            ctx.beginPath();
+            ctx.ellipse(size * 0.4, 0, size * 0.45, size * 0.85, (p.rot || 0) * 2, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        } else if (style.includes("frostlance")) {
+          // Thương Băng Vĩnh Cửu đa giác pha lê trắng-lam
+          const flSize = isH ? size * 1.3 : size;
+          ctx.fillStyle = "#f0f9ff";
+          ctx.strokeStyle = "#38bdf8";
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(flSize * 1.4, 0);
+          ctx.lineTo(flSize * 0.3, -flSize * 0.4);
+          ctx.lineTo(-flSize * 1.0, -flSize * 0.15);
+          ctx.lineTo(-flSize * 1.0, flSize * 0.15);
+          ctx.lineTo(flSize * 0.3, flSize * 0.4);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          // Sống thương tinh thể sắc nét
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(-flSize * 0.8, 0);
+          ctx.lineTo(flSize * 1.3, 0);
+          ctx.stroke();
+        } else if (style.includes("sakuraslash")) {
+          // Trảm Đao Anh Đào / Nhát Chém Chữ Thập
+          ctx.rotate(p.rot || 0);
+          if (isH) {
+            // Chém chữ thập (Cross Slash)
+            for (const ang of [-0.42, 0.42]) {
+              ctx.save();
+              ctx.rotate(ang);
+              ctx.fillStyle = "rgba(244, 114, 182, 0.85)";
+              ctx.strokeStyle = "#dc2626";
+              ctx.lineWidth = 1.8;
+              ctx.beginPath();
+              ctx.moveTo(-size * 1.2, -size * 0.2);
+              ctx.quadraticCurveTo(0, size * 0.6, size * 1.3, -size * 0.2);
+              ctx.quadraticCurveTo(0, 0, -size * 1.2, -size * 0.2);
+              ctx.fill();
+              ctx.stroke();
+              ctx.restore();
+            }
+            // 4 cánh hoa bay quanh
+            for (let i = 0; i < 4; i++) {
+              const pa = (i / 4) * Math.PI * 2 + (p.age || 0) * 0.1;
+              ctx.fillStyle = "#f472b6";
+              ctx.beginPath();
+              ctx.arc(Math.cos(pa) * (size * 0.9), Math.sin(pa) * (size * 0.9), 3, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          } else {
+            // Vệt chém vòng cung đơn
+            ctx.fillStyle = "rgba(244, 114, 182, 0.85)";
+            ctx.strokeStyle = "#ffffff";
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(-size * 1.1, -size * 0.2);
+            ctx.quadraticCurveTo(0, size * 0.65, size * 1.2, -size * 0.2);
+            ctx.quadraticCurveTo(0, 0, -size * 1.1, -size * 0.2);
+            ctx.fill();
+            ctx.stroke();
+          }
+        } else if (style.includes("solarankh")) {
+          // Tia Nhật Quang / Cầu Thái Dương Ankh
+          if (isH) {
+            // Cầu Thái Dương Ankh tỏa 6 tia sáng
+            ctx.fillStyle = "#fde047";
+            ctx.strokeStyle = "#f59e0b";
+            ctx.lineWidth = 2.4;
+            ctx.beginPath();
+            ctx.arc(0, 0, size * 0.7, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            // 6 tia sáng tỏa tròn
+            for (let i = 0; i < 6; i++) {
+              const a = (i / 6) * Math.PI * 2 + (p.rot || 0);
+              ctx.beginPath();
+              ctx.moveTo(Math.cos(a) * (size * 0.75), Math.sin(a) * (size * 0.75));
+              ctx.lineTo(Math.cos(a) * (size * 1.35), Math.sin(a) * (size * 1.35));
+              ctx.stroke();
+            }
+            // Biểu tượng Ankh ở tâm
+            ctx.strokeStyle = "#b45309";
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.arc(0, -size * 0.2, size * 0.2, 0, Math.PI * 2);
+            ctx.moveTo(0, 0);
+            ctx.lineTo(0, size * 0.35);
+            ctx.moveTo(-size * 0.2, size * 0.1);
+            ctx.lineTo(size * 0.2, size * 0.1);
+            ctx.stroke();
+          } else {
+            // Mũi giáo vàng Ankh
+            ctx.fillStyle = "#fde047";
+            ctx.strokeStyle = "#b45309";
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(size * 1.2, 0);
+            ctx.lineTo(-size * 0.3, -size * 0.35);
+            ctx.lineTo(-size * 0.1, 0);
+            ctx.lineTo(-size * 0.3, size * 0.35);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            // Vòng Ankh ở chuôi
+            ctx.beginPath();
+            ctx.arc(-size * 0.5, 0, size * 0.25, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        } else if (style.includes("petalstorm")) {
+          // Cánh Hoa Pha Lê / Bướm Tinh Linh
+          if (isH) {
+            // Bướm Tinh Linh sải cánh xanh ngọc
+            const bFly = Math.sin((p.age || 0) * 0.3) * 0.3;
+            ctx.save();
+            ctx.fillStyle = "rgba(110, 231, 183, 0.88)";
+            ctx.strokeStyle = "#f472b6";
+            ctx.lineWidth = 1.4;
+            // Cánh trên
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.quadraticCurveTo(size * 0.6, -size * (1.2 + bFly), size * 1.1, -size * 0.6);
+            ctx.quadraticCurveTo(size * 0.5, -size * 0.1, 0, 0);
+            ctx.fill();
+            ctx.stroke();
+            // Cánh dưới
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.quadraticCurveTo(size * 0.6, size * (1.2 + bFly), size * 1.1, size * 0.6);
+            ctx.quadraticCurveTo(size * 0.5, size * 0.1, 0, 0);
+            ctx.fill();
+            ctx.stroke();
+            // Thân bướm ngọc
+            ctx.fillStyle = "#fbcfe8";
+            ctx.beginPath();
+            ctx.ellipse(size * 0.3, 0, size * 0.45, size * 0.15, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          } else {
+            // 4 cánh hoa xoay
+            ctx.rotate(p.rot || 0);
+            for (let i = 0; i < 4; i++) {
+              ctx.save();
+              ctx.rotate((i * Math.PI) / 2);
+              ctx.fillStyle = i % 2 === 0 ? "#6ee7b7" : "#f472b6";
+              ctx.beginPath();
+              ctx.ellipse(size * 0.5, 0, size * 0.5, size * 0.22, 0, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.restore();
+            }
+          }
+        } else if (style.includes("stormfang")) {
+          // Nanh Sét Bão Tố / Đầu Rồng Bão Tố
+          if (isH) {
+            // Đầu Rồng Bão Tố há miệng
+            ctx.fillStyle = "#2dd4bf";
+            ctx.strokeStyle = "#0f766e";
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.moveTo(-size * 0.8, -size * 0.4);
+            ctx.lineTo(size * 0.4, -size * 0.6);
+            ctx.lineTo(size * 1.3, -size * 0.2); // Hàm trên
+            ctx.lineTo(size * 0.5, 0); // Vòm họng
+            ctx.lineTo(size * 1.2, size * 0.4); // Hàm dưới
+            ctx.lineTo(size * 0.2, size * 0.6);
+            ctx.lineTo(-size * 0.8, size * 0.4);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            // Mắt rồng sáng
+            ctx.fillStyle = "#fde047";
+            ctx.beginPath();
+            ctx.arc(size * 0.3, -size * 0.3, 2.5, 0, Math.PI * 2);
+            ctx.fill();
+            // Sét quấn quanh đầu rồng
+            ctx.strokeStyle = "#38bdf8";
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(-size * 0.6, -size * 0.7);
+            ctx.lineTo(0, -size * 0.3);
+            ctx.lineTo(size * 0.6, -size * 0.7);
+            ctx.stroke();
+          } else {
+            // Nanh Sét Bão Tố
+            ctx.fillStyle = "#2dd4bf";
+            ctx.strokeStyle = "#fde047";
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(size * 1.2, 0);
+            ctx.lineTo(-size * 0.8, -size * 0.35);
+            ctx.lineTo(-size * 0.4, 0);
+            ctx.lineTo(-size * 0.8, size * 0.35);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          }
+        } else if (style.includes("soulscythe")) {
+          // Lưỡi Hái Đoạt Hồn / Đại Lưỡi Hái Đôi
+          ctx.rotate(p.rot || 0);
+          const drawScythe = (scaleY = 1) => {
+            ctx.save();
+            ctx.scale(1, scaleY);
+            ctx.strokeStyle = "#18181b";
+            ctx.lineWidth = 2.4;
+            ctx.beginPath();
+            ctx.moveTo(-size * 0.9, size * 0.9);
+            ctx.lineTo(size * 0.6, -size * 0.8);
+            ctx.stroke();
+
+            ctx.fillStyle = "#38bdf8";
+            ctx.strokeStyle = "#7dd3fc";
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(size * 0.6, -size * 0.8);
+            ctx.bezierCurveTo(size * 1.4, -size * 1.2, size * 1.6, -size * 0.3, size * 1.1, size * 0.2);
+            ctx.quadraticCurveTo(size * 1.1, -size * 0.4, size * 0.6, -size * 0.8);
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+          };
+
+          if (isH) {
+            drawScythe(1);
+            drawScythe(-1);
+          } else {
+            drawScythe(1);
+          }
+        } else if (style.includes("photonbeam")) {
+          // Pháo Hạt Photon / Chùm Laser Gundam Đại Bác
+          if (isH) {
+            // Chùm Laser Gundam dày rộng + 2 vòng nạp
+            const pLen = size * 2.2;
+            const pH = size * 0.8;
+            // Lớp ngoài
+            ctx.fillStyle = "rgba(56, 189, 248, 0.45)";
+            ctx.fillRect(-pLen * 0.4, -pH * 0.9, pLen, pH * 1.8);
+            // Lớp giữa
+            ctx.fillStyle = "#38bdf8";
+            ctx.fillRect(-pLen * 0.35, -pH * 0.55, pLen * 0.95, pH * 1.1);
+            // Lõi trắng
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(-pLen * 0.3, -pH * 0.25, pLen * 0.9, pH * 0.5);
+            // 2 vòng nạp hội tụ
+            ctx.strokeStyle = "#fbbf24";
+            ctx.lineWidth = 2.2;
+            ctx.strokeRect(-pLen * 0.2, -pH * 1.1, 4, pH * 2.2);
+            ctx.strokeRect(pLen * 0.2, -pH * 1.1, 4, pH * 2.2);
+          } else {
+            // 3 lớp tia photon
+            ctx.fillStyle = "#38bdf8";
+            ctx.beginPath();
+            ctx.ellipse(0, 0, size * 1.1, size * 0.45, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = "#fde047";
+            ctx.beginPath();
+            ctx.ellipse(0, 0, size * 0.75, size * 0.25, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = "#ffffff";
+            ctx.beginPath();
+            ctx.ellipse(size * 0.1, 0, size * 0.4, size * 0.12, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (style.includes("qilinorb")) {
+          // Ngọc Tứ Linh / Ấn Kỳ Lân Ngũ Sắc
+          if (isH) {
+            // Ấn Kỳ Lân Ngũ Sắc với 5 nguyên tố
+            ctx.fillStyle = "#10b981";
+            ctx.strokeStyle = "#fde047";
+            ctx.lineWidth = 2.4;
+            ctx.beginPath();
+            ctx.arc(0, 0, size * 0.65, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            const elemCols = ["#fde047", "#38bdf8", "#f472b6", "#10b981", "#fb923c"];
+            for (let i = 0; i < 5; i++) {
+              const ea = (i / 5) * Math.PI * 2 + (p.rot || 0);
+              ctx.fillStyle = elemCols[i];
+              ctx.beginPath();
+              ctx.arc(Math.cos(ea) * (size * 1.1), Math.sin(ea) * (size * 1.1), 3.5, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          } else {
+            // Ngọc Tứ Linh lục bảo viền vàng
+            ctx.fillStyle = "#10b981";
+            ctx.strokeStyle = "#fbbf24";
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.arc(0, 0, size * 0.6, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            // Lõi ngọc
+            ctx.fillStyle = "#fde047";
+            ctx.beginPath();
+            ctx.arc(size * 0.15, -size * 0.15, size * 0.2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (style.includes("soundwave")) {
+          // Sóng Âm Giao Hưởng / Khóa Sol Hoàng Kim
+          if (isH) {
+            // Khóa Sol Hoàng Kim tỏa 3 tầng sóng âm
+            ctx.fillStyle = "#fde047";
+            ctx.font = "bold " + Math.round(size * 1.4) + "px serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText("𝄞", 0, 0);
+
+            ctx.strokeStyle = "rgba(253, 224, 71, 0.75)";
+            ctx.lineWidth = 1.6;
+            for (let r = 1; r <= 3; r++) {
+              ctx.beginPath();
+              ctx.arc(0, 0, size * 0.5 + r * 6, -1.2, 1.2);
+              ctx.stroke();
+            }
+          } else {
+            // 2 vòng cung sóng âm vàng-tím
+            ctx.strokeStyle = "#fde047";
+            ctx.lineWidth = 2.4;
+            ctx.beginPath();
+            ctx.arc(-size * 0.2, 0, size * 0.7, -1.0, 1.0);
+            ctx.stroke();
+
+            ctx.strokeStyle = "#c084fc";
+            ctx.lineWidth = 2.0;
+            ctx.beginPath();
+            ctx.arc(size * 0.2, 0, size * 0.9, -1.0, 1.0);
+            ctx.stroke();
+
+            ctx.fillStyle = "#fde047";
+            ctx.font = "bold 14px serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText("♪", -size * 0.4, 0);
+          }
+        } else if (style.includes("pixel8bit")) {
+          if (isH) {
+            // Thanh Kiếm Pixel 8-Bit dài 44px có lưỡi bậc thang xanh sáng + chắn tay vuông
+            ctx.fillStyle = "#306230";
+            ctx.fillRect(-10, -10, 4, 20); // Chắn tay
+            ctx.fillStyle = "#0f380f";
+            ctx.fillRect(-18, -3, 8, 6); // Chuôi kiếm
+            ctx.fillRect(-10, -10, 4, 2);
+            ctx.fillRect(-10, 8, 4, 2);
+            // Lưỡi kiếm bậc thang
+            ctx.fillStyle = "#9bbc0f";
+            ctx.fillRect(-6, -6, 26, 12);
+            ctx.fillRect(20, -4, 4, 8);
+            ctx.fillRect(24, -2, 4, 4);
+            ctx.fillStyle = "#8bac0f";
+            ctx.fillRect(-4, -4, 22, 8);
+            ctx.strokeStyle = "#0f380f";
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(-6, -6, 26, 12);
+          } else {
+            // Khối vuông xanh #9bbc0f viền #0f380f (10x10px)
+            ctx.fillStyle = "#9bbc0f";
+            ctx.fillRect(-5, -5, 10, 10);
+            ctx.strokeStyle = "#0f380f";
+            ctx.lineWidth = 2;
+            ctx.strokeRect(-5, -5, 10, 10);
+            ctx.fillStyle = "#8bac0f";
+            ctx.fillRect(-2, -2, 4, 4);
+          }
+        } else if (style.includes("pixel16bit")) {
+          if (isH) {
+            // Tia Đại Bác Pixel 16-Bit
+            ctx.fillStyle = "#dc2626";
+            ctx.fillRect(-18, -10, 36, 20);
+            ctx.fillStyle = "#fde047";
+            ctx.fillRect(-14, -6, 32, 12);
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(-8, -2, 24, 4);
+            ctx.strokeStyle = "#18181b";
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(-18, -10, 36, 20);
+          } else {
+            // Cầu lửa vuông 2 lớp đỏ-vàng Arcade
+            ctx.fillStyle = "#dc2626";
+            ctx.fillRect(-6, -6, 12, 12);
+            ctx.fillStyle = "#fde047";
+            ctx.fillRect(-3, -3, 6, 6);
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(-1, -1, 2, 2);
+            ctx.strokeStyle = "#18181b";
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(-6, -6, 12, 12);
+          }
+        } else if (style.includes("pixelneon")) {
+          if (isH) {
+            // Sóng Equalizer Neon gồm 5 cột pixel đứng cao thấp xếp tầng
+            const cols = [-16, -8, 0, 8, 16];
+            const barColors = ["#7e22ce", "#ff2a85", "#00f5d4"];
+            for (let c = 0; c < 5; c++) {
+              const h = 8 + Math.floor(Math.abs(Math.sin(age * 0.4 + c * 1.1)) * 14);
+              ctx.fillStyle = barColors[c % 3];
+              ctx.fillRect(cols[c], -h, 5, h * 2);
+              ctx.fillStyle = "#ffffff";
+              ctx.fillRect(cols[c], -h, 5, 2);
+              ctx.fillRect(cols[c], h - 2, 5, 2);
+            }
+          } else {
+            // Đĩa vuông xoay hồng-cyan
+            ctx.rotate(age * 0.25);
+            ctx.fillStyle = "#ff2a85";
+            ctx.fillRect(-6, -6, 12, 12);
+            ctx.fillStyle = "#00f5d4";
+            ctx.fillRect(-3, -3, 6, 6);
+            ctx.strokeStyle = "#ffffff";
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(-6, -6, 12, 12);
+          }
+        } else if (style.includes("pixelglitch")) {
+          if (isH) {
+            // Chùm Laser Pixel RGB gồm 3 dải chữ nhật pixel (Đỏ-Trắng-Cyan)
+            const jx = (Math.random() - 0.5) * 3;
+            const jy = (Math.random() - 0.5) * 3;
+            ctx.fillStyle = "rgba(255, 0, 85, 0.75)";
+            ctx.fillRect(-22 + jx, -8 + jy, 48, 6);
+            ctx.fillStyle = "rgba(0, 255, 204, 0.75)";
+            ctx.fillRect(-22 - jx, 2 - jy, 48, 6);
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(-20, -3, 46, 6);
+          } else {
+            // Khối Voxel tách kênh RGB giật nhẹ
+            const jx = Math.floor((Math.random() - 0.5) * 4);
+            const jy = Math.floor((Math.random() - 0.5) * 4);
+            ctx.fillStyle = "rgba(255, 0, 85, 0.7)";
+            ctx.fillRect(-5 + jx, -5 + jy, 10, 10);
+            ctx.fillStyle = "rgba(0, 255, 204, 0.7)";
+            ctx.fillRect(-5 - jx, -5 - jy, 10, 10);
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(-4, -4, 8, 8);
+            ctx.strokeStyle = "#09090b";
+            ctx.lineWidth = 1.2;
+            ctx.strokeRect(-4, -4, 8, 8);
+          }
+        } else if (style.includes("genesisdna")) {
+          // Double-helix DNA spiral (Heavy: Genesis Core)
+          if (isH) {
+            ctx.fillStyle = "rgba(253, 224, 71, 0.4)";
+            ctx.beginPath();
+            ctx.arc(0, 0, size * 0.75, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = "#fbbf24";
+            ctx.beginPath();
+            ctx.arc(0, 0, size * 0.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = "#ffffff";
+            ctx.beginPath();
+            ctx.arc(0, 0, size * 0.28, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.save();
+            ctx.rotate((worldTime + age) * 0.08);
+            ctx.strokeStyle = "#eab308";
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, size * 1.25, size * 0.45, 0.45, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.strokeStyle = "#a855f7";
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, size * 1.25, size * 0.45, -0.45, 0, Math.PI * 2);
+            ctx.stroke();
+
+            const motes = [
+              { color: "#ef4444", aOff: 0 },
+              { color: "#38bdf8", aOff: Math.PI * 0.5 },
+              { color: "#10b981", aOff: Math.PI },
+              { color: "#fde047", aOff: Math.PI * 1.5 }
+            ];
+            for (const m of motes) {
+              const ma = (worldTime + age) * 0.15 + m.aOff;
+              const mx = Math.cos(ma) * (size * 1.15);
+              const my = Math.sin(ma) * (size * 0.65);
+              ctx.fillStyle = m.color;
+              ctx.beginPath();
+              ctx.arc(mx, my, 3.2, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = "#ffffff";
+              ctx.beginPath();
+              ctx.arc(mx, my, 1.4, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.restore();
+          } else {
+            const wTime = (worldTime + age) * 0.28;
+            const strandLen = size * 2.2;
+            ctx.lineWidth = 1.5;
+
+            for (let step = -4; step <= 4; step++) {
+              const sx = (step / 4) * (strandLen * 0.5);
+              const sa = wTime + step * 0.65;
+              const y1 = Math.sin(sa) * (size * 0.55);
+              const y2 = -y1;
+
+              ctx.strokeStyle = "rgba(255, 255, 255, 0.65)";
+              ctx.beginPath();
+              ctx.moveTo(sx, y1);
+              ctx.lineTo(sx, y2);
+              ctx.stroke();
+
+              ctx.fillStyle = "#fde047";
+              ctx.beginPath();
+              ctx.arc(sx, y1, 3.2, 0, Math.PI * 2);
+              ctx.fill();
+
+              ctx.fillStyle = "#8b5cf6";
+              ctx.beginPath();
+              ctx.arc(sx, y2, 3.2, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        } else if (style.includes("shadowdragon")) {
+          // Shadow Dragon (Regular: dark flame orb; Heavy: dragon head)
+          if (isH) {
+            ctx.fillStyle = "#09090b";
+            ctx.strokeStyle = "#a855f7";
+            ctx.lineWidth = 2.4;
+
+            ctx.beginPath();
+            ctx.moveTo(size * 1.4, 0);
+            ctx.lineTo(size * 0.6, -size * 0.55);
+            ctx.lineTo(-size * 0.4, -size * 0.7);
+            ctx.lineTo(-size * 0.2, -size * 0.25);
+            ctx.lineTo(-size * 0.8, 0);
+            ctx.lineTo(-size * 0.2, size * 0.25);
+            ctx.lineTo(-size * 0.4, size * 0.7);
+            ctx.lineTo(size * 0.6, size * 0.55);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = "#ffffff";
+            for (let t = 0; t < 3; t++) {
+              const tx = size * 0.7 + t * size * 0.2;
+              ctx.beginPath();
+              ctx.moveTo(tx - 2, -size * 0.2);
+              ctx.lineTo(tx, 0);
+              ctx.lineTo(tx + 2, -size * 0.2);
+              ctx.fill();
+            }
+
+            ctx.fillStyle = "#ef4444";
+            ctx.beginPath();
+            ctx.arc(size * 0.55, -size * 0.22, 3.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = "#ffffff";
+            ctx.beginPath();
+            ctx.arc(size * 0.58, -size * 0.24, 1.2, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            ctx.fillStyle = "rgba(168, 85, 247, 0.35)";
+            ctx.beginPath();
+            ctx.arc(0, 0, size * 0.95, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = "#1e1b4b";
+            ctx.strokeStyle = "#ec4899";
+            ctx.lineWidth = 2.0;
+            ctx.beginPath();
+            ctx.arc(0, 0, size * 0.68, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = "#a855f7";
+            ctx.beginPath();
+            ctx.arc(size * 0.15, 0, size * 0.35, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (style.includes("thundergod")) {
+          // Dynamic zigzag lightning bolt (Heavy: 3-layer lightning javelin)
+          ctx.lineCap = "round";
+          ctx.lineJoin = "round";
+
+          const len = isH ? size * 1.8 : size * 1.25;
+          const jit = Math.sin((worldTime + age) * 0.8) * 3;
+
+          ctx.strokeStyle = "rgba(56, 189, 248, 0.4)";
+          ctx.lineWidth = isH ? 8 : 5;
+          ctx.beginPath();
+          ctx.moveTo(-len, -jit);
+          ctx.lineTo(-len * 0.3, len * 0.25 + jit);
+          ctx.lineTo(len * 0.2, -len * 0.2 - jit);
+          ctx.lineTo(len, 0);
+          ctx.stroke();
+
+          ctx.strokeStyle = "#fde047";
+          ctx.lineWidth = isH ? 4.5 : 2.8;
+          ctx.beginPath();
+          ctx.moveTo(-len, -jit);
+          ctx.lineTo(-len * 0.3, len * 0.25 + jit);
+          ctx.lineTo(len * 0.2, -len * 0.2 - jit);
+          ctx.lineTo(len, 0);
+          ctx.stroke();
+
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = isH ? 2.0 : 1.4;
+          ctx.beginPath();
+          ctx.moveTo(-len, -jit);
+          ctx.lineTo(-len * 0.3, len * 0.25 + jit);
+          ctx.lineTo(len * 0.2, -len * 0.2 - jit);
+          ctx.lineTo(len, 0);
+          ctx.stroke();
+
+          if (isH) {
+            ctx.strokeStyle = "#38bdf8";
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(-len * 0.2, len * 0.2);
+            ctx.lineTo(0, len * 0.5);
+            ctx.lineTo(len * 0.4, len * 0.1);
+            ctx.stroke();
+          }
+        } else if (style.includes("nebulacomet") || style === "nebulacomet") {
+          // 4-point star with intertwining cyan and pink silk ribbons
+          const wTime = (worldTime + age) * 0.3;
+          ctx.lineWidth = 2.0;
+
+          const rLen = size * 2.2;
+          ctx.strokeStyle = "#38bdf8";
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.bezierCurveTo(-rLen * 0.4, Math.sin(wTime) * 10, -rLen * 0.7, -Math.sin(wTime) * 10, -rLen, Math.sin(wTime) * 12);
+          ctx.stroke();
+
+          ctx.strokeStyle = "#ec4899";
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.bezierCurveTo(-rLen * 0.4, -Math.sin(wTime) * 10, -rLen * 0.7, Math.sin(wTime) * 10, -rLen, -Math.sin(wTime) * 12);
+          ctx.stroke();
+
+          ctx.fillStyle = "#c084fc";
+          ctx.beginPath();
+          ctx.moveTo(size * 1.1, 0);
+          ctx.lineTo(size * 0.25, size * 0.35);
+          ctx.lineTo(0, size * 1.0);
+          ctx.lineTo(-size * 0.25, size * 0.35);
+          ctx.lineTo(-size * 1.0, 0);
+          ctx.lineTo(-size * 0.25, -size * 0.35);
+          ctx.lineTo(0, -size * 1.0);
+          ctx.lineTo(size * 0.25, -size * 0.35);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(0, 0, size * 0.32, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (style.includes("bloodmoon") || style === "bloodmooncrescent") {
+          // Sharp blood moon crescent
+          ctx.save();
+          ctx.rotate(p.rot || 0);
+          const r = size * 1.05;
+
+          ctx.fillStyle = "rgba(239, 68, 68, 0.35)";
+          ctx.beginPath();
+          ctx.arc(0, 0, r + 3, -Math.PI * 0.55, Math.PI * 0.55);
+          ctx.quadraticCurveTo(-r * 0.25, 0, Math.cos(-Math.PI * 0.55) * (r + 3), Math.sin(-Math.PI * 0.55) * (r + 3));
+          ctx.fill();
+
+          ctx.fillStyle = "#991b1b";
+          ctx.strokeStyle = "#ef4444";
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.arc(0, 0, r, -Math.PI * 0.55, Math.PI * 0.55);
+          ctx.quadraticCurveTo(-r * 0.25, 0, Math.cos(-Math.PI * 0.55) * r, Math.sin(-Math.PI * 0.55) * r);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = "#fecaca";
+          ctx.beginPath();
+          ctx.arc(r * 0.55, 0, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        } else if (style.includes("mechamissile") || style === "mechamissile") {
+          // Alloy rocket with red nose, fins, and dual-color exhaust flame
+          const ml = size * 1.3;
+          const mw = size * 0.42;
+
+          ctx.fillStyle = "#475569";
+          ctx.strokeStyle = "#94a3b8";
+          ctx.lineWidth = 1.2;
+          ctx.fillRect(-ml * 0.6, -mw, ml * 1.1, mw * 2);
+          ctx.strokeRect(-ml * 0.6, -mw, ml * 1.1, mw * 2);
+
+          ctx.fillStyle = "#ef4444";
+          ctx.beginPath();
+          ctx.moveTo(ml * 0.5, -mw);
+          ctx.lineTo(ml * 1.15, 0);
+          ctx.lineTo(ml * 0.5, mw);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = "#1e293b";
+          ctx.beginPath();
+          ctx.moveTo(-ml * 0.6, -mw * 1.8);
+          ctx.lineTo(-ml * 0.3, -mw);
+          ctx.lineTo(-ml * 0.6, -mw);
+          ctx.closePath();
+          ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(-ml * 0.6, mw * 1.8);
+          ctx.lineTo(-ml * 0.3, mw);
+          ctx.lineTo(-ml * 0.6, mw);
+          ctx.closePath();
+          ctx.fill();
+
+          const flen = size * 0.9 + Math.sin((worldTime + age) * 0.6) * 4;
+          ctx.fillStyle = "#f97316";
+          ctx.beginPath();
+          ctx.moveTo(-ml * 0.6, -mw * 0.7);
+          ctx.lineTo(-ml * 0.6 - flen, 0);
+          ctx.lineTo(-ml * 0.6, mw * 0.7);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = "#fde047";
+          ctx.beginPath();
+          ctx.moveTo(-ml * 0.6, -mw * 0.4);
+          ctx.lineTo(-ml * 0.6 - flen * 0.55, 0);
+          ctx.lineTo(-ml * 0.6, mw * 0.4);
+          ctx.closePath();
+          ctx.fill();
+        } else if (style.includes("cosmicplanet") || style === "cosmicplanet") {
+          // HSL cycling planet with 3D ring and 2 moons
+          const hue = Math.round(((worldTime + age) * 3) % 360);
+          ctx.fillStyle = `hsl(${hue}, 80%, 55%)`;
+          ctx.beginPath();
+          ctx.arc(0, 0, size * 0.68, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = `hsl(${(hue + 40) % 360}, 70%, 40%)`;
+          ctx.beginPath();
+          ctx.ellipse(0, -size * 0.2, size * 0.62, size * 0.18, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.save();
+          ctx.rotate(0.35);
+          ctx.strokeStyle = "#fbbf24";
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, size * 1.25, size * 0.4, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+
+          const m1A = (worldTime + age) * 0.15;
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(Math.cos(m1A) * size * 1.1, Math.sin(m1A) * size * 0.5, 2.4, 0, Math.PI * 2);
+          ctx.fill();
+
+          const m2A = (worldTime + age) * 0.22 + Math.PI;
+          ctx.fillStyle = "#38bdf8";
+          ctx.beginPath();
+          ctx.arc(Math.cos(m2A) * size * 1.3, Math.sin(m2A) * size * 0.6, 1.8, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (style.includes("voidsingularity") || style === "voidsingularity" || style === "heavyvoidsingularity") {
+          // Event horizon black hole with orange-violet accretion disk
+          const diskR = size * 1.3;
+          ctx.save();
+          ctx.rotate((worldTime + age) * 0.08);
+
+          ctx.strokeStyle = "#f97316";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, diskR, diskR * 0.45, 0.4, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.strokeStyle = "#a855f7";
+          ctx.lineWidth = 2.0;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, diskR * 0.8, diskR * 0.35, -0.4, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+
+          ctx.fillStyle = "#000000";
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.arc(0, 0, size * 0.62, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        } else if (style.includes("celestialpearl") || style === "celestialpearl") {
+          // Emerald pearl with 2 golden sinuous dragon-spirit ribbon trails
+          const wTime = (worldTime + age) * 0.28;
+          ctx.lineWidth = 2.2;
+          ctx.strokeStyle = "#fbbf24";
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.quadraticCurveTo(-size * 1.0, Math.sin(wTime) * size * 0.8, -size * 2.2, Math.cos(wTime) * size * 0.5);
+          ctx.stroke();
+
+          ctx.strokeStyle = "#fde047";
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.quadraticCurveTo(-size * 1.0, -Math.sin(wTime) * size * 0.8, -size * 2.2, -Math.cos(wTime) * size * 0.5);
+          ctx.stroke();
+
+          ctx.fillStyle = "#10b981";
+          ctx.beginPath();
+          ctx.arc(0, 0, size * 0.72, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = "#34d399";
+          ctx.beginPath();
+          ctx.arc(size * 0.2, -size * 0.2, size * 0.42, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(size * 0.3, -size * 0.3, size * 0.22, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (style.includes("seraphspear") || style === "seraphspear") {
+          // Holy light spear with twin seraph wings at hilt
+          const sl = size * 1.6;
+          ctx.fillStyle = "#ffffff";
+          ctx.strokeStyle = "#fde047";
+          ctx.lineWidth = 2.0;
+          ctx.beginPath();
+          ctx.moveTo(sl, 0);
+          ctx.lineTo(size * 0.2, -size * 0.38);
+          ctx.lineTo(-size * 0.3, 0);
+          ctx.lineTo(size * 0.2, size * 0.38);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = "#ffffff";
+          ctx.strokeStyle = "#fef08a";
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(size * 0.1, -size * 0.25);
+          ctx.quadraticCurveTo(-size * 0.6, -size * 0.9, -size * 1.3, -size * 0.7);
+          ctx.lineTo(-size * 0.4, -size * 0.1);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.moveTo(size * 0.1, size * 0.25);
+          ctx.quadraticCurveTo(-size * 0.6, size * 0.9, -size * 1.3, size * 0.7);
+          ctx.lineTo(-size * 0.4, size * 0.1);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.strokeStyle = "#fde047";
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(-size * 1.4, 0);
+          ctx.lineTo(-size * 0.2, 0);
+          ctx.stroke();
+        } else if (style.includes("abyssalorb") || style === "abyssalorb") {
+          // Hellstone orb with 3 orbiting demonic hellhorns
+          ctx.fillStyle = "#450a0a";
+          ctx.strokeStyle = "#dc2626";
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.arc(0, 0, size * 0.72, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = "#f97316";
+          ctx.beginPath();
+          ctx.arc(size * 0.15, -size * 0.15, size * 0.32, 0, Math.PI * 2);
+          ctx.fill();
+
+          const baseAng = (worldTime + age) * 0.12;
+          for (let k = 0; k < 3; k++) {
+            const ha = baseAng + (k * Math.PI * 2) / 3;
+            const hx = Math.cos(ha) * (size * 1.15);
+            const hy = Math.sin(ha) * (size * 1.15);
+            ctx.save();
+            ctx.translate(hx, hy);
+            ctx.rotate(ha + Math.PI / 2);
+            ctx.fillStyle = "#1c1917";
+            ctx.strokeStyle = "#f97316";
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.moveTo(0, -6);
+            ctx.lineTo(3, 4);
+            ctx.lineTo(-3, 4);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+          }
+        } else if (style.includes("quantumcube") || style === "quantumcube") {
+          // Chromatic-aberration dual jittering glitch cubes
+          ctx.save();
+          ctx.rotate(p.rot || 0);
+          const cs = size * 0.85;
+          const jit = Math.sin((worldTime + age) * 0.9) * 2;
+
+          ctx.strokeStyle = "#06b6d4";
+          ctx.lineWidth = 2.2;
+          ctx.strokeRect(-cs * 0.5 - 2, -cs * 0.5 + jit, cs, cs);
+
+          ctx.strokeStyle = "#ec4899";
+          ctx.lineWidth = 2.2;
+          ctx.strokeRect(-cs * 0.5 + 2, -cs * 0.5 - jit, cs, cs);
+
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(-cs * 0.2, -cs * 0.2, cs * 0.4, cs * 0.4);
+          ctx.restore();
+        } else if (style === "feather") {
+          // Classic Feather
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.ellipse(0, 0, size * 1.2, size * 0.45, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = "#fde047";
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(-size * 1.1, 0);
+          ctx.lineTo(size * 1.2, 0);
+          ctx.stroke();
+        } else if (style === "waterarrow") {
+          // Ocean Water Arrow
+          ctx.fillStyle = "#0284c7";
+          ctx.beginPath();
+          ctx.moveTo(size * 1.3, 0);
+          ctx.quadraticCurveTo(0, -size * 0.55, -size * 0.9, 0);
+          ctx.quadraticCurveTo(0, size * 0.55, size * 1.3, 0);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = "#38bdf8";
+          ctx.beginPath();
+          ctx.arc(size * 0.35, 0, size * 0.32, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(size * 0.55, -size * 0.1, 2, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (style === "emeraldshuriken") {
+          // Emerald Shuriken
+          ctx.save();
+          ctx.rotate(p.rot || 0);
+          ctx.fillStyle = "#10b981";
+          ctx.strokeStyle = "#059669";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, size * 1.1, size * 0.45, 0, 0, Math.PI * 2);
+          ctx.ellipse(0, 0, size * 1.1, size * 0.45, Math.PI / 2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = "#fbbf24";
+          ctx.beginPath();
+          ctx.arc(0, 0, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        } else if (style === "fireball") {
+          // Sunset Fireball
+          ctx.fillStyle = "rgba(249, 115, 22, 0.4)";
+          ctx.beginPath();
+          ctx.arc(0, 0, size * 1.1, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = "#ef4444";
+          ctx.beginPath();
+          ctx.arc(0, 0, size * 0.72, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = "#fde047";
+          ctx.beginPath();
+          ctx.arc(size * 0.25, 0, size * 0.4, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(size * 0.4, 0, size * 0.2, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (style === "magmarock") {
+          // Magma Rock
+          ctx.fillStyle = "#292524";
+          ctx.strokeStyle = "#dc2626";
+          ctx.lineWidth = 2.0;
+          ctx.beginPath();
+          ctx.moveTo(-size * 0.8, -size * 0.4);
+          ctx.lineTo(size * 0.5, -size * 0.6);
+          ctx.lineTo(size * 1.0, 0);
+          ctx.lineTo(size * 0.4, size * 0.6);
+          ctx.lineTo(-size * 0.7, size * 0.5);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.strokeStyle = "#f97316";
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(-size * 0.4, -size * 0.2);
+          ctx.lineTo(0, 0);
+          ctx.lineTo(size * 0.6, -size * 0.1);
+          ctx.stroke();
+        } else if (style === "icearrow") {
+          // Frost Ice Arrow
+          ctx.fillStyle = "#67e8f9";
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(size * 1.35, 0);
+          ctx.lineTo(0, -size * 0.48);
+          ctx.lineTo(-size * 0.85, -size * 0.35);
+          ctx.lineTo(-size * 1.15, 0);
+          ctx.lineTo(-size * 0.85, size * 0.35);
+          ctx.lineTo(0, size * 0.48);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(-size * 0.8, 0);
+          ctx.lineTo(size * 1.2, 0);
+          ctx.stroke();
+        } else if (style === "ghostflame") {
+          // Phantom Ghost Flame
+          ctx.fillStyle = "rgba(139, 92, 246, 0.4)";
+          ctx.beginPath();
+          ctx.arc(0, 0, size * 1.05, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = "#8b5cf6";
+          ctx.beginPath();
+          ctx.arc(0, 0, size * 0.7, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = "#38bdf8";
+          ctx.beginPath();
+          ctx.arc(size * 0.2, 0, size * 0.38, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(size * 0.35, 0, size * 0.18, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (style === "neonlaser") {
+          // Cyberpunk Neon Laser
+          ctx.lineCap = "round";
+          const glowColor = isH ? "#ec4899" : (p.color1 || "#06b6d4");
+          ctx.strokeStyle = glowColor;
+          ctx.lineWidth = isH ? 8 : 5.5;
+          ctx.beginPath();
+          ctx.moveTo(-size * 1.6, 0);
+          ctx.lineTo(size * 1.6, 0);
+          ctx.stroke();
+
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = isH ? 3.2 : 2.0;
+          ctx.beginPath();
+          ctx.moveTo(-size * 1.4, 0);
+          ctx.lineTo(size * 1.4, 0);
+          ctx.stroke();
+        } else if (style === "galaxystar") {
+          // Galaxy Star
+          ctx.save();
+          ctx.rotate(p.rot || 0);
+          ctx.fillStyle = "#a855f7";
+          ctx.beginPath();
+          ctx.ellipse(0, 0, size * 1.1, size * 0.4, 0, 0, Math.PI * 2);
+          ctx.ellipse(0, 0, size * 1.1, size * 0.4, Math.PI / 2, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = "#ec4899";
+          ctx.beginPath();
+          ctx.arc(0, 0, size * 0.42, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(0, 0, size * 0.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        } else if (style === "rainboworb") {
+          // Rainbow Orb
+          ctx.fillStyle = "#f43f5e";
+          ctx.beginPath();
+          ctx.arc(0, 0, size * 0.75, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = "#10b981";
+          ctx.beginPath();
+          ctx.arc(size * 0.15, -size * 0.15, size * 0.45, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = "#38bdf8";
+          ctx.beginPath();
+          ctx.arc(size * 0.28, 0, size * 0.28, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(size * 0.35, -size * 0.08, 2, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (style === "royalspear") {
+          // Royal Spear
+          ctx.fillStyle = "#eab308";
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(size * 1.35, 0);
+          ctx.lineTo(-size * 0.7, -size * 0.4);
+          ctx.lineTo(-size * 0.35, 0);
+          ctx.lineTo(-size * 0.7, size * 0.4);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(size * 0.4, 0, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          // Fallback / Generic
+          ctx.fillStyle = c1 || "#ffd700";
+          ctx.beginPath();
+          ctx.arc(0, 0, size * 0.65, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(size * 0.22, 0, size * 0.26, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.restore();
+      }
+    }
+
+    function drawTunnels() {
+      for (const t of tunnels) {
+        ctx.save();
+
+        // Nền hành lang hơi tối giúp tia laser và vòng năng lượng nổi bật trên mọi nền sáng
+        ctx.fillStyle = "rgba(15, 23, 42, 0.22)";
+        ctx.fillRect(t.x, t.gapY, t.length, t.gap);
+
+        ctx.fillStyle = "#1e293b";
+        ctx.fillRect(t.x, 0, t.length, t.gapY);
+
+        ctx.fillStyle = "#334155";
+        ctx.fillRect(t.x, t.gapY - 14, t.length, 14);
+
+        const pulse = Math.sin(worldTime * 0.3) * 1.5;
+        ctx.strokeStyle = "rgba(239, 68, 68, 0.4)";
+        ctx.lineWidth = 8 + pulse;
+        ctx.beginPath();
+        ctx.moveTo(t.x, t.gapY);
+        ctx.lineTo(t.x + t.length, t.gapY);
+        ctx.stroke();
+
+        ctx.strokeStyle = "#ef4444";
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
+
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        const bottomY = t.gapY + t.gap;
+        ctx.fillStyle = "#1e293b";
+        ctx.fillRect(t.x, bottomY, t.length, groundY - bottomY);
+
+        ctx.fillStyle = "#334155";
+        ctx.fillRect(t.x, bottomY, t.length, 14);
+
+        ctx.strokeStyle = "rgba(239, 68, 68, 0.4)";
+        ctx.lineWidth = 8 + pulse;
+        ctx.beginPath();
+        ctx.moveTo(t.x, bottomY);
+        ctx.lineTo(t.x + t.length, bottomY);
+        ctx.stroke();
+
+        ctx.strokeStyle = "#ef4444";
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
+
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        ctx.fillStyle = "#eab308";
+        for (let sx = t.x + 8; sx < t.x + t.length - 16; sx += 32) {
+          ctx.fillRect(sx, t.gapY - 10, 14, 4);
+          ctx.fillRect(sx, bottomY + 6, 14, 4);
+        }
+
+        // Đầu phát Laser kim loại ở cửa vào/ra (giúp dễ căn mép hầm)
+        ctx.fillStyle = "#475569";
+        ctx.fillRect(t.x, t.gapY - 16, 8, 18);
+        ctx.fillRect(t.x + t.length - 8, t.gapY - 16, 8, 18);
+        ctx.fillRect(t.x, bottomY - 2, 8, 18);
+        ctx.fillRect(t.x + t.length - 8, bottomY - 2, 8, 18);
+        ctx.fillStyle = "#ef4444";
+        ctx.fillRect(t.x + 2, t.gapY - 2, 4, 4);
+        ctx.fillRect(t.x + t.length - 6, t.gapY - 2, 4, 4);
+        ctx.fillRect(t.x + 2, bottomY - 2, 4, 4);
+        ctx.fillRect(t.x + t.length - 6, bottomY - 2, 4, 4);
+
+        ctx.restore();
+      }
+
+      for (const ring of tunnelRings) {
+        if (ring.collected) continue;
+        ctx.save();
+        ctx.translate(ring.x, ring.y);
+
+        ctx.strokeStyle = "rgba(6, 182, 212, 0.45)";
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.arc(0, 0, ring.radius + 3, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = "#22d3ee";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, ring.radius, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(0, 0, 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        const rot = worldTime * 0.1;
+        ctx.fillStyle = "#a5f3fc";
+        ctx.beginPath();
+        ctx.arc(Math.cos(rot) * ring.radius, Math.sin(rot) * ring.radius, 2.5, 0, Math.PI * 2);
+        ctx.arc(Math.cos(rot + Math.PI) * ring.radius, Math.sin(rot + Math.PI) * ring.radius, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+    }
+
+    function drawGusts() {
+      for (const g of gusts) {
+        ctx.save();
+        const isUp = g.dir === "up";
+        const color = isUp ? "#22c55e" : "#f97316";
+
+        ctx.fillStyle = isUp ? "rgba(34, 197, 94, 0.08)" : "rgba(249, 115, 22, 0.08)";
+        ctx.fillRect(g.x, 0, g.width, groundY);
+
+        ctx.strokeStyle = isUp ? "rgba(34, 197, 94, 0.35)" : "rgba(249, 115, 22, 0.35)";
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([6, 8]);
+        ctx.strokeRect(g.x, 0, g.width, groundY);
+        ctx.setLineDash([]);
+
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2.2;
+        ctx.lineCap = "round";
+        const arrowSpacing = 64;
+        const offset = ((worldTime * 2.5) % arrowSpacing) * (isUp ? -1 : 1);
+
+        for (let y = 30; y < groundY - 20; y += arrowSpacing) {
+          const arrowY = (y + offset + groundY) % groundY;
+          const cx = g.x + g.width / 2;
+          ctx.beginPath();
+          if (isUp) {
+            ctx.moveTo(cx - 10, arrowY + 6);
+            ctx.lineTo(cx, arrowY - 6);
+            ctx.lineTo(cx + 10, arrowY + 6);
+          } else {
+            ctx.moveTo(cx - 10, arrowY - 6);
+            ctx.lineTo(cx, arrowY + 6);
+            ctx.lineTo(cx + 10, arrowY - 6);
+          }
+          ctx.stroke();
+        }
+
+        const labelX = Math.round(g.x + g.width / 2);
+        const labelW = 62;
+        const labelH = 18;
+        const labelY = groundY - 35;
+        ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+        roundedRect(labelX - labelW / 2, labelY, labelW, labelH, 6);
+        ctx.fill();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        ctx.fillStyle = color;
+        ctx.font = "bold 9.5px Arial";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(isUp ? "▲ LÊN" : "▼ XUỐNG", labelX, labelY + labelH / 2);
+
+        ctx.restore();
+      }
+    }
+
+    function drawBossHUD() {
+      if (!boss) return;
+
+      const barW = 280;
+      const barH = 14;
+      const barX = Math.round(W / 2 - barW / 2);
+      const barY = 74;
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "alphabetic";
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "bold 13px Arial";
+      ctx.fillText(boss.name + "  •  VÒNG " + boss.round, W / 2, barY - 5);
+
+      ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+      roundedRect(barX - 2, barY - 2, barW + 4, barH + 4, 8);
+      ctx.fill();
+
+      const hpPct = Math.max(0, Math.min(1, boss.hp / boss.maxHp));
+      if (hpPct > 0) {
+        const typeIndex = (boss.round - 1) % BOSS_TYPES.length;
+        const bossColor = BOSS_TYPES[typeIndex]?.color || "#38bdf8";
+        ctx.fillStyle = bossColor;
+        roundedRect(barX, barY, barW * hpPct, barH, 6);
+        ctx.fill();
+      }
+
+      ctx.strokeStyle = "#ffffff66";
+      ctx.lineWidth = 1.5;
+      roundedRect(barX, barY, barW, barH, 6);
+      ctx.stroke();
+
+      ctx.font = "bold 10px Arial";
+      ctx.fillStyle = "#ffffff";
+      ctx.textBaseline = "middle";
+      ctx.fillText(Math.max(0, Math.ceil(boss.hp)) + " / " + boss.maxHp, W / 2, barY + barH / 2);
+
+      // Thanh Nộ (Graze / Overdrive)
+      const rageW = 200;
+      const rageH = 6;
+      const rageX = Math.round(W / 2 - rageW / 2);
+      const rageY = 95;
+
+      ctx.fillStyle = "rgba(15, 23, 42, 0.75)";
+      roundedRect(rageX - 1, rageY - 1, rageW + 2, rageH + 2, 4);
+      ctx.fill();
+
+      if (overdriveTimer > 0) {
+        const odPct = Math.max(0, Math.min(1, overdriveTimer / 240));
+        ctx.fillStyle = "#38bdf8";
+        roundedRect(rageX, rageY, rageW * odPct, rageH, 3);
+        ctx.fill();
+      } else {
+        const ragePct = Math.max(0, Math.min(1, bossRage / 100));
+        if (ragePct > 0) {
+          ctx.fillStyle = "#f59e0b";
+          roundedRect(rageX, rageY, rageW * ragePct, rageH, 3);
+          ctx.fill();
+        }
+      }
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.3)";
+      ctx.lineWidth = 1;
+      roundedRect(rageX, rageY, rageW, rageH, 3);
+      ctx.stroke();
+
+      ctx.textAlign = "left";
+      ctx.font = "bold 12px Arial";
+      ctx.fillStyle = "#fde047";
+      ctx.fillText("HẠ BOSS: " + score, 18, 84);
+
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#cbd5e1";
+      ctx.fillText("CẤP ĐỘ: " + getLevel().name, W - 18, 84);
+    }
+
+    function update(dt) {
+      worldTime += dt;
+      updateAmbient(dt);
+
+      if (rogueRestartLock > 0) {
+        rogueRestartLock = Math.max(0, rogueRestartLock - dt);
+      }
+
+      if (state === "rogueDraft" && rogueInputLock > 0) {
+        rogueInputLock = Math.max(0, rogueInputLock - dt);
+      }
+
+      if (screenShake > 0) screenShake = Math.max(0, screenShake - 0.8 * dt);
+      if (portalFlash > 0) portalFlash = Math.max(0, portalFlash - 0.045 * dt);
+      if (transformFlash > 0) transformFlash = Math.max(0, transformFlash - (1 / 15) * dt);
+      if (flapPulse > 0) flapPulse = Math.max(0, flapPulse - 0.06 * dt);
+      if (unlockBanner) {
+        unlockBanner.timer -= dt;
+        if (unlockBanner.timer <= 0) unlockBanner = null;
+      }
+
+      if (state === "menu" && equippedSkin === "pixelOverlord") {
+        pixelEraTimer += dt;
+        if (pixelEraTimer >= 180) {
+          pixelEraTimer = 0;
+          const nextIdx = (PIXEL_ERAS.indexOf(skinForms.pixelOverlord) + 1) % PIXEL_ERAS.length;
+          skinForms.pixelOverlord = PIXEL_ERAS[nextIdx];
+        }
+      } else if (state === "shop") {
+        const regularPages = getRegularShopPages();
+        if (shopPage >= regularPages && specialSkins[shopPage - regularPages] === "pixelOverlord") {
+          pixelEraTimer += dt;
+          if (pixelEraTimer >= 180) {
+            pixelEraTimer = 0;
+            const nextIdx = (PIXEL_ERAS.indexOf(skinForms.pixelOverlord) + 1) % PIXEL_ERAS.length;
+            skinForms.pixelOverlord = PIXEL_ERAS[nextIdx];
+          }
+        }
+      }
+
+      if (state === "ready") {
+        bird.y = 310 + Math.sin(worldTime * 0.08) * 7;
+        bird.rotation = 0;
+        groundOffset = (groundOffset + 1.2 * dt) % 48;
+        return;
+      }
+
+      if (state === "dying") {
+        if (hitStopTimer > 0) {
+          hitStopTimer = Math.max(0, hitStopTimer - dt);
+          deathFlash = Math.max(0, deathFlash - 0.14 * dt);
+          return;
+        }
+
+        deathFlash = Math.max(0, deathFlash - 0.12 * dt);
+
+        if (deathBird) {
+          if (deathBird.mode === "bounce") {
+            deathBird.x += deathBird.vx * dt;
+            deathBird.vy += 0.28 * dt;
+            deathBird.y += deathBird.vy * dt;
+            deathBird.rot += deathBird.rotSpeed * dt;
+            deathBird.alpha = Math.max(0, deathBird.alpha - 0.045 * dt);
+          } else if (deathBird.mode === "vaporize") {
+            deathBird.x += deathBird.vx * dt;
+            deathBird.alpha = Math.max(0, deathBird.alpha - 0.14 * dt);
+          }
+        }
+
+        deathTimer -= dt;
+        if (deathTimer <= 0) {
+          deathBird = null;
+          state = "over";
+        }
+      }
+
+      const activeSkin = skins[equippedSkin];
+
+      if (state === "playing") {
+        effectTimer += dt;
+        const interval =
+          activeSkin.tier >= 8 ? 1.5 :
+          activeSkin.tier >= 6 ? 1.8 :
+          activeSkin.tier >= 4 ? 2.1 :
+          activeSkin.tier >= 2 ? 2.6 :
+          activeSkin.tier >= 1 ? 3.2 : 5.5;
+
+        if (effectTimer >= interval) {
+          effectTimer = 0;
+          emitSkinTrailParticle(activeSkin);
+        }
+
+        if (equippedSkin === "pixelOverlord") {
+          pixelEraTimer += dt;
+          if (pixelEraTimer >= 480) {
+            pixelEraTimer = 0;
+            const nextIdx = (PIXEL_ERAS.indexOf(skinForms.pixelOverlord) + 1) % PIXEL_ERAS.length;
+            skinForms.pixelOverlord = PIXEL_ERAS[nextIdx];
+            saveSkinForms();
+            screenShake = 5;
+            transformFlash = 0.7;
+            const eraCfg = PIXEL_ERA_CONFIG[skinForms.pixelOverlord];
+            transformFlashColor = eraCfg.body1;
+
+            particles.push({
+              x: bird.x, y: bird.y, vx: 0, vy: 0,
+              life: 22, maxLife: 22, color: eraCfg.body1, kind: "pixelShockwave", size: 16
+            });
+            const pColors = [eraCfg.body1, eraCfg.body2];
+            for (let i = 0; i < 12; i++) {
+              const a = (i / 12) * Math.PI * 2;
+              const spd = 2.0 + Math.random() * 2.0;
+              particles.push({
+                x: bird.x, y: bird.y,
+                vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
+                life: 24 + Math.random() * 10, maxLife: 34,
+                color: pColors[i % pColors.length],
+                kind: "pixel", size: 4
+              });
+            }
+            floatingTexts.push({
+              x: bird.x, y: bird.y - 25,
+              text: eraCfg.text,
+              color: eraCfg.body1,
+              life: 55, maxLife: 55, vy: -1.2
+            });
+          }
+        }
+
+        if (activeSkin.afterimage) {
+          afterimageTimer += dt;
+          if (afterimageTimer >= 4.0) {
+            afterimageTimer = 0;
+            let aiColor = activeSkin.afterimage;
+            if (equippedSkin === "immortalPhoenix") {
+              aiColor = phoenixForm === "azure" ? "#38bdf8" : "#ea580c";
+            } else if (equippedSkin === "symbioteWeaver") {
+              aiColor = skinForms.symbioteWeaver === "venom" ? "#581c87" : "#dc2626";
+            } else if (equippedSkin === "bladeSovereign") {
+              aiColor = skinForms.bladeSovereign === "abyssal" ? "#b91c1c" : "#eab308";
+            } else if (equippedSkin === "pixelOverlord") {
+              const curEra = skinForms.pixelOverlord || "8bit";
+              aiColor = PIXEL_ERA_CONFIG[curEra]?.afterimage || "#8bac0f";
+            }
+            afterimages.push({
+              x: bird.x,
+              y: bird.y,
+              rotation: bird.rotation,
+              life: 16,
+              maxLife: 16,
+              color: aiColor,
+              skinId: equippedSkin
+            });
+          }
+        }
+      }
+
+      const speedForTrail = state === "playing" ? currentPipeSpeed() : 1.2;
+      for (const ai of afterimages) {
+        ai.x -= speedForTrail * 0.8 * dt;
+        ai.life -= dt;
+      }
+      afterimages = afterimages.filter(ai => ai.life > 0);
+      if (afterimages.length > 20) {
+        afterimages.splice(0, afterimages.length - 20);
+      }
+
+      for (const particle of particles) {
+        if (particle.gravity) {
+          particle.vy = (particle.vy || 0) + particle.gravity * dt;
+        }
+        if (particle.rotSpeed) {
+          particle.rot = (particle.rot || 0) + particle.rotSpeed * dt;
+        }
+
+        if (particle.kind === "shockwave" || particle.kind === "timeRing" || particle.kind === "pixelShockwave") {
+          particle.size += 3.5 * dt;
+        } else if (particle.kind === "implosion") {
+          particle.size = Math.max(2, particle.size - 2.3 * dt);
+        } else if (particle.kind === "phoenixWingBurst" || particle.kind === "webBurst" || particle.kind === "symbioteLash") {
+          particle.x += particle.vx * dt;
+          particle.size += 0.04 * dt;
+        } else if (particle.kind === "bladeCross") {
+          particle.x += particle.vx * dt;
+          particle.size += 0.5 * dt;
+        } else {
+          particle.x += particle.vx * dt;
+          particle.y += particle.vy * dt;
+        }
+        particle.life -= dt;
+      }
+      particles = particles.filter(particle => particle.life > 0);
+      const maxParticles = (state === "dying") ? 220 : 160;
+      if (particles.length > maxParticles) {
+        particles.splice(0, particles.length - maxParticles);
+      }
+
+      for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y += ft.vy * dt;
+        ft.life -= dt;
+        if (ft.life <= 0) floatingTexts.splice(i, 1);
+      }
+
+      const mapMech = window.RogueCore.isMapMechanicActive(selectedMode);
+      if (mapMech && state === "playing" && selectedMap === "clockworkRealm") {
+        rewindSampleTimer += dt;
+        if (rewindSampleTimer >= 2) {
+          rewindSampleTimer = 0;
+          rewindHistory.push({ y: bird.y, velocity: bird.velocity, rotation: bird.rotation });
+          if (rewindHistory.length > 50) rewindHistory.shift();
+        }
+      }
+
+      if (state === "menu" || state === "shop") {
+        bird.y = 310 + Math.sin(worldTime * 0.07) * 8;
+        if (state === "menu") {
+          bird.x += 1.6 * dt;
+          if (bird.x > W + 40) bird.x = -40;
+        }
+        groundOffset = (groundOffset + 1.2 * dt) % 48;
+        return;
+      }
+
+      if (state !== "playing") return;
+
+      if (shieldInvuln > 0) shieldInvuln -= dt;
+      if (magnetTimer > 0) magnetTimer -= dt;
+      if (hyperTimer > 0) hyperTimer -= dt;
+      if (shrinkTimer > 0) shrinkTimer -= dt;
+      if (slowMoTimer > 0) slowMoTimer -= dt;
+
+      const speed = currentPipeSpeed();
+      const physics = currentPhysics();
+
+      if (bonusPhase === "portal") {
+        updatePortalPhase(dt, physics, speed);
+        return;
+      }
+
+      if (bonusPhase === "active") {
+        updateActiveBonus(dt, physics, speed);
+        return;
+      }
+
+      // ---- Chơi bình thường / Boss Raid / Vượt Hầm ----
+      const isSlowMo = selectedMap === "clockworkRealm" && slowMoTimer > 0 && window.RogueCore.isMapMechanicActive(selectedMode);
+      const simDt = isSlowMo ? dt * 0.55 : dt;
+      groundOffset = (groundOffset + speed * simDt) % 48;
+
+      // Cập nhật trạng thái nhấn giữ & vật lý bay / lướt (tapGlide)
+      if (isHoldingInput) {
+        holdDuration += dt;
+      }
+      const isGliding =
+        selectedMode === "tapGlide" &&
+        isHoldingInput &&
+        holdDuration >= GLIDE_HOLD_FRAMES;
+
+      if (mapMech && selectedMap === "cyberCity" && cyberWarpPipesLeft > 0) {
+        // Bỏ qua trọng lực để chim bay ngang ổn định tại độ cao hiện tại
+        bird.velocity = 0;
+        bird.rotation = 0;
+      } else if (isGliding) {
+        const inActiveGust = gusts.some(g => bird.x > g.x && bird.x < g.x + g.width);
+        if (!inActiveGust) {
+          // 1. Hãm nhanh đà vỗ cánh đi lên để vào trạng thái lướt phẳng ngay
+          if (bird.velocity < 0) {
+            bird.velocity *= Math.pow(0.68, simDt);
+            if (bird.velocity > -0.15) bird.velocity = 0;
+          } else {
+            // 2. Trọng lực siêu nhẹ & giới hạn rơi chậm giúp lướt xuyên hầm dài ổn định
+            bird.velocity += physics.gravity * 0.10 * simDt;
+            bird.velocity = Math.min(bird.velocity, 0.38);
+          }
+        }
+        bird.rotation += (0.04 - bird.rotation) * Math.min(1, 0.25 * simDt); // Nội suy góc nằm ngang êm
+        if (Math.random() < 0.55) {
+          particles.push({
+            x: bird.x - 12 - Math.random() * 8,
+            y: bird.y + (Math.random() - 0.5) * 16,
+            vx: -3.8 - Math.random() * 2,
+            vy: (Math.random() - 0.5) * 0.4,
+            life: 14 + Math.random() * 8,
+            maxLife: 22,
+            color: "#ffffffdd",
+            kind: "windStreak",
+            size: 1.5 + Math.random() * 0.8
+          });
+        }
+      } else {
+        // Vật lý rơi bình thường khi không lướt
+        bird.velocity += physics.gravity * simDt;
+        bird.velocity = Math.min(bird.velocity, physics.maxFallSpeed);
+        bird.rotation = Math.min(
+          0.85,
+          Math.max(-0.5, bird.velocity * 0.09)
+        );
+      }
+
+      bird.y += bird.velocity * simDt;
+      if (devMode) {
+        clampBirdToPlayArea();
+      }
+
+      if (selectedMode === "bossRaid") {
+        updateBossRaid(dt, physics, speed);
+      } else if (selectedMode === "tapGlide") {
+        updateTapGlide(dt, physics, speed);
+      } else {
+        // Classic & Roguelike mode: pipes, coins, updrafts, meteors, fish schools
+        const effRadius = getEffectiveBirdRadius();
+
+        if (selectedMode === "roguelike") {
+          if (rogueGoldRushTimer > 0) rogueGoldRushTimer = Math.max(0, rogueGoldRushTimer - dt);
+          if (rogueFreezeHazardTimer > 0) rogueFreezeHazardTimer = Math.max(0, rogueFreezeHazardTimer - dt);
+
+          if (getRogueLv("regenShield") > 0 && !rogueHasShield) {
+            rogueShieldTimer -= dt;
+            if (rogueShieldTimer <= 0) {
+              rogueHasShield = true;
+              rogueShieldTimer = getRogueLv("regenShield") >= 2 ? 720 : 1080;
+              screenShake = 4;
+              particles.push({
+                x: bird.x, y: bird.y, vx: 0, vy: 0,
+                life: 20, maxLife: 20, color: "#38bdf8", kind: "shockwave", size: 20
+              });
+              floatingTexts.push({
+                x: bird.x, y: bird.y - 20,
+                text: "🛡 HỒI KHIÊN", color: "#38bdf8", life: 42, maxLife: 42, vy: -1
+              });
+              triggerMythicFortressBurst();
+            }
+          }
+
+          if (getRogueLv("pipeBreaker") > 0) {
+            rogueBreakerTimer -= dt;
+            if (rogueBreakerTimer <= 0) {
+              let targetPipe = null;
+              let minDist = Infinity;
+              for (const p of pipes) {
+                if (!p.broken && p.x > bird.x + 20) {
+                  const d = p.x - bird.x;
+                  if (d < minDist) {
+                    minDist = d;
+                    targetPipe = p;
+                  }
+                }
+              }
+              if (targetPipe) {
+                spawnPipeBreakerProjectile(targetPipe);
+                rogueBreakerTimer = getRogueLv("pipeBreaker") >= 2 ? 390 : 600;
+              }
+            }
+          }
+
+          if (roguePhaseTimer > 0) {
+            roguePhaseTimer -= dt;
+            const ghostRate = getRogueLv("mythicPhantomSpeed") > 0 ? 0.75 : 0.28;
+            if (Math.random() < ghostRate) {
+              particles.push({
+                x: bird.x - 8 + Math.random() * 16,
+                y: bird.y - 8 + Math.random() * 16,
+                vx: -1.4, vy: (Math.random() - 0.5) * 0.8,
+                life: 14, maxLife: 14, color: getRogueLv("mythicPhantomSpeed") > 0 ? (Math.random() < 0.5 ? "#38bdf8" : "#c084fc") : "#c084fc", kind: "ghost", size: 3
+              });
+            }
+          }
+
+          // Luân Đao Hộ Thể gọt khe ống (tăng bán kính nếu có Bão Kiếm)
+          if (getRogueLv("sawbladeOrbit") > 0) {
+            const reachR = getRogueLv("mythicBladeStorm") > 0 ? 55 : 38;
+            for (const p of pipes) {
+              if (!p.broken && !p.shaved && p.x <= bird.x + reachR && p.x + pipeWidth >= bird.x - 15) {
+                p.shaved = true;
+                p.gap += 28;
+                p.gapY -= 14;
+                makeParticles(p.x, p.gapY, "#fb923c", "spark", 5);
+                makeParticles(p.x, p.gapY + p.gap, "#ffffff", "spark", 5);
+                makeParticles(p.x + pipeWidth, p.gapY, "#fb923c", "spark", 5);
+                makeParticles(p.x + pipeWidth, p.gapY + p.gap, "#ffffff", "spark", 5);
+                floatingTexts.push({
+                  x: p.x + pipeWidth / 2,
+                  y: p.gapY + p.gap / 2,
+                  text: "⚙️ GỌT KHE!",
+                  color: "#38bdf8",
+                  life: 40,
+                  maxLife: 40,
+                  vy: -1.0
+                });
+              }
+            }
+          }
+
+          // Phân Thân Vệ Sĩ & Quân Đoàn Ảnh Ảo hồi sinh & bám vị trí
+          if (rogueCloneRespawnTimer > 0) {
+            rogueCloneRespawnTimer -= dt;
+            if (rogueCloneRespawnTimer <= 0) {
+              rogueCloneAlive = true;
+              floatingTexts.push({ x: bird.x, y: bird.y - 25, text: "👥 PHÂN THÂN HỒI SINH!", color: "#38bdf8", life: 45, maxLife: 45, vy: -1.0 });
+            }
+          }
+          if (rogueClone2RespawnTimer > 0) {
+            rogueClone2RespawnTimer -= dt;
+            if (rogueClone2RespawnTimer <= 0) {
+              rogueClone2Alive = true;
+              floatingTexts.push({ x: bird.x, y: bird.y - 25, text: "👥 PHÂN THÂN 2 HỒI SINH!", color: "#38bdf8", life: 45, maxLife: 45, vy: -1.0 });
+            }
+          }
+          if (getRogueLv("mythicShadowLegion") > 0) {
+            const targetClone1Y = bird.y - 42;
+            const targetClone2Y = bird.y + 42;
+            rogueCloneY += (targetClone1Y - rogueCloneY) * 0.16 * dt;
+            rogueClone2Y += (targetClone2Y - rogueClone2Y) * 0.16 * dt;
+          } else if (getRogueLv("mirrorClone") > 0) {
+            const targetCloneY = bird.y < groundY * 0.5 ? bird.y + 42 : bird.y - 42;
+            rogueCloneY += (targetCloneY - rogueCloneY) * 0.14 * dt;
+          }
+
+          if (playerProjectiles.length > 0) {
+            updateRogueProjectiles(dt);
+            if (state !== "playing") return;
+          }
+        }
+        spawnDistance += speed * simDt;
+
+        // Quản lý Lướt Dữ Liệu Cyberpunk (cyberWarp) & Mất điện Cyberpunk
+        if (mapMech && selectedMap === "cyberCity") {
+          if (cyberWarpPipesLeft > 0) {
+            cyberWarpTimer -= dt;
+            if (cyberWarpTimer <= 0) {
+              cyberWarpPipesLeft = 0;
+              bird.velocity = -2.5;
+              shieldInvuln = 36;
+            }
+            if (Math.floor(worldTime) % 2 === 0) {
+              afterimages.push({
+                x: bird.x,
+                y: bird.y,
+                rotation: 0,
+                life: 14,
+                maxLife: 14,
+                color: Math.random() < 0.5 ? "#06b6d4" : "#ec4899",
+                isGlitch: true,
+                skinId: equippedSkin
+              });
+            }
+          }
+
+          blackoutCooldown -= dt;
+          if (blackoutCooldown <= 0) {
+            blackoutTimer = 150; // 2.5s @ 60fps
+            blackoutCooldown = 840 + Math.random() * 240; // 14–18s
+          }
+          if (blackoutTimer > 0) {
+            blackoutTimer -= dt;
+          }
+        }
+
+        if (spawnDistance >= getLevel().spacing) {
+          spawnDistance -= getLevel().spacing;
+          addPipe();
+        }
+
+        if (mapMech && selectedMap === "hell") {
+          updraftSpawnTimer -= dt;
+          if (updraftSpawnTimer <= 0) {
+            updraftSpawnTimer = 170 + Math.random() * 110;
+            updrafts.push({ x: W + 40, width: 56 });
+          }
+        }
+
+        // Trạm Không Gian: sinh Thiên Thạch có Safe-Corridor Check & tia laser cảnh báo 1.2s
+        if (mapMech && selectedMap === "spaceStation") {
+          meteorSpawnTimer -= dt;
+          if (meteorSpawnTimer <= 0) {
+            const warnTimer = 72;
+            const spawnX = W + 25;
+            const vx = -6.4;
+            const currentSpd = currentPipeSpeed();
+            const tTotal = warnTimer + (spawnX - bird.x) / Math.abs(vx);
+            const flightTimeAfterWarn = tTotal - warnTimer;
+
+            let chosenStartY = null;
+            let chosenVy = 2.3 + Math.random() * 1.1;
+
+            // Thử tối đa 5 lần chọn startY mới nằm ngoài vùng khe ống
+            for (let attempt = 0; attempt < 5; attempt++) {
+              const testVy = 2.3 + Math.random() * 1.1;
+              const testStartY = 40 + Math.random() * 170;
+              const yHit = testStartY + testVy * flightTimeAfterWarn;
+
+              let conflict = false;
+              for (const pipe of pipes) {
+                if (pipe.broken) continue;
+                const predPipeX = pipe.x - currentSpd * tTotal;
+                if (predPipeX >= bird.x - 90 && predPipeX <= bird.x + 90) {
+                  if (yHit >= pipe.gapY - 25 && yHit <= pipe.gapY + pipe.gap + 25) {
+                    conflict = true;
+                    break;
+                  }
+                }
+              }
+
+              if (!conflict) {
+                chosenStartY = testStartY;
+                chosenVy = testVy;
+                break;
+              }
+            }
+
+            if (chosenStartY === null) {
+              meteorSpawnTimer = 45; // Hoãn spawn để đợi khoảng trống giữa 2 trụ
+            } else {
+              meteorSpawnTimer = 260 + Math.random() * 160;
+              meteors.push(createMeteor(spawnX, chosenStartY, vx, chosenVy, warnTimer));
+            }
+          }
+        }
+
+        // Map Đáy Đại Dương: Đàn cá ngược chiều (không gây sát thương)
+        if (mapMech && selectedMap === "abyssalSea") {
+          fishSpawnTimer -= dt;
+          if (fishSpawnTimer <= 0 && fishWarnTimer <= 0) {
+            fishWarnY = 150 + Math.random() * (groundY - 300);
+            fishWarnTimer = 60; // 1.0s @ 60fps
+            const cfg = FISH_CONFIG[selectedLevel] || FISH_CONFIG.normal;
+            fishSpawnTimer = cfg.minSpawn + Math.random() * (cfg.maxSpawn - cfg.minSpawn);
+          }
+
+          if (fishWarnTimer > 0) {
+            fishWarnTimer -= dt;
+            // Cứ mỗi ~4 frame, sinh 1–2 hạt bubble dọc mép trái x: 4..26, y: fishWarnY ± 90 bay nhanh về phía phải (vx: 1.5..3.0)
+            if (Math.random() < 0.45) {
+              const count = 1 + (Math.random() < 0.5 ? 1 : 0);
+              for (let b = 0; b < count; b++) {
+                ambientParticles.push({
+                  x: 4 + Math.random() * 22,
+                  y: Math.max(20, Math.min(groundY - 20, fishWarnY + (Math.random() - 0.5) * 180)),
+                  vx: 1.5 + Math.random() * 1.5,
+                  vy: (Math.random() - 0.5) * 0.8,
+                  size: 2.0 + Math.random() * 2.5,
+                  life: 30 + Math.random() * 20,
+                  maxLife: 50,
+                  kind: "bubble"
+                });
+              }
+            }
+            if (fishWarnTimer <= 0) {
+              spawnFishSchool(fishWarnY);
+            }
+          }
+        }
+
+        // Cập nhật vị trí & ma sát đàn cá
+        for (const f of fishList) {
+          f.x += (f.vx + f.scatterVx) * dt;
+          f.baseY += f.scatterVy * dt;
+          f.baseY = Math.max(45, Math.min(groundY - 35, f.baseY));
+          f.y = f.baseY + Math.sin(worldTime * f.waveFreq + f.phase) * f.waveAmp;
+          const decay = Math.pow(0.90, dt);
+          f.scatterVx *= decay;
+          f.scatterVy *= decay;
+        }
+        fishList = fishList.filter(f => f.x <= W + 80);
+
+        if (mapMech) {
+          for (const u of updrafts) {
+            u.x -= speed * dt;
+            if (bird.x > u.x && bird.x < u.x + u.width) {
+              bird.velocity -= 0.38 * dt;
+            }
+          }
+          updrafts = updrafts.filter(u => u.x + u.width > -80);
+
+          // Vòng gió Thiên Đường
+          for (const ring of windRings) {
+            ring.x -= speed * dt;
+            if (!ring.used) {
+              const dist = Math.hypot(bird.x - ring.x, bird.y - ring.y);
+              if (dist < ring.radius + bird.radius) {
+                ring.used = true;
+                magnetTimer = 120;
+                makeParticles(ring.x, ring.y, "#9bf6ff", "star", 16);
+              }
+            }
+          }
+          windRings = windRings.filter(r => !r.used && r.x > -80);
+
+          // Cổng Gia Tốc Trạm Không Gian
+          for (const gate of hyperGates) {
+            gate.x -= speed * dt;
+            gate.y = gate.baseY + Math.sin(worldTime * 0.045 + gate.phase) * 34;
+            if (!gate.used) {
+              const dist = Math.hypot(bird.x - gate.x, bird.y - gate.y);
+              if (dist < gate.radius + bird.radius) {
+                gate.used = true;
+                const hSet = HYPER_SETTINGS[selectedLevel] || HYPER_SETTINGS.normal;
+                hyperTimer = hSet.timer;
+                makeParticles(gate.x, gate.y, "#22d3ee", "royal", 18);
+              }
+            }
+          }
+          hyperGates = hyperGates.filter(g => !g.used && g.x > -80);
+
+          // Cập nhật Thiên Thạch Trạm Không Gian
+          for (const m of meteors) {
+            if (m.warnTimer > 0) {
+              m.warnTimer -= dt;
+            } else {
+              m.x += m.vx * dt;
+              m.y += m.vy * dt;
+              m.rot += (m.rotSpeed || 0.04) * dt;
+
+              // Liên tục rải hạt ember và mảnh đá nhỏ phía sau trong lúc thiên thạch bay
+              if (Math.random() < 0.8) {
+                const backAngle = Math.atan2(-m.vy, -m.vx);
+                const spread = (Math.random() - 0.5) * 0.7;
+                const spd = 1.6 + Math.random() * 2.4;
+                particles.push({
+                  x: m.x + Math.cos(backAngle) * (m.radius * 0.75) + (Math.random() - 0.5) * 4,
+                  y: m.y + Math.sin(backAngle) * (m.radius * 0.75) + (Math.random() - 0.5) * 4,
+                  vx: Math.cos(backAngle + spread) * spd,
+                  vy: Math.sin(backAngle + spread) * spd,
+                  life: 16 + Math.random() * 10,
+                  maxLife: 26,
+                  color: Math.random() < 0.6 ? "#f97316" : (Math.random() < 0.5 ? "#fde047" : "#64748b"),
+                  kind: Math.random() < 0.35 ? "pixel" : "ember",
+                  size: 2.0 + Math.random() * 2.2
+                });
+              }
+
+              const dist = Math.hypot(bird.x - m.x, bird.y - m.y);
+              if (dist < effRadius + m.radius - 2) {
+                if (devMode || shieldInvuln > 0) {
+                  if (devMode) {
+                    m.destroyed = true;
+                    screenShake = 6;
+                    makeParticles(m.x, m.y, "#94a3b8", "pixel", 10);
+                  }
+                  continue;
+                }
+                if (selectedMode === "roguelike" && roguePhaseTimer > 0) {
+                  continue;
+                }
+                if (hyperTimer > 0) {
+                  m.destroyed = true;
+                  wallet += 2;
+                  saveCollection();
+                  screenShake = 8;
+                  makeParticles(m.x, m.y, "#94a3b8", "pixel", 14);
+                  makeParticles(m.x, m.y, "#22d3ee", "spark", 12);
+                  makeParticles(m.x, m.y, "#a5f3fc", "star", 8);
+                  particles.push({
+                    x: m.x, y: m.y, vx: 0, vy: 0,
+                    life: 20, maxLife: 20,
+                    color: "#22d3ee", kind: "shockwave", size: 16
+                  });
+                  continue;
+                }
+                if (selectedMode === "roguelike" && applyRogueSurvival("meteor", null)) {
+                  m.destroyed = true;
+                  continue;
+                }
+                endGame();
+                return;
+              }
+            }
+          }
+          meteors = meteors.filter(m => !m.destroyed && m.x > -80 && m.y < groundY + 30);
+        }
+
+        for (const pipe of pipes) {
+          pipe.x -= speed * simDt;
+
+          if (pipe.isMoving) {
+            if (rogueFreezeHazardTimer <= 0) {
+              const minGapY = 95;
+              const maxGapY = groundY - pipe.gap - 65;
+              const nextY =
+                pipe.baseGapY +
+                Math.sin(worldTime * pipe.moveSpeed + pipe.movePhase) * pipe.moveAmp;
+              pipe.gapY = Math.max(minGapY, Math.min(maxGapY, nextY));
+            }
+          }
+
+          if (pipe.isBreathing) {
+            const amp = selectedLevel === "easy" ? 18 : (selectedLevel === "hard" ? 32 : 26);
+            const offset = Math.sin(worldTime * 0.045 + pipe.breathPhase) * amp;
+            pipe.gap = pipe.baseGap + offset;
+            pipe.gapY = pipe.centerY - pipe.gap / 2;
+            pipe.isClosingNearMin = (offset < -amp * 0.5);
+          }
+
+          const overlapsX =
+            !pipe.broken &&
+            bird.x + effRadius > pipe.x &&
+            bird.x - effRadius < pipe.x + pipeWidth;
+
+          // Lướt Sát (GRAZE)
+          if (overlapsX && !pipe.broken && !pipe.rogueGrazed) {
+            const distTop = bird.y - effRadius - pipe.gapY;
+            const distBottom = (pipe.gapY + pipe.gap) - (bird.y + effRadius);
+            if (distTop >= 0 && distBottom >= 0 && (distTop < 20 || distBottom < 20)) {
+              pipe.rogueGrazed = true;
+              if (selectedMode === "roguelike" && getRogueLv("grazeCharge") > 0) {
+                wallet += 1;
+                saveCollection();
+                const lv = getRogueLv("grazeCharge");
+                const reduce = 120 * lv;
+                rogueShieldTimer = Math.max(0, rogueShieldTimer - reduce);
+                rogueBreakerTimer = Math.max(0, rogueBreakerTimer - reduce);
+                makeParticles(bird.x, bird.y, "#fde047", "spark", 6);
+                floatingTexts.push({
+                  x: bird.x,
+                  y: bird.y - 20,
+                  text: "✨ GRAZE!",
+                  color: "#fde047",
+                  life: 36,
+                  maxLife: 36,
+                  vy: -1.0
+                });
+
+                // Bão Kiếm Hộ Thể (Mythic Blade Storm)
+                if (getRogueLv("mythicBladeStorm") > 0) {
+                  rogueThrownBlades.push({ x: bird.x + 20, y: bird.y, vx: 12, radius: 10, rot: 0 });
+                  floatingTexts.push({
+                    x: bird.x,
+                    y: bird.y - 15,
+                    text: "🌀 PHÓNG ĐAO!",
+                    color: "#38bdf8",
+                    life: 30,
+                    maxLife: 30,
+                    vy: -1.0
+                  });
+                }
+              }
+            }
+          }
+
+          const hitsPipe =
+            overlapsX &&
+            (
+              bird.y - effRadius < pipe.gapY ||
+              bird.y + effRadius > pipe.gapY + pipe.gap
+            );
+
+          if (mapMech && selectedMap === "cyberCity" && cyberWarpPipesLeft > 0 && !pipe.cyberWarped && pipe.x + pipeWidth < bird.x) {
+            pipe.cyberWarped = true;
+            pipe.glitchTimer = 18;
+            cyberWarpPipesLeft--;
+            makeParticles(pipe.x + pipeWidth / 2, bird.y, Math.random() < 0.5 ? "#06b6d4" : "#ec4899", "pixel", 10);
+            floatingTexts.push({
+              x: bird.x,
+              y: bird.y - 20,
+              text: "⚡ DATA WARP!",
+              color: "#06b6d4",
+              life: 30,
+              maxLife: 30,
+              vy: -1.0
+            });
+            if (cyberWarpPipesLeft <= 0) {
+              cyberWarpTimer = 0;
+              bird.velocity = -2.5;
+              shieldInvuln = 36;
+            }
+          }
+
+          if (!pipe.scored && pipe.x + pipeWidth < bird.x) {
+            pipe.scored = true;
+            const prevScore = score;
+            let ptsEarned = 1;
+            if (selectedMode === "roguelike" && getRogueLv("doubleScore") > 0) {
+              ptsEarned = 2;
+            }
+            if (mapMech && selectedMap === "spaceStation" && hyperTimer > 0) {
+              ptsEarned += 1;
+              floatingTexts.push({
+                x: bird.x,
+                y: bird.y - 24,
+                text: "⚡ +" + ptsEarned + " ĐIỂM!",
+                color: "#22d3ee",
+                life: 32,
+                maxLife: 32,
+                vy: -1.0
+              });
+            }
+            score += ptsEarned;
+
+            if (selectedMode === "roguelike") {
+              if (pipe.isGold && !pipe.goldAwarded) {
+                pipe.goldAwarded = true;
+                wallet += 5;
+                saveCollection();
+                score += 2;
+                floatingTexts.push({
+                  x: pipe.x + pipeWidth / 2,
+                  y: pipe.gapY + pipe.gap / 2 - 25,
+                  text: "🏆 +5 XU!",
+                  color: "#fde047",
+                  life: 50,
+                  maxLife: 50,
+                  vy: -1.2
+                });
+                makeParticles(pipe.x + pipeWidth / 2, pipe.gapY + pipe.gap / 2, "#fde047", "star", 12);
+              }
+
+              if (roguePhaseTimer > 0 && getRogueLv("mythicPhantomSpeed") > 0) {
+                score += 2;
+                floatingTexts.push({
+                  x: bird.x,
+                  y: bird.y - 20,
+                  text: "⚡ x3 ĐIỂM!",
+                  color: "#38bdf8",
+                  life: 40,
+                  maxLife: 40,
+                  vy: -1.0
+                });
+              }
+
+              // Đế Vương Vận Mệnh (mythicMidasKing)
+              if (getRogueLv("mythicMidasKing") > 0 && Math.random() < 0.30) {
+                score += 3;
+                makeParticles(bird.x, bird.y, "#fde047", "star", 14);
+                const spawnX = pipe.x + pipeWidth / 2;
+                const spawnY = pipe.gapY + pipe.gap / 2;
+                for (let j = 0; j < 2; j++) {
+                  coins.push({
+                    x: spawnX + (j - 0.5) * 20,
+                    y: spawnY,
+                    radius: 13,
+                    phase: Math.random() * Math.PI * 2,
+                    isFire: false,
+                    isJackpot: true,
+                    autoPull: true
+                  });
+                }
+                floatingTexts.push({
+                  x: bird.x,
+                  y: bird.y - 30,
+                  text: "👑 BẠO KÍCH +3!",
+                  color: "#fde047",
+                  life: 48,
+                  maxLife: 48,
+                  vy: -1.2
+                });
+              }
+
+              roguePipesCleared++;
+              if (getRogueLv("phaseDash") > 0) {
+                roguePhaseCount++;
+                if (roguePhaseCount >= 4) {
+                  roguePhaseCount = 0;
+                  roguePhaseTimer = Math.min(240, roguePhaseTimer + 132);
+                  roguePhaseMaxTimer = Math.max(roguePhaseMaxTimer, roguePhaseTimer);
+                  floatingTexts.push({ x: bird.x, y: bird.y - 20, text: "👻 XUYÊN KHÔNG!", color: "#c084fc", life: 45, maxLife: 45, vy: -1 });
+                }
+              }
+
+              // PhaseDash Lv.2 gộp từ phaseExtend
+              if (getRogueLv("phaseDash") >= 2 && roguePhaseTimer > 0) {
+                roguePhaseTimer = Math.min(240, roguePhaseTimer + 36);
+                roguePhaseMaxTimer = Math.max(roguePhaseMaxTimer, roguePhaseTimer);
+                onRoguePipeDestroyed(pipe, true);
+                floatingTexts.push({
+                  x: bird.x,
+                  y: bird.y - 20,
+                  text: "🌌 +0.6s XUYÊN KHÔNG!",
+                  color: "#c084fc",
+                  life: 40,
+                  maxLife: 40,
+                  vy: -1.0
+                });
+              }
+
+              if (getRogueLv("midasTouch") > 0) {
+                rogueMidasCount++;
+                if (rogueMidasCount >= 5) {
+                  rogueMidasCount = 0;
+                  for (const c of coins) {
+                    c.isJackpot = true;
+                  }
+                  const forwardPipe = pipes.find(p => p.x > bird.x + 20 && !p.broken);
+                  if (forwardPipe) {
+                    forwardPipe.isMidasPipe = true;
+                  }
+                  particles.push({ x: bird.x, y: bird.y, vx: 0, vy: 0, life: 25, maxLife: 25, color: "#fde047", kind: "shockwave", size: 36 });
+                  floatingTexts.push({ x: bird.x, y: bird.y - 20, text: "👑 MIDAS HÓA VÀNG!", color: "#fde047", life: 50, maxLife: 50, vy: -1.2 });
+                }
+              }
+
+              syncHighScores(prevScore);
+
+              if (roguePipesCleared >= getRogueFloorTarget(rogueFloor)) {
+                roguePipesCleared = 0;
+                rogueFloor++;
+                if (getRogueLv("mythicPhoenixGod") > 0) {
+                  roguePhoenixReviveFloors++;
+                  if (roguePhoenixReviveFloors >= 2) {
+                    roguePhoenixReviveFloors = 0;
+                    if (!rogueHasRevive) {
+                      rogueHasRevive = true;
+                      floatingTexts.push({
+                        x: bird.x,
+                        y: bird.y - 25,
+                        text: "🔥 NẠP TÁI SINH!",
+                        color: "#f59e0b",
+                        life: 50,
+                        maxLife: 50,
+                        vy: -1.2
+                      });
+                    }
+                  }
+                }
+                openRogueDraft();
+                return;
+              }
+            }
+
+            if (selectedMode !== "roguelike") {
+              syncHighScores(prevScore);
+            }
+
+            if (
+              state === "playing" &&
+              selectedMode !== "roguelike" &&
+              bonusPhase === "none" &&
+              score >= nextBonusScore
+            ) {
+              startPortal();
+              return;
+            }
+          }
+
+          if (hitsPipe) {
+            if (mapMech && selectedMap === "cyberCity" && cyberWarpPipesLeft > 0) {
+              continue;
+            }
+            if (devMode) {
+              continue;
+            }
+            if (selectedMode === "roguelike") {
+              if (applyRogueSurvival("pipe", pipe)) {
+                if (state !== "playing") return;
+                continue;
+              }
+              endGame();
+              return;
+            }
+            if (shieldInvuln > 0) {
+              continue;
+            }
+            if (heavenShield) {
+              heavenShield = false;
+              shieldInvuln = 45;
+              pipe.broken = true;
+              makeParticles(bird.x, bird.y, "#fff3b0", "royal", 24);
+              continue;
+            }
+            if (selectedMap === "clockworkRealm" && rewindCharges > 0) {
+              rewindCharges = 0;
+              if (rewindHistory.length > 0) {
+                const safeState = rewindHistory[0];
+                bird.y = Math.max(bird.radius + 5, Math.min(groundY - bird.radius - 5, safeState.y));
+                bird.velocity = safeState.velocity || 0;
+                bird.rotation = safeState.rotation || 0;
+              }
+              pipe.broken = true;
+              shieldInvuln = 48;
+              screenShake = 10;
+              particles.push(
+                { x: bird.x, y: bird.y, vx: 0, vy: 0, life: 30, maxLife: 30, color: "#fbbf24", kind: "timeRing", size: 30 },
+                { x: bird.x, y: bird.y, vx: 0, vy: 0, life: 30, maxLife: 30, color: "#38bdf8", kind: "timeRing", size: 22 }
+              );
+              floatingTexts.push({ x: bird.x, y: bird.y - 20, text: "↺ REWIND!", color: "#fde047", life: 42, maxLife: 42, vy: -0.9 });
+              continue;
+            }
+            endGame();
+            return;
+          }
+        }
+
+        for (const coin of coins) {
+          if (coin.vx !== undefined) {
+            coin.x += coin.vx * simDt;
+            coin.vx *= 0.94;
+          }
+          if (coin.vy !== undefined) {
+            coin.y += coin.vy * simDt;
+            coin.vy *= 0.94;
+          }
+          coin.x -= speed * simDt;
+
+          if (coin.autoPull) {
+            const dx = bird.x - coin.x;
+            const dy = bird.y - coin.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist > 1) {
+              const pullSpd = 7.5 * simDt;
+              coin.x += (dx / dist) * pullSpd;
+              coin.y += (dy / dist) * pullSpd;
+            }
+          } else if (magnetTimer > 0 || (selectedMode === "roguelike" && (getRogueLv("megaMagnet") || 0) > 0)) {
+            const magRadius = (selectedMode === "roguelike" && (getRogueLv("megaMagnet") || 0) > 0
+              ? (getRogueLv("megaMagnet") >= 2 ? 145 : 95)
+              : 185);
+            const magSpeed = (selectedMode === "roguelike" && (getRogueLv("megaMagnet") || 0) > 0 ? 7.5 : 6.5);
+            const dx = bird.x - coin.x;
+            const dy = bird.y - coin.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist < magRadius && dist > 1) {
+              coin.x += (dx / dist) * magSpeed * simDt;
+              coin.y += (dy / dist) * magSpeed * simDt;
+            }
+          }
+
+          const distance = Math.hypot(bird.x - coin.x, bird.y - coin.y);
+
+          if (distance < effRadius + coin.radius) {
+            collectCoin(coin);
+          }
+        }
+
+        // Cập nhật Cầu Linh Hồn (ghostTrail) — Vỡ khi chạm thân trên/dưới của trụ
+        if (selectedMode === "roguelike") {
+          for (let i = rogueGhostOrbs.length - 1; i >= 0; i--) {
+            const orb = rogueGhostOrbs[i];
+            orb.life -= simDt;
+            orb.x -= speed * 0.35 * simDt;
+            let popped = false;
+            for (const p of pipes) {
+              if (p.broken) continue;
+              if (orb.x >= p.x && orb.x <= p.x + pipeWidth) {
+                if (orb.y < p.gapY || orb.y > p.gapY + p.gap) {
+                  popped = true;
+                  const addCoins = getRogueLv("ghostTrail") >= 2 ? 2 : 1;
+                  wallet += addCoins;
+                  saveCollection();
+                  makeParticles(orb.x, orb.y, "#34d399", "spark", 6);
+                  floatingTexts.push({
+                    x: orb.x,
+                    y: orb.y - 12,
+                    text: "+" + addCoins + " XU",
+                    color: "#34d399",
+                    life: 40,
+                    maxLife: 40,
+                    vy: -0.8
+                  });
+                  break;
+                }
+              }
+            }
+            if (popped || orb.life <= 0 || orb.x < -40) {
+              rogueGhostOrbs.splice(i, 1);
+            }
+          }
+
+          // Cập nhật Lưỡi Cưa Phóng (mythicBladeStorm)
+          for (let i = rogueThrownBlades.length - 1; i >= 0; i--) {
+            const blade = rogueThrownBlades[i];
+            blade.x += blade.vx * simDt;
+            blade.rot = (blade.rot || 0) + 0.3 * simDt;
+            let hitPipe = false;
+            for (const pipe of pipes) {
+              if (!pipe.broken && blade.x >= pipe.x && blade.x <= pipe.x + pipeWidth + 20) {
+                hitPipe = true;
+                onRoguePipeDestroyed(pipe, true);
+                makeParticles(pipe.x + pipeWidth / 2, blade.y, "#38bdf8", "spark", 14);
+                break;
+              }
+            }
+            if (hitPipe || blade.x > W + 60) {
+              rogueThrownBlades.splice(i, 1);
+            }
+            if (state !== "playing") return;
+          }
+        }
+
+        // Cập nhật Cổng Dữ Liệu Dịch Chuyển (Cyberpunk)
+        if (mapMech && selectedMap === "cyberCity") {
+          for (let i = warpGates.length - 1; i >= 0; i--) {
+            const gate = warpGates[i];
+            gate.x -= speed * simDt;
+            const dist = Math.hypot(bird.x - gate.x, bird.y - gate.y);
+            if (dist < effRadius + gate.radius) {
+              warpGates.splice(i, 1);
+              cyberWarpPipesLeft = 3;
+              cyberWarpTimer = 75; // 1.25s dự phòng
+              shieldInvuln = 30; // bất tử đệm sau khi hết lướt
+              screenShake = 8;
+              transformFlashColor = "#06b6d4";
+              transformFlash = 15;
+              makeParticles(gate.x, gate.y, "#06b6d4", "pixel", 14);
+              makeParticles(gate.x, gate.y, "#ec4899", "pixel", 8);
+              floatingTexts.push({
+                x: bird.x,
+                y: bird.y - 25,
+                text: "⚡ DATA WARP x3!",
+                color: "#06b6d4",
+                life: 45,
+                maxLife: 45,
+                vy: -1.2
+              });
+            }
+          }
+          warpGates = warpGates.filter(g => g.x > -80);
+        }
+
+        // Cập nhật Trái Cây Phép Thuật (Rừng Ma Thuật)
+        if (mapMech && selectedMap === "mysticForest") {
+          for (let i = magicFruits.length - 1; i >= 0; i--) {
+            const fruit = magicFruits[i];
+            fruit.x -= speed * simDt;
+            const dist = Math.hypot(bird.x - fruit.x, bird.y - fruit.y);
+            if (dist < effRadius + fruit.radius) {
+              magicFruits.splice(i, 1);
+              shrinkTimer = 240; // 4.0s @ 60fps
+              makeParticles(fruit.x, fruit.y, "#10b981", "leaf", 10);
+              makeParticles(fruit.x, fruit.y, "#fde047", "star", 8);
+            }
+          }
+          magicFruits = magicFruits.filter(f => f.x > -80);
+        }
+
+        // Cập nhật Vùng Thời Gian Slow-Mo (Thời Không)
+        if (mapMech && selectedMap === "clockworkRealm") {
+          for (let i = timeBubbles.length - 1; i >= 0; i--) {
+            const bubble = timeBubbles[i];
+            bubble.x -= speed * simDt;
+            const dist = Math.hypot(bird.x - bubble.x, bird.y - bubble.y);
+            if (dist < effRadius + bubble.radius) {
+              timeBubbles.splice(i, 1);
+              slowMoTimer = 180; // 3.0s thực tế
+              rewindBubbleCount++;
+              if (rewindBubbleCount >= 3) {
+                rewindCharges = 1;
+                rewindBubbleCount = 0;
+              }
+              particles.push({
+                x: bubble.x, y: bubble.y, vx: 0, vy: 0,
+                life: 25, maxLife: 25,
+                color: "#38bdf8", kind: "timeRing", size: 24
+              });
+              makeParticles(bubble.x, bubble.y, "#38bdf8", "spark", 10);
+            }
+          }
+          timeBubbles = timeBubbles.filter(b => b.x > -80);
+        }
+
+        // Cập nhật Nấm Đàn Hồi (Rừng Ma Thuật)
+        if (mapMech && selectedMap === "mysticForest") {
+          for (let i = bounceCaps.length - 1; i >= 0; i--) {
+            const cap = bounceCaps[i];
+            cap.x -= speed * simDt;
+            if (cap.squish > 0) cap.squish = Math.max(0, cap.squish - 0.05 * dt);
+            if (!cap.bounced && bird.velocity >= 0) {
+              const dist = Math.hypot(bird.x - cap.x, bird.y - cap.y);
+              if (dist < effRadius + cap.radius) {
+                bird.velocity = -Math.abs(physics.flapStrength) * 1.15;
+                cap.bounced = true;
+                cap.squish = 1.0;
+                wallet += 2;
+                saveCollection();
+                for (let k = 0; k < 12; k++) {
+                  particles.push({
+                    x: cap.x + (Math.random() - 0.5) * 20,
+                    y: cap.y - 5,
+                    vx: (Math.random() - 0.5) * 3,
+                    vy: -1.5 - Math.random() * 2.5,
+                    life: 20 + Math.random() * 10,
+                    maxLife: 30,
+                    color: Math.random() < 0.5 ? "#8b5cf6" : "#2dd4bf",
+                    kind: "spark",
+                    size: 2
+                  });
+                }
+                floatingTexts.push({ x: cap.x, y: cap.y - 20, text: "+2 XU", color: "#a7f3d0", life: 42, maxLife: 42, vy: -0.9 });
+              }
+            }
+          }
+          bounceCaps = bounceCaps.filter(c => c.x > -80);
+        }
+
+        // Cập nhật Con Lắc Hoàng Kim (Thời Không)
+        if (mapMech && selectedMap === "clockworkRealm") {
+          for (let i = pendulums.length - 1; i >= 0; i--) {
+            const p = pendulums[i];
+            p.anchorX -= speed * simDt;
+            if (rogueFreezeHazardTimer <= 0) {
+              p.phase += 0.045 * simDt;
+            }
+            const ang = Math.sin(p.phase) * 0.65;
+            const bobX = p.anchorX + Math.sin(ang) * p.len;
+            const bobY = p.anchorY === 0 ? p.anchorY + Math.cos(ang) * p.len : p.anchorY - Math.cos(ang) * p.len;
+
+            if (!p.broken && Math.hypot(bird.x - bobX, bird.y - bobY) < effRadius + p.bobRadius) {
+              if (devMode || shieldInvuln > 0) {
+                // bỏ qua
+              } else if (selectedMode === "roguelike") {
+                if (roguePhaseTimer > 0) {
+                  // bỏ qua
+                } else if (applyRogueSurvival("pendulum", null)) {
+                  p.broken = true;
+                } else {
+                  endGame();
+                  return;
+                }
+              } else if (heavenShield) {
+                heavenShield = false;
+                shieldInvuln = 45;
+                p.broken = true;
+                makeParticles(bird.x, bird.y, "#fff3b0", "royal", 24);
+              } else if (rewindCharges > 0) {
+                rewindCharges = 0;
+                if (rewindHistory.length > 0) {
+                  const safeState = rewindHistory[0];
+                  bird.y = Math.max(bird.radius + 5, Math.min(groundY - bird.radius - 5, safeState.y));
+                  bird.velocity = safeState.velocity || 0;
+                  bird.rotation = safeState.rotation || 0;
+                }
+                p.broken = true;
+                shieldInvuln = 48;
+                screenShake = 10;
+                particles.push(
+                  { x: bird.x, y: bird.y, vx: 0, vy: 0, life: 30, maxLife: 30, color: "#fbbf24", kind: "timeRing", size: 30 },
+                  { x: bird.x, y: bird.y, vx: 0, vy: 0, life: 30, maxLife: 30, color: "#38bdf8", kind: "timeRing", size: 22 }
+                );
+                floatingTexts.push({ x: bird.x, y: bird.y - 20, text: "↺ REWIND!", color: "#fde047", life: 42, maxLife: 42, vy: -0.9 });
+              } else {
+                endGame();
+                return;
+              }
+            }
+          }
+          pendulums = pendulums.filter(p => !p.broken && p.anchorX > -150);
+        }
+
+        pipes = pipes.filter(pipe => !pipe.broken && pipe.x + pipeWidth > -80);
+        coins = coins.filter(coin => !coin.collected && coin.x > -80);
+      }
+
+      const bRadius = getEffectiveBirdRadius();
+
+      if (
+        bird.y - bRadius < 0 ||
+        bird.y + bRadius > groundY
+      ) {
+        if (devMode) {
+          clampBirdToPlayArea();
+        } else if (selectedMode === "roguelike") {
+          if (!applyRogueSurvival("boundary", null)) {
+            endGame();
+          }
+        } else if (shieldInvuln > 0) {
+          clampBirdToPlayArea();
+          if (bird.y + bRadius > groundY) bird.velocity = -3;
+        } else {
+          endGame();
+        }
+      }
+    }
+
+    function clampBirdToPlayArea() {
+      const r = getEffectiveBirdRadius();
+      if (bird.y - r < 0) {
+        bird.y = r;
+        if (bird.velocity < 0) bird.velocity = 0;
+      } else if (bird.y + r > groundY) {
+        bird.y = groundY - r;
+        if (bird.velocity > 0) bird.velocity = 0;
+      }
+    }
+
+    function emitDeathBurst(x, y, count, cfg, cause = "impact", meta = {}) {
+      const isProp = cfg.isProp || cfg.kind === "prop";
+      const colors = Array.isArray(cfg.color) ? cfg.color : (cfg.colors || [cfg.color || "#ffffff"]);
+
+      for (let i = 0; i < count; i++) {
+        const c = colors[i % colors.length];
+        let vx, vy, gravity, rotSpeed, rot;
+
+        if (isProp) {
+          vx = (Math.random() - 0.5) * 4.0;
+          if (cause === "bossLaser") vx -= 4.8;
+          else if (cause === "bossBullet") vx += (meta.vx || -4) * 0.4;
+          vy = -4.5 - Math.random() * 2.0; // -4.5 .. -6.5
+          gravity = cfg.gravity !== undefined ? cfg.gravity : 0.22;
+          rotSpeed = (Math.random() > 0.5 ? 1 : -1) * (0.12 + Math.random() * 0.18);
+          rot = Math.random() * Math.PI * 2;
+        } else {
+          let angle, spd;
+          const baseSpd = cfg.speed || 2.4;
+          if (cause === "bossBullet") {
+            const bAng = Math.atan2(meta.vy || 0, meta.vx || -4);
+            const isInCone = Math.random() < 0.7;
+            angle = isInCone ? (bAng + (Math.random() - 0.5) * 1.3) : (Math.random() * Math.PI * 2);
+            spd = (0.8 + Math.random() * baseSpd) * (isInCone ? 1.45 : 1.0);
+          } else {
+            angle = Math.random() * Math.PI * 2;
+            spd = 0.8 + Math.random() * baseSpd;
+          }
+
+          vx = Math.cos(angle) * spd;
+          vy = Math.sin(angle) * spd;
+
+          if (cause === "bossLaser") {
+            vx -= 4.8;
+          }
+
+          gravity = cfg.gravity || 0;
+          rotSpeed = cfg.rotSpeed || (Math.random() - 0.5) * 0.2;
+          rot = Math.random() * Math.PI * 2;
+        }
+
+        particles.push({
+          x: x + (cfg.offsetX || 0),
+          y: y + (cfg.offsetY || 0),
+          vx,
+          vy,
+          gravity,
+          rot,
+          rotSpeed,
+          life: cfg.life || (24 + Math.random() * 18),
+          maxLife: cfg.maxLife || 42,
+          color: c,
+          subColor: cfg.subColor,
+          kind: cfg.kind || "spark",
+          subKind: cfg.subKind,
+          text: cfg.text,
+          size: cfg.size || (2.5 + Math.random() * 3.5),
+          length: cfg.length
+        });
+      }
+    }
+
+    function spawnSkinDeathEffect(skinId, cause = "impact", meta = {}) {
+      const sk = skins[skinId] || skins.classic;
+      const bx = bird.x;
+      const by = bird.y;
+
+      // Boss Laser: sinh ngay 20 hạt vaporStreak bay ngang sang trái
+      if (cause === "bossLaser") {
+        const laserColors = [sk.body1 || "#fde047", sk.body2 || "#f59e0b", sk.particle || "#ffffff"];
+        for (let i = 0; i < 20; i++) {
+          particles.push({
+            x: bx + (Math.random() - 0.5) * 16,
+            y: by + (Math.random() - 0.5) * 20,
+            vx: -8.5 - Math.random() * 6.0, // -8.5 .. -14.5
+            vy: (Math.random() - 0.5) * 1.4,
+            life: 18 + Math.random() * 12,
+            maxLife: 30,
+            color: laserColors[i % laserColors.length],
+            kind: "vaporStreak",
+            size: 1.5 + Math.random() * 1.2,
+            length: 18 + Math.random() * 16 // 18 .. 34
+          });
+        }
+      } else if (cause === "impact") {
+        if (skinId !== "phantom") {
+          particles.push({
+            x: bx, y: by, vx: 0, vy: 0,
+            life: 20, maxLife: 20,
+            color: "#ffffff", kind: "shockwave", size: 10
+          });
+        }
+      } else if (cause === "bossBullet") {
+        particles.push({
+          x: bx, y: by, vx: 0, vy: 0,
+          life: 20, maxLife: 20,
+          color: meta.color || "#ef4444", kind: "shockwave", size: 10
+        });
+      }
+
+      // Nhóm Cơ bản & Phổ thông
+      if (skinId === "classic") {
+        emitDeathBurst(bx, by, 14, { kind: "feather", colors: ["#fff36b", "#ffffff"], gravity: 0.05, size: 4 }, cause, meta);
+        emitDeathBurst(bx, by, 6, { kind: "spark", color: "#fde047", size: 3.5 }, cause, meta);
+      } else if (skinId === "ocean") {
+        emitDeathBurst(bx, by, 16, { kind: "bubble", colors: ["#38bdf8", "#e0f2fe"], size: 3.5 }, cause, meta);
+        emitDeathBurst(bx, by, 8, { kind: "spark", color: "#7dd3fc", size: 3 }, cause, meta);
+      } else if (skinId === "emerald") {
+        emitDeathBurst(bx, by, 10, { kind: "debris", color: "#10b981", gravity: 0.14, size: 4 }, cause, meta);
+        emitDeathBurst(bx, by, 10, { kind: "leaf", color: "#6effb2", size: 3.5 }, cause, meta);
+      } else if (skinId === "sunset") {
+        emitDeathBurst(bx, by, 14, { kind: "ember", colors: ["#f97316", "#ef4444"], size: 3 }, cause, meta);
+        emitDeathBurst(bx, by, 8, { kind: "feather", color: "#fde047", gravity: 0.05, size: 3.5 }, cause, meta);
+      } else if (skinId === "frost") {
+        emitDeathBurst(bx, by, 10, { kind: "debris", color: "#bae6fd", gravity: 0.14, size: 4 }, cause, meta);
+        emitDeathBurst(bx, by, 12, { kind: "snowflake", colors: ["#ffffff", "#7dd3fc"], size: 4.5 }, cause, meta);
+      } else if (skinId === "phantom") {
+        const pColors = ["#a855f7", "#7df9ff"];
+        for (let i = 0; i < 18; i++) {
+          let vx = (Math.random() - 0.5) * 2.2;
+          if (cause === "bossLaser") vx -= 4.8;
+          else if (cause === "bossBullet") vx += (meta.vx || -4) * 0.45;
+          const vy = -1.5 - Math.random() * 2.3; // -1.5 .. -3.8
+          particles.push({
+            x: bx + (Math.random() - 0.5) * 10,
+            y: by + (Math.random() - 0.5) * 10,
+            vx, vy,
+            life: 28 + Math.random() * 16,
+            maxLife: 44,
+            color: pColors[i % pColors.length],
+            kind: "wisp",
+            size: 3 + Math.random() * 3
+          });
+        }
+      } else if (skinId === "galaxy") {
+        emitDeathBurst(bx, by, 18, { kind: "star", colors: ["#e0aaff", "#75eaff"], size: 3.5 }, cause, meta);
+        particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 22, maxLife: 22, color: "#a855f7", kind: "shockwave", size: 12 });
+      } else if (skinId === "cyberpunk") {
+        emitDeathBurst(bx, by, 18, { kind: "pixel", colors: ["#00f5d4", "#ff2a85"], size: 3.5 }, cause, meta);
+        particles.push({ x: bx - 12, y: by, vx: -2.5 + (cause === "bossLaser" ? -4.8 : 0), vy: 0, life: 20, maxLife: 20, color: "#00f5d4", kind: "glitchClone" });
+        particles.push({ x: bx + 12, y: by, vx: 2.5 + (cause === "bossLaser" ? -4.8 : 0), vy: 0, life: 20, maxLife: 20, color: "#ff2a85", kind: "glitchClone" });
+      } else if (skinId === "magma") {
+        emitDeathBurst(bx, by, 12, { kind: "debris", color: "#292524", gravity: 0.16, size: 4.5 }, cause, meta);
+        emitDeathBurst(bx, by, 12, { kind: "lava", colors: ["#ff5400", "#ffb703"], size: 3.5 }, cause, meta);
+      } else if (skinId === "rainbow") {
+        const rainbowColors = [0, 51, 102, 153, 204, 255, 306].map(h => "hsl(" + h + ", 100%, 60%)");
+        emitDeathBurst(bx, by, 21, { kind: "star", colors: rainbowColors, size: 3.5 }, cause, meta);
+        particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 22, maxLife: 22, color: "#ffffff", kind: "shockwave", size: 12 });
+      } else if (skinId === "royal") {
+        emitDeathBurst(bx, by, 14, { kind: "royal", colors: ["#ffe66d", "#ffffff"], size: 3.8 }, cause, meta);
+        emitDeathBurst(bx, by, 1, { kind: "prop", subKind: "crown" }, cause, meta);
+      }
+      // Nhóm Thần Thoại
+      else if (skinId === "shadowDragon") {
+        emitDeathBurst(bx, by, 16, { kind: "wisp", colors: ["#7e22ce", "#ec4899"], size: 3.5 }, cause, meta);
+        emitDeathBurst(bx, by, 6, { kind: "ember", color: "#c084fc", size: 3 }, cause, meta);
+        particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 22, maxLife: 22, color: "#a855f7", kind: "shockwave", size: 14 });
+      } else if (skinId === "thunderGod") {
+        emitDeathBurst(bx, by, 6, { kind: "bolt", colors: ["#38bdf8", "#fef08a"], size: 14 }, cause, meta);
+        emitDeathBurst(bx, by, 10, { kind: "spark", colors: ["#38bdf8", "#fef08a"], size: 3 }, cause, meta);
+        particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 20, maxLife: 20, color: "#38bdf8", kind: "shockwave", size: 12 });
+      } else if (skinId === "nebulaPhoenix") {
+        emitDeathBurst(bx, by, 9, { kind: "royal", colors: ["#2dd4bf", "#f43f5e", "#a855f7", "#fde047"], size: 3.8 }, cause, meta);
+        emitDeathBurst(bx, by, 9, { kind: "star", colors: ["#2dd4bf", "#f43f5e", "#a855f7", "#fde047"], size: 3.5 }, cause, meta);
+      } else if (skinId === "bloodMoon") {
+        emitDeathBurst(bx, by, 18, { kind: "leaf", colors: ["#fb7185", "#be123c"], size: 3.5 }, cause, meta);
+        particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 18, maxLife: 18, color: "#ef4444", kind: "slash", size: 28 });
+      } else if (skinId === "mechaTitan") {
+        emitDeathBurst(bx, by, 12, { kind: "debris", colors: ["#94a3b8", "#334155"], gravity: 0.18, size: 4.5 }, cause, meta);
+        emitDeathBurst(bx, by, 5, { kind: "bolt", colors: ["#38bdf8", "#f97316"], size: 10 }, cause, meta);
+        emitDeathBurst(bx, by, 5, { kind: "spark", colors: ["#38bdf8", "#f97316"], size: 3 }, cause, meta);
+      }
+      // Nhóm Tối Thượng
+      else if (skinId === "cosmicSovereign") {
+        const planetColors = ["#fde047", "#38bdf8", "#ec4899", "#a855f7"];
+        for (let i = 0; i < 4; i++) {
+          const ang = (i * Math.PI / 2) + Math.PI / 4;
+          let vx = Math.cos(ang) * 2.8;
+          if (cause === "bossLaser") vx -= 4.8;
+          particles.push({ x: bx, y: by, vx, vy: Math.sin(ang) * 2.8, life: 30, maxLife: 30, color: planetColors[i], kind: "star", size: 5.5 });
+        }
+        emitDeathBurst(bx, by, 1, { kind: "prop", subKind: "crown" }, cause, meta);
+        particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 24, maxLife: 24, color: "#ffe66d", kind: "shockwave", size: 14 });
+      } else if (skinId === "voidSingularity") {
+        particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 24, maxLife: 24, color: "#a855f7", kind: "implosion", size: 46 });
+        emitDeathBurst(bx, by, 16, { kind: "star", colors: ["#f97316", "#a855f7"], size: 3.5 }, cause, meta);
+      } else if (skinId === "celestialDragon") {
+        emitDeathBurst(bx, by, 14, { kind: "royal", colors: ["#34d399", "#fde047"], size: 3.8 }, cause, meta);
+        particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 20, maxLife: 20, color: "#34d399", kind: "shockwave", size: 10 });
+        particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 25, maxLife: 25, color: "#fde047", kind: "shockwave", size: 16 });
+      } else if (skinId === "archangelSeraph") {
+        emitDeathBurst(bx, by, 20, { kind: "feather", colors: ["#ffffff", "#fef08a"], gravity: 0.04, size: 4 }, cause, meta);
+        particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 22, maxLife: 22, color: "#fef08a", kind: "shockwave", size: 12 });
+      } else if (skinId === "abyssalOverlord") {
+        emitDeathBurst(bx, by, 14, { kind: "ember", colors: ["#ef4444", "#f97316"], size: 3 }, cause, meta);
+        emitDeathBurst(bx, by, 8, { kind: "debris", colors: ["#1c1917", "#dc2626"], gravity: 0.14, size: 4 }, cause, meta);
+        particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 20, maxLife: 20, color: "#ef4444", kind: "shockwave", size: 10 });
+        particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 25, maxLife: 25, color: "#f97316", kind: "shockwave", size: 16 });
+      } else if (skinId === "quantumGlitch") {
+        emitDeathBurst(bx, by, 18, { kind: "pixel", colors: ["#22d3ee", "#e879f9"], size: 3.5 }, cause, meta);
+        particles.push({ x: bx - 14, y: by, vx: -3.0 + (cause === "bossLaser" ? -4.8 : 0), vy: 0, life: 22, maxLife: 22, color: "#22d3ee", kind: "glitchClone" });
+        particles.push({ x: bx + 14, y: by, vx: 3.0 + (cause === "bossLaser" ? -4.8 : 0), vy: 0, life: 22, maxLife: 22, color: "#e879f9", kind: "glitchClone" });
+      } else if (skinId === "oceanEmperor") {
+        emitDeathBurst(bx, by, 16, { kind: "bubble", colors: ["#0284c7", "#38bdf8"], size: 3.5 }, cause, meta);
+        emitDeathBurst(bx, by, 1, { kind: "prop", subKind: "trident" }, cause, meta);
+        particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 22, maxLife: 22, color: "#0284c7", kind: "shockwave", size: 12 });
+      } else if (skinId === "frostMonarch") {
+        emitDeathBurst(bx, by, 14, { kind: "debris", colors: ["#f0f9ff", "#38bdf8"], gravity: 0.14, size: 4 }, cause, meta);
+        emitDeathBurst(bx, by, 10, { kind: "snowflake", colors: ["#f0f9ff", "#38bdf8"], size: 4.5 }, cause, meta);
+        particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 22, maxLife: 22, color: "#bae6fd", kind: "shockwave", size: 12 });
+      } else if (skinId === "cyberSamurai") {
+        particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 18, maxLife: 18, color: "#dc2626", kind: "slash", size: 32 });
+        emitDeathBurst(bx, by, 18, { kind: "leaf", colors: ["#f472b6", "#ffffff"], size: 3.5 }, cause, meta);
+      } else if (skinId === "pharaohRa") {
+        emitDeathBurst(bx, by, 10, { kind: "royal", colors: ["#fde047", "#b45309"], size: 3.8 }, cause, meta);
+        emitDeathBurst(bx, by, 10, { kind: "spark", colors: ["#fde047", "#b45309"], size: 3 }, cause, meta);
+        particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 22, maxLife: 22, color: "#f59e0b", kind: "shockwave", size: 12 });
+      } else if (skinId === "sylvanQueen") {
+        emitDeathBurst(bx, by, 16, { kind: "star", colors: ["#6ee7b7", "#f472b6"], size: 3.5 }, cause, meta);
+        for (let i = 0; i < 4; i++) {
+          const ang = (i * Math.PI / 2);
+          let vx = Math.cos(ang) * 2.5 + (cause === "bossLaser" ? -4.8 : 0);
+          let vy = Math.sin(ang) * 2.5 - 1.5;
+          particles.push({ x: bx, y: by, vx, vy, gravity: 0.05, life: 35, maxLife: 35, color: "#6ee7b7", kind: "prop", subKind: "butterfly" });
+        }
+      }
+      // Nhóm Vĩnh Cửu
+      else if (skinId === "chronosEternal") {
+        particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 24, maxLife: 24, color: "#fbbf24", kind: "timeRing", size: 22 });
+        emitDeathBurst(bx, by, 2, { kind: "prop", subKind: "clockHand" }, cause, meta);
+        const numerals = ["XII", "III", "VI", "IX"];
+        for (let i = 0; i < 4; i++) {
+          const ang = i * Math.PI / 2;
+          let vx = Math.cos(ang) * 2.0 + (cause === "bossLaser" ? -4.8 : 0);
+          particles.push({ x: bx, y: by, vx, vy: Math.sin(ang) * 2.0, gravity: 0.08, life: 30, maxLife: 30, color: "#fbbf24", kind: "glyph", text: numerals[i], size: 14 });
+        }
+      } else if (skinId === "genesisPrimordial") {
+        particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 24, maxLife: 24, color: "#e9d5ff", kind: "shockwave", size: 14 });
+        emitDeathBurst(bx, by, 18, { kind: "royal", colors: ["#ef4444", "#38bdf8", "#34d399", "#f59e0b", "#a855f7", "#fef08a"], size: 4 }, cause, meta);
+      } else if (skinId === "stormLeviathan") {
+        emitDeathBurst(bx, by, 8, { kind: "bolt", colors: ["#2dd4bf", "#fde047"], size: 12 }, cause, meta);
+        emitDeathBurst(bx, by, 10, { kind: "wisp", color: "#2dd4bf", size: 3.5 }, cause, meta);
+        particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 20, maxLife: 20, color: "#2dd4bf", kind: "shockwave", size: 10 });
+        particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 24, maxLife: 24, color: "#fde047", kind: "shockwave", size: 16 });
+      } else if (skinId === "eclipseReaper") {
+        particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 24, maxLife: 24, color: "#0f172a", kind: "implosion", size: 40 });
+        emitDeathBurst(bx, by, 16, { kind: "wisp", colors: ["#0f172a", "#38bdf8"], size: 3.5 }, cause, meta);
+        emitDeathBurst(bx, by, 1, { kind: "prop", subKind: "scythe" }, cause, meta);
+      } else if (skinId === "astralMecha") {
+        particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 22, maxLife: 22, color: "#38bdf8", subColor: "#ffffff", kind: "bladeCross", size: 26 });
+        emitDeathBurst(bx, by, 12, { kind: "debris", colors: ["#ffffff", "#3b82f6", "#ef4444"], gravity: 0.16, size: 4.5 }, cause, meta);
+        emitDeathBurst(bx, by, 10, { kind: "pixel", color: "#38bdf8", size: 3.5 }, cause, meta);
+      } else if (skinId === "sacredQilin") {
+        emitDeathBurst(bx, by, 16, { kind: "wisp", colors: ["#ffffff", "#fde047"], size: 3.5 }, cause, meta);
+        emitDeathBurst(bx, by, 12, { kind: "royal", colors: ["#ef4444", "#3b82f6", "#10b981", "#f59e0b", "#ffffff"], size: 3.8 }, cause, meta);
+      } else if (skinId === "celestialMaestro") {
+        particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 20, maxLife: 20, color: "#fde047", kind: "shockwave", size: 10 });
+        particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 25, maxLife: 25, color: "#c084fc", kind: "shockwave", size: 16 });
+        const notes = ["♪", "♫", "𝄞", "♩"];
+        for (let i = 0; i < 8; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          let vx = Math.cos(ang) * 2.2 + (cause === "bossLaser" ? -4.8 : 0);
+          particles.push({ x: bx, y: by, vx, vy: Math.sin(ang) * 2.2 - 1.5, gravity: 0.06, life: 36, maxLife: 36, color: (i % 2 === 0 ? "#fde047" : "#c084fc"), kind: "glyph", text: notes[i % notes.length], size: 16 });
+        }
+      }
+      // Nhóm Độc Tôn & Thành Tựu 2 Dạng
+      else if (skinId === "immortalPhoenix") {
+        const isAzure = (typeof phoenixForm !== "undefined" && phoenixForm === "azure") || (skinForms && skinForms.immortalPhoenix === "azure");
+        if (isAzure) {
+          particles.push({ x: bx, y: by, vx: -1.5 + (cause === "bossLaser" ? -4.8 : 0), vy: 0, life: 28, maxLife: 28, color: "#38bdf8", subColor: "#ffffff", kind: "phoenixWingBurst", size: 1.45 });
+          emitDeathBurst(bx, by, 16, { kind: "snowflake", colors: ["#ffffff", "#7dd3fc"], size: 4.5 }, cause, meta);
+          emitDeathBurst(bx, by, 10, { kind: "debris", color: "#bae6fd", gravity: 0.14, size: 4 }, cause, meta);
+        } else {
+          particles.push({ x: bx, y: by, vx: -1.5 + (cause === "bossLaser" ? -4.8 : 0), vy: 0, life: 28, maxLife: 28, color: "#f97316", subColor: "#fde047", kind: "phoenixWingBurst", size: 1.45 });
+          particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 20, maxLife: 20, color: "#f97316", kind: "shockwave", size: 10 });
+          particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 25, maxLife: 25, color: "#fde047", kind: "shockwave", size: 16 });
+          emitDeathBurst(bx, by, 10, { kind: "ember", colors: ["#f97316", "#fde047"], gravity: 0.04, size: 3 }, cause, meta);
+          emitDeathBurst(bx, by, 10, { kind: "feather", colors: ["#f97316", "#fde047"], gravity: 0.04, size: 3.5 }, cause, meta);
+        }
+      } else if (skinId === "symbioteWeaver") {
+        const isVenom = skinForms && skinForms.symbioteWeaver === "venom";
+        if (isVenom) {
+          particles.push({ x: bx, y: by, vx: -1.5 + (cause === "bossLaser" ? -4.8 : 0), vy: 0, life: 28, maxLife: 28, color: "#7e22ce", subColor: "#0f172a", kind: "symbioteLash", size: 1.5 });
+          emitDeathBurst(bx, by, 18, { kind: "wisp", colors: ["#7e22ce", "#0f172a"], gravity: 0.12, size: 3.8 }, cause, meta);
+        } else {
+          particles.push({ x: bx, y: by, vx: -1.5 + (cause === "bossLaser" ? -4.8 : 0), vy: 0, life: 28, maxLife: 28, color: "#ffffff", subColor: "#ef4444", kind: "webBurst", size: 1.5 });
+          emitDeathBurst(bx, by, 16, { kind: "star", colors: ["#ef4444", "#ffffff", "#38bdf8"], size: 3.5 }, cause, meta);
+          particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 22, maxLife: 22, color: "#ffffff", kind: "shockwave", size: 12 });
+        }
+      } else if (skinId === "bladeSovereign") {
+        const isAbyssal = skinForms && skinForms.bladeSovereign === "abyssal";
+        if (isAbyssal) {
+          particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 18, maxLife: 18, color: "#ef4444", kind: "slash", size: 28 });
+          particles.push({ x: bx - 8, y: by - 8, vx: 0, vy: 0, life: 18, maxLife: 18, color: "#7e22ce", kind: "slash", size: 24 });
+          particles.push({ x: bx + 8, y: by + 8, vx: 0, vy: 0, life: 18, maxLife: 18, color: "#b91c1c", kind: "slash", size: 24 });
+          particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 24, maxLife: 24, color: "#7f1d1d", kind: "implosion", size: 40 });
+          emitDeathBurst(bx, by, 14, { kind: "ember", colors: ["#b91c1c", "#ef4444"], size: 3.5 }, cause, meta);
+        } else {
+          particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 22, maxLife: 22, color: "#fde047", subColor: "#ffffff", kind: "bladeCross", size: 26 });
+          for (let i = 0; i < 5; i++) {
+            const ang = (i * Math.PI * 2 / 5) - Math.PI / 2;
+            let vx = Math.cos(ang) * 3.5 + (cause === "bossLaser" ? -4.8 : 0);
+            let vy = Math.sin(ang) * 3.5 - 2.0;
+            particles.push({ x: bx, y: by, vx, vy, gravity: 0.18, rotSpeed: 0.2, life: 35, maxLife: 35, color: "#fde047", kind: "prop", subKind: "sword" });
+          }
+          emitDeathBurst(bx, by, 14, { kind: "royal", color: "#fef08a", size: 3.5 }, cause, meta);
+        }
+      } else if (skinId === "pixelOverlord") {
+        const curEra = skinForms.pixelOverlord || "8bit";
+        let pColors = ["#9bbc0f", "#306230"];
+        let swColor = "#9bbc0f";
+        let txt = "GAME OVER";
+        let txtColor = "#9bbc0f";
+
+        if (curEra === "16bit") {
+          pColors = ["#fde047", "#dc2626"];
+          swColor = "#fde047";
+          txt = "GAME OVER";
+          txtColor = "#fde047";
+        } else if (curEra === "neon") {
+          pColors = ["#00f5d4", "#ff2a85"];
+          swColor = "#ff2a85";
+          txt = "SYSTEM CRASH!";
+          txtColor = "#00f5d4";
+        } else if (curEra === "glitch") {
+          pColors = ["#ff0055", "#00ffcc", "#ffffff"];
+          swColor = "#00ffcc";
+          txt = "SYSTEM CRASH!";
+          txtColor = "#ff0055";
+        }
+
+        particles.push({
+          x: bx, y: by, vx: 0, vy: 0,
+          life: 24, maxLife: 24, color: swColor, kind: "pixelShockwave", size: 20
+        });
+
+        emitDeathBurst(bx, by, 24, {
+          kind: "pixel",
+          colors: pColors,
+          gravity: 0.12,
+          size: 4
+        }, cause, meta);
+
+        floatingTexts.push({
+          x: bx,
+          y: by - 24,
+          text: txt,
+          color: txtColor,
+          life: 55,
+          maxLife: 55,
+          vy: -1.0
+        });
+      } else {
+        emitDeathBurst(bx, by, 16, { kind: "spark", colors: ["#fff36b", "#ffffff"], size: 3.5 }, cause, meta);
+      }
+    }
+
+    function endGame(cause = "impact", meta = null) {
+      if (devMode) return;
+      if (state !== "playing") return;
+      if (bonusPhase !== "none") return;
+
+      state = "dying";
+      deathCause = cause;
+      deathTimer = 38;
+      hitStopTimer = 4;
+      deathFlash = 1.0;
+      isHoldingInput = false;
+      holdDuration = 0;
+
+      screenShake = cause === "bossLaser" ? 16 : (cause === "bossBullet" ? 12 : 10);
+
+      if (cause === "impact") {
+        deathBird = {
+          x: bird.x, y: bird.y,
+          vx: -3.2, vy: -4.2,
+          rot: bird.rotation, rotSpeed: -0.26,
+          alpha: 1.0, scale: getEffectiveBirdRadius() / bird.radius,
+          mode: "bounce"
+        };
+      } else if (cause === "bossLaser") {
+        deathBird = {
+          x: bird.x, y: bird.y,
+          vx: -1.8, vy: 0,
+          rot: bird.rotation, rotSpeed: 0,
+          alpha: 1.0, scale: 1.0,
+          mode: "vaporize"
+        };
+      } else {
+        deathBird = null; // bossBullet: vỡ bung ngay lập tức
+      }
+
+      spawnSkinDeathEffect(equippedSkin, cause, meta || {});
+    }
+
+    // ================== VẼ BỐI CẢNH & OBJECT ==================
+
+    function drawCloud(x, y, scale = 1, color = "#ffffffaa") {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(scale, scale);
+      ctx.fillStyle = color;
+
+      ctx.beginPath();
+      ctx.arc(0, 12, 18, 0, Math.PI * 2);
+      ctx.arc(22, 2, 25, 0, Math.PI * 2);
+      ctx.arc(48, 13, 18, 0, Math.PI * 2);
+      ctx.fillRect(0, 12, 48, 18);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    function drawBackground() {
+      if (selectedMap === "hell") {
+        // 1. Bầu trời & Nhật Thực Máu (Gradient 4 mốc không lặp)
+        const sky = ctx.createLinearGradient(0, 0, 0, H);
+        sky.addColorStop(0, "#120307");
+        sky.addColorStop(0.35, "#3b0712");
+        sky.addColorStop(0.7, "#7f1d1d");
+        sky.addColorStop(1, "#c2410c");
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, W, H);
+
+        // 1 Nhật Thực Đỏ duy nhất ở góc phải (W - 115, 110)
+        const eclipseX = W - 115;
+        const eclipseY = 110;
+        // Hào quang ngoài corona mờ (r: 68)
+        ctx.fillStyle = "rgba(220, 38, 38, 0.22)";
+        ctx.beginPath();
+        ctx.arc(eclipseX, eclipseY, 68, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Vành lửa rực rỡ và tai lửa mặt trời (r: 44)
+        ctx.strokeStyle = "#f97316";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(eclipseX, eclipseY, 44, 0, Math.PI * 2);
+        ctx.stroke();
+        for (let i = 0; i < 8; i++) {
+          const fa = (i / 8) * Math.PI * 2 + worldTime * 0.012;
+          ctx.strokeStyle = i % 2 === 0 ? "#fde047" : "#ea580c";
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(eclipseX + Math.cos(fa) * 44, eclipseY + Math.sin(fa) * 44);
+          ctx.lineTo(eclipseX + Math.cos(fa) * (52 + (i % 3) * 4), eclipseY + Math.sin(fa) * (52 + (i % 3) * 4));
+          ctx.stroke();
+        }
+
+        // Lõi mặt trăng đen kịt (r: 39)
+        ctx.fillStyle = "#140307";
+        ctx.beginPath();
+        ctx.arc(eclipseX, eclipseY, 39, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 2 dải mây tro thuôn dài trôi chậm
+        const c1X = ((eclipseX - 90 + worldTime * 0.15) % (W + 260)) - 130;
+        ctx.fillStyle = "rgba(35, 8, 14, 0.60)";
+        ctx.beginPath();
+        ctx.moveTo(c1X - 75, 94);
+        ctx.bezierCurveTo(c1X - 20, 84, c1X + 40, 106, c1X + 95, 95);
+        ctx.bezierCurveTo(c1X + 35, 107, c1X - 30, 105, c1X - 75, 94);
+        ctx.fill();
+
+        const c2X = ((eclipseX - 30 - worldTime * 0.22) % (W + 260)) - 130;
+        ctx.fillStyle = "rgba(25, 5, 10, 0.68)";
+        ctx.beginPath();
+        ctx.moveTo(c2X - 100, 123);
+        ctx.bezierCurveTo(c2X - 35, 111, c2X + 25, 131, c2X + 90, 121);
+        ctx.bezierCurveTo(c2X + 22, 133, c2X - 45, 131, c2X - 100, 123);
+        ctx.fill();
+
+        // 2. Tầng xa — Dãy Núi Lửa Tự Nhiên (Hàm sóng đa tần, không răng cưa)
+        ctx.fillStyle = "#26060c";
+        ctx.beginPath();
+        ctx.moveTo(0, groundY);
+        const farShift = worldTime * 0.2;
+        for (let x = 0; x <= W; x += 10) {
+          const wx = x + farShift;
+          const my = groundY - 130 + Math.sin(wx * 0.008) * 45 + Math.sin(wx * 0.021) * 22 + Math.cos(wx * 0.004) * 30;
+          ctx.lineTo(x, my);
+        }
+        ctx.lineTo(W, groundY);
+        ctx.closePath();
+        ctx.fill();
+
+        // 1 miệng núi lửa lớn duy nhất (chu kỳ dài W + 500) có luồng khói cong bốc xiên
+        const craterPeriod = W + 500;
+        const craterX = (((craterPeriod * 10 - farShift * 1.2) % craterPeriod)) - 120;
+        if (craterX > -150 && craterX < W + 150) {
+          const craterY = groundY - 165;
+          ctx.fillStyle = "#1e0409";
+          ctx.beginPath();
+          ctx.moveTo(craterX - 75, groundY - 55);
+          ctx.lineTo(craterX - 28, craterY);
+          ctx.quadraticCurveTo(craterX, craterY + 12, craterX + 28, craterY);
+          ctx.lineTo(craterX + 75, groundY - 55);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = "#f97316";
+          ctx.beginPath();
+          ctx.ellipse(craterX, craterY + 5, 18, 4, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Dải khói cong bốc xiên lên trời (không vẽ hình tròn lặp đều)
+          const smk = worldTime * 0.04;
+          ctx.save();
+          ctx.fillStyle = "rgba(45, 12, 16, 0.45)";
+          ctx.beginPath();
+          ctx.moveTo(craterX - 10, craterY);
+          ctx.bezierCurveTo(
+            craterX - 25 + Math.sin(smk) * 15, craterY - 60,
+            craterX - 55 + Math.cos(smk * 0.8) * 25, craterY - 120,
+            craterX - 90 + Math.sin(smk * 0.6) * 35, craterY - 180
+          );
+          ctx.lineTo(craterX - 70 + Math.sin(smk * 0.6) * 35, craterY - 180);
+          ctx.bezierCurveTo(
+            craterX - 40 + Math.cos(smk * 0.8) * 25, craterY - 120,
+            craterX - 15 + Math.sin(smk) * 15, craterY - 60,
+            craterX + 10, craterY
+          );
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // 3. Tầng giữa — Vách Đá Obsidian & Dòng Chảy Dung Nham Hữu Cơ
+        ctx.fillStyle = "#160408";
+        ctx.beginPath();
+        ctx.moveTo(0, groundY);
+        const midShift = worldTime * 0.45;
+        for (let x = 0; x <= W; x += 10) {
+          const mx = x + midShift;
+          const oy = groundY - (92 + Math.sin(mx * 0.012) * 24 + Math.cos(mx * 0.023) * 15 + Math.sin(mx * 0.005) * 18);
+          ctx.lineTo(x, oy);
+        }
+        ctx.lineTo(W, groundY);
+        ctx.closePath();
+        ctx.fill();
+
+        // 1–2 dòng dung nham uốn lượn uốn quanh mỗi chu kỳ 900px
+        const lavaPeriod = 900;
+        const streamOffsets = [240, 710];
+        for (const baseOff of streamOffsets) {
+          const sx = ((baseOff - midShift) % lavaPeriod + lavaPeriod) % lavaPeriod - 60;
+          if (sx > -80 && sx < W + 80) {
+            const topY = groundY - 95;
+            const botY = groundY;
+            const b1 = Math.sin(worldTime * 0.03 + baseOff) * 10;
+            const b2 = Math.cos(worldTime * 0.04 + baseOff) * 8;
+
+            ctx.strokeStyle = "#f97316";
+            ctx.lineWidth = 7;
+            ctx.lineCap = "round";
+            ctx.beginPath();
+            ctx.moveTo(sx, topY);
+            ctx.bezierCurveTo(sx + 16 + b1, topY + 30, sx - 12 + b2, topY + 65, sx + 6, botY);
+            ctx.stroke();
+
+            ctx.strokeStyle = "#fde047";
+            ctx.lineWidth = 3.5;
+            ctx.beginPath();
+            ctx.moveTo(sx, topY);
+            ctx.bezierCurveTo(sx + 16 + b1, topY + 30, sx - 12 + b2, topY + 65, sx + 6, botY);
+            ctx.stroke();
+
+            const dripProgress = (worldTime * 0.045 + baseOff * 0.01) % 1;
+            const dripY = topY + dripProgress * (botY - topY);
+            const dripX = sx + Math.sin(dripProgress * Math.PI) * (b1 + 8);
+            ctx.fillStyle = "#ffffff";
+            ctx.beginPath();
+            ctx.arc(dripX, dripY, 2.2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // 4. Khôi phục Luồng Khí Nóng (updrafts) — Vẽ ngay cuối nhánh hell
+        if (updrafts && updrafts.length > 0) {
+          for (const u of updrafts) {
+            if (u.x + u.width < -40 || u.x > W + 40) continue;
+            ctx.save();
+            // Cột khí chuyển sắc từ rgba(255, 110, 30, 0.42) ở groundY mờ dần về 0 ở y = 110
+            const colGrad = ctx.createLinearGradient(0, groundY, 0, 110);
+            colGrad.addColorStop(0, "rgba(255, 110, 30, 0.42)");
+            colGrad.addColorStop(0.5, "rgba(255, 140, 50, 0.20)");
+            colGrad.addColorStop(1, "rgba(255, 180, 70, 0)");
+            ctx.fillStyle = colGrad;
+            ctx.fillRect(u.x, 110, u.width, groundY - 110);
+
+            // 3 vệt gió nóng mảnh màu rgba(255, 210, 110, 0.55) trôi ngược lên theo (worldTime * 5.5 + i * 48) % 140
+            ctx.strokeStyle = "rgba(255, 210, 110, 0.55)";
+            ctx.lineWidth = 1.5;
+            for (let i = 0; i < 3; i++) {
+              const trailH = 40;
+              const trailProg = ((worldTime * 5.5 + i * 48) % (groundY - 140));
+              const ty = groundY - trailProg;
+              const tx = u.x + (i + 1) * (u.width / 4) + Math.sin(worldTime * 0.1 + i) * 3;
+              ctx.beginPath();
+              ctx.moveTo(tx, ty);
+              ctx.lineTo(tx - 2, ty - trailH);
+              ctx.stroke();
+            }
+
+            // Miệng khe nứt dung nham sáng rực (#fde047) rộng u.width - 12 ngay sát mặt sàn groundY - 3
+            const fissureW = Math.max(12, u.width - 12);
+            const fx = u.x + (u.width - fissureW) / 2;
+            ctx.fillStyle = "#f97316";
+            ctx.fillRect(fx - 2, groundY - 4, fissureW + 4, 4);
+            ctx.fillStyle = "#fde047";
+            ctx.fillRect(fx, groundY - 3, fissureW, 3);
+            ctx.restore();
+          }
+        }
+
+        // Tàn tro nóng bốc lên nhẹ nhàng
+        ctx.fillStyle = "rgba(255, 140, 50, 0.45)";
+        for (let i = 0; i < 18; i++) {
+          const x = (i * 47 + worldTime * 0.5) % W;
+          const y = groundY - 20 - ((i * 31 + worldTime * 1.2) % (groundY - 100));
+          ctx.fillRect(x, y, 2.2, 2.2);
+        }
+      } else if (selectedMap === "heaven") {
+        const sky = ctx.createLinearGradient(0, 0, 0, H);
+        sky.addColorStop(0, "#72efdd");
+        sky.addColorStop(0.5, "#caf0f8");
+        sky.addColorStop(1, "#fff6cc");
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, W, H);
+
+        ctx.save();
+        ctx.fillStyle = "rgba(255, 248, 196, 0.22)";
+        for (let bx = -60; bx < W + 120; bx += 130) {
+          ctx.beginPath();
+          ctx.moveTo(bx + 80, 0);
+          ctx.lineTo(bx + 145, 0);
+          ctx.lineTo(bx + 40, groundY);
+          ctx.lineTo(bx - 20, groundY);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+
+        ctx.save();
+        ctx.fillStyle = "rgba(255, 243, 176, 0.22)";
+        ctx.beginPath();
+        ctx.arc(W - 95, 100, 64, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "rgba(255, 243, 176, 0.42)";
+        ctx.beginPath();
+        ctx.arc(W - 95, 100, 52, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#fff9db";
+        ctx.beginPath();
+        ctx.arc(W - 95, 100, 42, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        const cloudShift = (worldTime * 0.25) % 520;
+        for (let cx = -120; cx < W + 300; cx += 260) {
+          drawCloud(cx - cloudShift, 160 + ((Math.abs(cx) * 7) % 70), 0.95, "#ffffffcc");
+        }
+      } else if (selectedMap === "abyssalSea") {
+        // 1. Mặt biển khúc xạ & Tia sáng (God Rays) - Gradient nước sâu 4 mốc
+        const sea = ctx.createLinearGradient(0, 0, 0, H);
+        sea.addColorStop(0, "#0284c7");
+        sea.addColorStop(0.32, "#0369a1");
+        sea.addColorStop(0.68, "#0c4a6e");
+        sea.addColorStop(1, "#062238");
+        ctx.fillStyle = sea;
+        ctx.fillRect(0, 0, W, H);
+
+        // Dải sóng mặt nước uốn lượn mảnh ở y = 0..34 bằng đường sin mượt
+        ctx.save();
+        const surfGrad = ctx.createLinearGradient(0, 0, 0, 34);
+        surfGrad.addColorStop(0, "rgba(56, 189, 248, 0.40)");
+        surfGrad.addColorStop(1, "rgba(56, 189, 248, 0)");
+        ctx.fillStyle = surfGrad;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        for (let x = 0; x <= W; x += 15) {
+          const wy = 12 + Math.sin(worldTime * 0.04 + x * 0.02) * 5 + Math.sin(worldTime * 0.025 + x * 0.05) * 3;
+          ctx.lineTo(x, wy);
+        }
+        ctx.lineTo(W, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+
+        // 4–5 tia sáng khúc xạ độ rộng và góc nghiêng khác nhau, đung đưa lệch pha
+        ctx.save();
+        ctx.fillStyle = "rgba(186, 230, 253, 0.08)";
+        const rayData = [
+          { xRatio: 0.10, w: 38, slant: 40, phase: 0 },
+          { xRatio: 0.32, w: 58, slant: -36, phase: 1.3 },
+          { xRatio: 0.55, w: 44, slant: 26, phase: 2.7 },
+          { xRatio: 0.76, w: 62, slant: -46, phase: 3.9 },
+          { xRatio: 0.92, w: 34, slant: 20, phase: 5.2 }
+        ];
+        for (const r of rayData) {
+          const rSway = Math.sin(worldTime * 0.025 + r.phase) * 14;
+          const rx = r.xRatio * W + rSway;
+          ctx.beginPath();
+          ctx.moveTo(rx, 0);
+          ctx.lineTo(rx + r.w, 0);
+          ctx.lineTo(rx + r.w + r.slant + rSway * 0.5, groundY);
+          ctx.lineTo(rx + r.slant + rSway * 0.5, groundY);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // 2. Tầng xa — Rặng Đá Ngầm Mượt & 1 Điểm Nhấn Chu Kỳ Dài
+        ctx.fillStyle = "#08334d";
+        ctx.beginPath();
+        ctx.moveTo(0, groundY);
+        const reefShift = worldTime * 0.25;
+        for (let x = 0; x <= W; x += 10) {
+          const rx = x + reefShift;
+          const ry = groundY - 110 + Math.sin(rx * 0.007) * 35 + Math.cos(rx * 0.019) * 18;
+          ctx.lineTo(x, ry);
+        }
+        ctx.lineTo(W, groundY);
+        ctx.closePath();
+        ctx.fill();
+
+        // 1 bóng xác tàu cổ chu kỳ dài W + 650 (mũi tàu nghiêng + cột buồm gãy)
+        const shipPeriod = W + 650;
+        const shipX = (((shipPeriod * 10 - reefShift * 1.1) % shipPeriod)) - 150;
+        if (shipX > -200 && shipX < W + 100) {
+          const shipY = groundY - 95;
+          ctx.fillStyle = "rgba(4, 38, 58, 0.65)";
+          ctx.beginPath();
+          ctx.moveTo(shipX, shipY + 30);
+          ctx.lineTo(shipX + 110, shipY + 10);
+          ctx.lineTo(shipX + 130, shipY + 45);
+          ctx.lineTo(shipX + 10, shipY + 50);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.strokeStyle = "rgba(4, 38, 58, 0.65)";
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(shipX + 45, shipY + 22);
+          ctx.lineTo(shipX + 25, shipY - 45);
+          ctx.stroke();
+
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(shipX + 15, shipY - 25);
+          ctx.lineTo(shipX + 48, shipY - 18);
+          ctx.stroke();
+        }
+
+        // Cá Đuối Manta vẽ mềm mại bằng quadraticCurveTo (alpha 0.20)
+        const mantaPeriod = W + 360;
+        const mantaX = (worldTime * 0.55) % mantaPeriod - 120;
+        const mantaY = 145 + Math.sin(worldTime * 0.028) * 16;
+        const wingFlap = Math.sin(worldTime * 0.055) * 11;
+        ctx.save();
+        ctx.fillStyle = "rgba(14, 116, 144, 0.20)";
+        ctx.beginPath();
+        ctx.moveTo(mantaX + 34, mantaY);
+        ctx.quadraticCurveTo(mantaX + 5, mantaY - 10 - wingFlap * 0.5, mantaX - 8, mantaY - 24 - wingFlap);
+        ctx.quadraticCurveTo(mantaX - 18, mantaY - 8, mantaX - 28, mantaY);
+        ctx.quadraticCurveTo(mantaX - 18, mantaY + 8, mantaX - 8, mantaY + 24 + wingFlap);
+        ctx.quadraticCurveTo(mantaX + 5, mantaY + 10 + wingFlap * 0.5, mantaX + 34, mantaY);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = "rgba(14, 116, 144, 0.20)";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(mantaX - 28, mantaY);
+        ctx.quadraticCurveTo(mantaX - 50, mantaY + Math.sin(worldTime * 0.05) * 5, mantaX - 68, mantaY);
+        ctx.stroke();
+        ctx.restore();
+
+        // 3. Tầng giữa — Rừng Rong Biển Hữu Cơ (Cụm 2–3 cây, chiều cao 55..145px, có lá)
+        const kelpClusters = [
+          { offset: 40, stalks: [ { dx: 0, h: 135, w: 5, color: "#0f766e", phase: 0 }, { dx: 14, h: 90, w: 3.5, color: "#115e59", phase: 1.1 } ] },
+          { offset: 190, stalks: [ { dx: 0, h: 75, w: 3, color: "#0d4f4b", phase: 2.2 }, { dx: 12, h: 145, w: 5.5, color: "#0f766e", phase: 0.6 }, { dx: 26, h: 105, w: 4, color: "#115e59", phase: 1.8 } ] },
+          { offset: 360, stalks: [ { dx: 0, h: 115, w: 4.5, color: "#115e59", phase: 3.0 }, { dx: 16, h: 60, w: 3, color: "#0d4f4b", phase: 4.2 } ] }
+        ];
+        const kelpCycle = 520;
+        const kelpScroll = worldTime * 0.8;
+        for (let base = -kelpCycle; base <= W + kelpCycle; base += kelpCycle) {
+          for (const cl of kelpClusters) {
+            const cx = base + cl.offset - (kelpScroll % kelpCycle);
+            if (cx < -60 || cx > W + 60) continue;
+            for (const s of cl.stalks) {
+              const sx = cx + s.dx;
+              const sway = Math.sin(worldTime * 0.035 + s.phase) * 18;
+              ctx.strokeStyle = s.color;
+              ctx.lineWidth = s.w;
+              ctx.lineCap = "round";
+              ctx.beginPath();
+              ctx.moveTo(sx, groundY);
+              ctx.quadraticCurveTo(sx + sway * 0.5, groundY - s.h * 0.5, sx + sway, groundY - s.h);
+              ctx.stroke();
+
+              // 2–3 chiếc lá rong nhỏ mọc lệch 2 bên thân
+              ctx.fillStyle = s.color;
+              const leaf1Y = groundY - s.h * 0.38;
+              const leaf1X = sx + sway * 0.38;
+              ctx.beginPath();
+              ctx.ellipse(leaf1X - 7, leaf1Y, 7, 2.5, -0.4, 0, Math.PI * 2);
+              ctx.fill();
+
+              const leaf2Y = groundY - s.h * 0.72;
+              const leaf2X = sx + sway * 0.72;
+              ctx.beginPath();
+              ctx.ellipse(leaf2X + 7, leaf2Y, 7, 2.5, 0.4, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        }
+
+        // 4. Sứa Phát Quang Tự Nhiên (3 kích thước r: 8, 11, 14, co bóp nhịp nhàng, 3-4 tua mảnh)
+        const jellyData = [
+          { xRatio: 0.22, speed: 0.42, r: 14, alpha: 0.38, color: "rgba(56, 189, 248,", tentacles: 4 },
+          { xRatio: 0.55, speed: 0.35, r: 11, alpha: 0.30, color: "rgba(192, 132, 252,", tentacles: 3 },
+          { xRatio: 0.82, speed: 0.48, r: 8,  alpha: 0.22, color: "rgba(94, 234, 212,", tentacles: 3 }
+        ];
+        for (let j = 0; j < jellyData.length; j++) {
+          const jd = jellyData[j];
+          const jx = (jd.xRatio * W + Math.sin(worldTime * 0.02 + j) * 20);
+          const jTravel = (worldTime * jd.speed * 40 + j * 120) % (groundY - 80);
+          const jy = groundY - 50 - jTravel;
+          const pulse = Math.sin(worldTime * 0.08 + j * 1.5) * 0.2;
+          const curR = jd.r * (1 + pulse);
+
+          ctx.save();
+          ctx.fillStyle = jd.color + (jd.alpha + pulse * 0.08) + ")";
+          ctx.beginPath();
+          ctx.arc(jx, jy, curR, Math.PI, Math.PI * 2);
+          ctx.quadraticCurveTo(jx, jy + curR * 0.3, jx - curR, jy);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.strokeStyle = jd.color + (jd.alpha * 0.8) + ")";
+          ctx.lineWidth = 1.2;
+          for (let t = 0; t < jd.tentacles; t++) {
+            const tx = jx - curR * 0.6 + t * ((curR * 1.2) / (jd.tentacles - 1));
+            const tSway = Math.sin(worldTime * 0.12 + t * 0.8 + j) * 4;
+            ctx.beginPath();
+            ctx.moveTo(tx, jy);
+            ctx.quadraticCurveTo(tx + tSway, jy + curR * 0.8, tx - tSway * 0.5, jy + curR * 1.6);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        // Bọt khí nổi lên nhịp nhàng
+        ctx.fillStyle = "rgba(255, 255, 255, 0.26)";
+        for (let i = 0; i < 16; i++) {
+          const bx = (i * 37 + Math.sin(worldTime * 0.03 + i) * 12) % W;
+          const by = groundY - ((worldTime * 1.4 + i * 42) % groundY);
+          ctx.beginPath();
+          ctx.arc(bx, by, (i % 3) + 1.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (selectedMap === "spaceStation") {
+        const cosmos = ctx.createLinearGradient(0, 0, 0, H);
+        cosmos.addColorStop(0, "#030712");
+        cosmos.addColorStop(0.5, "#0b0f19");
+        cosmos.addColorStop(1, "#111827");
+        ctx.fillStyle = cosmos;
+        ctx.fillRect(0, 0, W, H);
+
+        // Bầu trời sao xác định 2 tầng dùng hàm băm (deterministic hash, không cấp phát mảng)
+        for (let i = 0; i < 48; i++) {
+          const sx = (i * 157.3) % W;
+          const sy = (i * 91.7) % (groundY - 40);
+          const starAlpha = 0.35 + 0.45 * Math.sin(worldTime * 0.08 + i);
+          ctx.fillStyle = "rgba(255, 255, 255, " + starAlpha + ")";
+          const sz = (i % 5 === 0) ? 2.2 : 1.2;
+          ctx.fillRect(sx, sy, sz, sz);
+        }
+
+        // Tinh vân chéo màu Cyan - Tím mờ ảo
+        const nebGrad = ctx.createLinearGradient(0, 0, W, groundY);
+        nebGrad.addColorStop(0, "rgba(99, 102, 241, 0.15)");
+        nebGrad.addColorStop(0.5, "rgba(6, 182, 212, 0.18)");
+        nebGrad.addColorStop(1, "rgba(168, 85, 247, 0.12)");
+        ctx.fillStyle = nebGrad;
+        ctx.fillRect(0, 0, W, groundY);
+
+        // Hành tinh có vành đai (Gas Giant) ở góc trên bên trái
+        ctx.save();
+        ctx.translate(75, 90);
+        ctx.rotate(-Math.PI / 6);
+        // Vành đai phía sau
+        ctx.strokeStyle = "rgba(203, 213, 225, 0.35)";
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 56, 14, 0, Math.PI, Math.PI * 2);
+        ctx.stroke();
+
+        // Thân hành tinh với các dải khí
+        ctx.fillStyle = "#312e81";
+        ctx.beginPath();
+        ctx.arc(0, 0, 30, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#4338ca";
+        ctx.fillRect(-28, -6, 56, 12);
+
+        // Vành đai phía trước
+        ctx.strokeStyle = "rgba(203, 213, 225, 0.65)";
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 56, 14, 0, 0, Math.PI);
+        ctx.stroke();
+        ctx.restore();
+
+        // Trái Đất ở góc dưới phải với 2 vành khí quyển vector sắc nét
+        const earthX = W - 25;
+        const earthY = groundY - 25;
+        // Vành khí quyển ngoài
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.45)";
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.arc(earthX, earthY, 68, 0, Math.PI * 2);
+        ctx.stroke();
+        // Vành khí quyển trong
+        ctx.strokeStyle = "rgba(103, 232, 249, 0.75)";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(earthX, earthY, 64, 0, Math.PI * 2);
+        ctx.stroke();
+        // Thân Trái Đất
+        ctx.fillStyle = "#0284c7";
+        ctx.beginPath();
+        ctx.arc(earthX, earthY, 62, 0, Math.PI * 2);
+        ctx.fill();
+        // Các mảng lục địa xanh lá
+        ctx.fillStyle = "#10b981";
+        ctx.beginPath();
+        ctx.arc(earthX - 25, earthY - 20, 18, 0, Math.PI * 2);
+        ctx.arc(earthX - 10, earthY + 15, 22, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Sao băng vút qua bầu trời mỗi ~4-6s
+        const meteorCycle = (worldTime * 1.8) % 320;
+        if (meteorCycle < 35) {
+          const mx = W * 0.15 + meteorCycle * 6;
+          const my = meteorCycle * 4.5;
+          ctx.strokeStyle = "rgba(255, 255, 255, " + (1 - meteorCycle / 35) + ")";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(mx, my);
+          ctx.lineTo(mx - 35, my - 26);
+          ctx.stroke();
+        }
+
+        // 1. Vành đai tiểu hành tinh mờ ở tầng xa (7-9 viên đá đa giác, alpha 0.22)
+        ctx.save();
+        const astShift = (worldTime * 0.22) % (W + 600);
+        for (let i = 0; i < 8; i++) {
+          const ax = (W + 200 + i * 110 - astShift) % (W + 600) - 100;
+          const ay = 120 + (i * 37) % (groundY - 240);
+          const aRad = 9 + (i % 4) * 3.5;
+          ctx.fillStyle = "rgba(148, 163, 184, 0.22)";
+          ctx.strokeStyle = "rgba(203, 213, 225, 0.28)";
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          for (let v = 0; v < 6; v++) {
+            const ang = (v * Math.PI) / 3 + (i * 0.4);
+            const r = aRad * (0.8 + ((v + i) % 3) * 0.15);
+            const vx = ax + Math.cos(ang) * r;
+            const vy = ay + Math.sin(ang) * r;
+            if (v === 0) ctx.moveTo(vx, vy);
+            else ctx.lineTo(vx, vy);
+          }
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // 2. Vệ tinh / Trạm vũ trụ hình vòng xoay lớn (chu kỳ W + 700) trôi chậm ở tầng giữa
+        ctx.save();
+        const stationCycle = W + 700;
+        const stationX = (W + 500) - ((worldTime * 0.45) % stationCycle);
+        const stationY = 160 + Math.sin(worldTime * 0.015) * 15;
+
+        // Vòng xoay lớn (Rotating Ring)
+        ctx.strokeStyle = "#475569";
+        ctx.lineWidth = 5.5;
+        ctx.beginPath();
+        ctx.arc(stationX, stationY, 36, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(stationX, stationY, 28, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Trục lõi & nan hoa
+        ctx.fillStyle = "#64748b";
+        ctx.beginPath();
+        ctx.arc(stationX, stationY, 9, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = "#334155";
+        ctx.lineWidth = 2.5;
+        const ringRot = worldTime * 0.02;
+        for (let s = 0; s < 4; s++) {
+          const sa = ringRot + (s * Math.PI) / 2;
+          ctx.beginPath();
+          ctx.moveTo(stationX, stationY);
+          ctx.lineTo(stationX + Math.cos(sa) * 36, stationY + Math.sin(sa) * 36);
+          ctx.stroke();
+        }
+
+        // 2 Cánh pin mặt trời nghiêng (solar panels)
+        ctx.fillStyle = "#1e3a8a";
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 1.2;
+        // Cánh trái
+        ctx.fillRect(stationX - 82, stationY - 7, 38, 14);
+        ctx.strokeRect(stationX - 82, stationY - 7, 38, 14);
+        // Cánh phải
+        ctx.fillRect(stationX + 44, stationY - 7, 38, 14);
+        ctx.strokeRect(stationX + 44, stationY - 7, 38, 14);
+
+        // Thanh giàn nối
+        ctx.strokeStyle = "#64748b";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(stationX - 82, stationY);
+        ctx.lineTo(stationX + 82, stationY);
+        ctx.stroke();
+
+        // 1 Đèn tín hiệu đỏ chớp chậm trên đỉnh
+        const blinkRed = Math.sin(worldTime * 0.06) > 0.3;
+        ctx.fillStyle = blinkRed ? "#ef4444" : "#7f1d1d";
+        ctx.beginPath();
+        ctx.arc(stationX, stationY - 42, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      } else if (selectedMap === "cyberCity") {
+        // MAP 6: Cyberpunk
+        const sky = ctx.createLinearGradient(0, 0, 0, H);
+        sky.addColorStop(0, "#090418");
+        sky.addColorStop(0.48, "#1e1145");
+        sky.addColorStop(1, "#3b0764");
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, W, H);
+
+        // Mặt trăng Hologram mờ
+        ctx.save();
+        ctx.strokeStyle = "rgba(236, 72, 153, 0.4)";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(W - 110, 120, 48, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = "rgba(6, 182, 212, 0.3)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(W - 110, 120, 56, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // Đường chân trời nhà chọc trời tối màu
+        ctx.fillStyle = "#0f172a";
+        const bWidth = 54;
+        const bHeights = [140, 190, 160, 220, 175, 205, 150, 230];
+        let bIdx = 0;
+        for (let bx = 0; bx < W + bWidth; bx += bWidth) {
+          const bh = bHeights[bIdx % bHeights.length];
+          ctx.fillRect(bx, groundY - bh, bWidth - 4, bh);
+          // Cửa sổ Cyan & Hồng
+          for (let wy = groundY - bh + 16; wy < groundY - 20; wy += 22) {
+            for (let wx = bx + 8; wx < bx + bWidth - 14; wx += 15) {
+              const hash = (wx * 17 + wy * 31) % 10;
+              if (hash < 5) {
+                ctx.fillStyle = (hash % 2 === 0) ? "#06b6d4" : "#ec4899";
+                ctx.fillRect(wx, wy, 6, 8);
+              }
+            }
+          }
+          ctx.fillStyle = "#0f172a";
+          bIdx++;
+        }
+      } else if (selectedMap === "mysticForest") {
+        // MAP 7: Rừng Cổ Đại Ma Thuật
+        const sky = ctx.createLinearGradient(0, 0, 0, H);
+        sky.addColorStop(0, "#062c22");
+        sky.addColorStop(0.5, "#0d4a3a");
+        sky.addColorStop(1, "#1e3a5f");
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, W, H);
+
+        // Vầng trăng rừng cổ tích
+        ctx.fillStyle = "#fef08a";
+        ctx.beginPath();
+        ctx.arc(W - 100, 110, 36, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 1. Tầng xa: Rừng cây bóng mờ xanh đậm trôi chậm (worldTime * 0.25)
+        const farDrift = (worldTime * 0.25) % 180;
+        ctx.fillStyle = "#043327";
+        for (let fx = -60 - farDrift; fx < W + 120; fx += 90) {
+          ctx.beginPath();
+          ctx.moveTo(fx, groundY);
+          ctx.lineTo(fx + 25, 230);
+          ctx.lineTo(fx + 50, groundY);
+          ctx.closePath();
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(fx + 25, 220, 38, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 2. Tầng giữa: Thân cây cổ thụ thẳng đứng #063b2d
+        ctx.fillStyle = "#063b2d";
+        for (let tx = -40; tx < W + 120; tx += 150) {
+          ctx.fillRect(tx + 20, 120, 28, groundY - 120);
+          ctx.beginPath();
+          ctx.arc(tx + 34, 130, 52, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Tia nắng xuyên kẽ lá (God Rays) rgba(110, 231, 183, 0.09) nghiêng chéo
+        ctx.save();
+        ctx.fillStyle = "rgba(110, 231, 183, 0.09)";
+        for (let rx = 50; rx < W + 150; rx += 180) {
+          ctx.beginPath();
+          ctx.moveTo(rx, 0);
+          ctx.lineTo(rx + 65, 0);
+          ctx.lineTo(rx - 85, groundY);
+          ctx.lineTo(rx - 150, groundY);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // 3. Tầng gần: Dây leo rủ từ mép trên y=0 đung đưa nhẹ
+        ctx.strokeStyle = "#047857";
+        ctx.lineWidth = 2.4;
+        let vIdx = 0;
+        for (let vx = 30; vx < W; vx += 80) {
+          const sway = Math.sin(worldTime * 0.03 + vIdx) * 12;
+          const vLen = 65 + ((vx * 17) % 75);
+          ctx.beginPath();
+          ctx.moveTo(vx, 0);
+          ctx.quadraticCurveTo(vx + sway, vLen * 0.5, vx + sway * 0.6, vLen);
+          ctx.stroke();
+          vIdx++;
+        }
+      } else if (selectedMap === "clockworkRealm") {
+        // MAP 8: Vương Quốc Thời Không
+        const sky = ctx.createLinearGradient(0, 0, 0, H);
+        sky.addColorStop(0, "#1c1208");
+        sky.addColorStop(0.55, "#3d2610");
+        sky.addColorStop(1, "#69401a");
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, W, H);
+
+        // Mặt Đồng Hồ Khổng Lồ mờ (alpha 0.14, bán kính 220px) tại (W/2, groundY/2)
+        ctx.save();
+        ctx.globalAlpha = 0.14;
+        ctx.translate(W / 2, groundY / 2);
+        ctx.strokeStyle = "#fbbf24";
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.arc(0, 0, 220, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 205, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // 12 vạch giờ
+        ctx.lineWidth = 4;
+        for (let i = 0; i < 12; i++) {
+          const a = (i * Math.PI * 2) / 12;
+          const isMajor = i % 3 === 0;
+          const r1 = isMajor ? 180 : 195;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * r1, Math.sin(a) * r1);
+          ctx.lineTo(Math.cos(a) * 205, Math.sin(a) * 205);
+          ctx.stroke();
+        }
+
+        // 2 Kim đồng hồ xoay
+        const hourHandAng = (worldTime * 0.008) % (Math.PI * 2);
+        const minHandAng = (worldTime * 0.035) % (Math.PI * 2);
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(hourHandAng) * 110, Math.sin(hourHandAng) * 110);
+        ctx.stroke();
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(minHandAng) * 160, Math.sin(minHandAng) * 160);
+        ctx.stroke();
+        ctx.restore();
+
+        // 3 dải ánh sáng hổ phách rgba(251, 191, 36, 0.08) nghiêng từ góc trên
+        ctx.save();
+        ctx.fillStyle = "rgba(251, 191, 36, 0.08)";
+        for (let i = 0; i < 3; i++) {
+          const bx = 80 + i * (W * 0.35);
+          ctx.beginPath();
+          ctx.moveTo(bx, 0);
+          ctx.lineTo(bx + 70, 0);
+          ctx.lineTo(bx - 120, groundY);
+          ctx.lineTo(bx - 190, groundY);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // 2 Tầng bánh răng ăn khớp phủ đều theo W
+        const gearCount = W > 800 ? 5 : 4;
+        // Tầng 1: Tầng sau màu đồng tối #92400e xoay chậm
+        ctx.save();
+        ctx.globalAlpha = 0.16;
+        ctx.strokeStyle = "#92400e";
+        ctx.fillStyle = "#78350f";
+        for (let g = 0; g < gearCount; g++) {
+          const gx = (W / gearCount) * (g + 0.3);
+          const gy = 150 + (g % 2) * 130;
+          const gr = 70 + (g % 3) * 18;
+          const rot = worldTime * 0.008 + g;
+          ctx.save();
+          ctx.translate(gx, gy);
+          ctx.rotate(rot);
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.arc(0, 0, gr, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.lineWidth = 7;
+          for (let t = 0; t < 12; t++) {
+            const ta = (t * Math.PI * 2) / 12;
+            ctx.beginPath();
+            ctx.moveTo(Math.cos(ta) * (gr - 3), Math.sin(ta) * (gr - 3));
+            ctx.lineTo(Math.cos(ta) * (gr + 12), Math.sin(ta) * (gr + 12));
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+        ctx.restore();
+
+        // Tầng 2: Tầng gần màu vàng đồng sáng hơn #d97706 xoay ngược chiều
+        ctx.save();
+        ctx.globalAlpha = 0.22;
+        ctx.strokeStyle = "#d97706";
+        ctx.fillStyle = "#b45309";
+        for (let g = 0; g < gearCount; g++) {
+          const gx = (W / gearCount) * (g + 0.7);
+          const gy = 200 - (g % 2) * 90;
+          const gr = 55 + (g % 2) * 22;
+          const rot = -worldTime * 0.012 - g;
+          ctx.save();
+          ctx.translate(gx, gy);
+          ctx.rotate(rot);
+          ctx.lineWidth = 4.5;
+          ctx.beginPath();
+          ctx.arc(0, 0, gr, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.lineWidth = 6;
+          for (let t = 0; t < 10; t++) {
+            const ta = (t * Math.PI * 2) / 10;
+            ctx.beginPath();
+            ctx.moveTo(Math.cos(ta) * (gr - 3), Math.sin(ta) * (gr - 3));
+            ctx.lineTo(Math.cos(ta) * (gr + 10), Math.sin(ta) * (gr + 10));
+            ctx.stroke();
+          }
+          ctx.beginPath();
+          ctx.arc(0, 0, 14, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+        ctx.restore();
+      } else {
+        const sky = ctx.createLinearGradient(0, 0, 0, H);
+        sky.addColorStop(0, "#62c8ef");
+        sky.addColorStop(0.72, "#b5efff");
+        sky.addColorStop(1, "#e3f8ff");
+
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, W, H);
+
+        ctx.fillStyle = "#fff1a8";
+        ctx.beginPath();
+        ctx.arc(W - 95, 105, 38, 0, Math.PI * 2);
+        ctx.fill();
+
+        const cloudShift = (worldTime * 0.28) % 520;
+        for (let cx = -120; cx < W + 300; cx += 250) {
+          drawCloud(cx - cloudShift, 150 + ((Math.abs(cx) * 11) % 90), 0.85);
+        }
+
+        ctx.fillStyle = "#8bd18c";
+        ctx.beginPath();
+        ctx.moveTo(0, groundY);
+        for (let bx = 0; bx < W + 240; bx += 240) {
+          ctx.quadraticCurveTo(bx + 100, 500, bx + 215, groundY);
+          ctx.quadraticCurveTo(bx + 330, 515, bx + 480, groundY);
+        }
+        ctx.lineTo(W, groundY);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Hạt môi trường từng map
+      for (const p of ambientParticles) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        if (p.kind === "ember") {
+          ctx.fillStyle = "#ff9f1c";
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (p.kind === "bubble") {
+          ctx.strokeStyle = "#bae6fd";
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.stroke();
+        } else if (p.kind === "star") {
+          ctx.fillStyle = "#e2e8f0";
+          ctx.fillRect(p.x, p.y, p.size, p.size);
+        } else if (p.kind === "neonRain") {
+          ctx.strokeStyle = p.color || "#06b6d4";
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(p.x - 4, p.y + 11);
+          ctx.stroke();
+        } else if (p.kind === "firefly") {
+          const breathAlpha = 0.35 + 0.65 * Math.abs(Math.sin(worldTime * 0.08 + p.x));
+          ctx.globalAlpha = Math.max(0, p.life / p.maxLife) * breathAlpha;
+          ctx.fillStyle = "#bef264";
+          ctx.beginPath();
+          ctx.arc(p.x, p.y + Math.sin(worldTime * 0.08 + p.x) * 3, p.size, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (p.kind === "goldDust") {
+          ctx.fillStyle = "#fde047";
+          ctx.fillRect(p.x, p.y, p.size, p.size);
+        } else {
+          ctx.fillStyle = "#ffffff";
+          ctx.translate(p.x, p.y);
+          ctx.rotate(Math.sin(worldTime * 0.05 + p.x) * 0.6);
+          ctx.beginPath();
+          ctx.ellipse(0, 0, p.size * 1.4, p.size * 0.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+
+    // ---- Vẽ Đàn Cá Ngược Chiều (Map Đáy Đại Dương) ----
+    function drawFish(targetLayer) {
+      if (selectedMap !== "abyssalSea" || fishList.length === 0) return;
+
+      const cfg = FISH_CONFIG[selectedLevel] || FISH_CONFIG.normal;
+      const baseAlpha = targetLayer === "bg" ? 0.42 : cfg.fgAlpha;
+      const isBg = targetLayer === "bg";
+
+      for (const f of fishList) {
+        if (f.layer !== targetLayer) continue;
+        if (f.x < -60 || f.x > W + 60) continue;
+
+        ctx.save();
+        ctx.globalAlpha = baseAlpha;
+        ctx.translate(f.x, f.y);
+
+        // Góc xoay nhẹ theo hướng di chuyển kết hợp sóng uốn
+        const angle = Math.atan2(
+          f.scatterVy + Math.cos(worldTime * f.waveFreq + f.phase) * 0.8,
+          f.vx + f.scatterVx
+        );
+        ctx.rotate(angle);
+
+        // Bảng màu theo colorType và layer (bg dùng tông tối / lạnh hơn để tách chiều sâu)
+        let bodyColor, bellyColor, finColor, eyeWhite = "#ffffff", eyePupil = "#0f172a";
+
+        if (f.colorType === "silver") {
+          bodyColor = isBg ? "#0e7490" : "#7dd3fc";
+          bellyColor = isBg ? "#38bdf8" : "#e0f2fe";
+          finColor = isBg ? "#155e75" : "#0284c7";
+        } else if (f.colorType === "coral") {
+          bodyColor = isBg ? "#be123c" : "#fb7185";
+          bellyColor = isBg ? "#f43f5e" : "#fecdd3";
+          finColor = isBg ? "#881337" : "#e11d48";
+        } else {
+          // "glow"
+          bodyColor = isBg ? "#7e22ce" : "#d8b4fe";
+          bellyColor = isBg ? "#a855f7" : "#f3e8ff";
+          finColor = isBg ? "#581c87" : "#9333ea";
+
+          // Giả lập phát sáng bằng elip bán trong suốt lớn hơn 1.35x không dùng shadowBlur
+          ctx.fillStyle = isBg ? "rgba(147, 51, 234, 0.18)" : "rgba(192, 132, 252, 0.25)";
+          ctx.beginPath();
+          ctx.ellipse(0, 0, f.size * 1.35, f.size * 0.72, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        const tailWag = Math.sin(worldTime * 0.38 + f.tailPhase) * (f.size * 0.35);
+
+        // 1. Vây đuôi (tam giác nối từ -size * 0.85 ra -size * 1.45, đầu đuôi lắc theo tailWag)
+        ctx.fillStyle = finColor;
+        ctx.beginPath();
+        ctx.moveTo(-f.size * 0.85, 0);
+        ctx.lineTo(-f.size * 1.45, -f.size * 0.45 + tailWag);
+        ctx.lineTo(-f.size * 1.22, tailWag * 0.3);
+        ctx.lineTo(-f.size * 1.45, f.size * 0.45 + tailWag);
+        ctx.closePath();
+        ctx.fill();
+
+        // 2. Vây lưng (tam giác nhỏ phía trên thân)
+        ctx.beginPath();
+        ctx.moveTo(-f.size * 0.18, -f.size * 0.45);
+        ctx.lineTo(-f.size * 0.42, -f.size * 0.88);
+        ctx.lineTo(f.size * 0.18, -f.size * 0.45);
+        ctx.closePath();
+        ctx.fill();
+
+        // 3. Vây bụng (nhỏ phía dưới)
+        ctx.beginPath();
+        ctx.moveTo(-f.size * 0.10, f.size * 0.45);
+        ctx.lineTo(-f.size * 0.28, f.size * 0.76);
+        ctx.lineTo(f.size * 0.12, f.size * 0.45);
+        ctx.closePath();
+        ctx.fill();
+
+        // 4. Thân cá (hình elip)
+        ctx.fillStyle = bodyColor;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, f.size, f.size * 0.52, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 5. Bụng cá (sáng màu)
+        ctx.fillStyle = bellyColor;
+        ctx.beginPath();
+        ctx.ellipse(0, f.size * 0.14, f.size * 0.82, f.size * 0.32, 0, 0, Math.PI);
+        ctx.fill();
+
+        // 6. Mắt cá (chấm trắng ở size * 0.48, -size * 0.12 + con ngươi đen nhỏ bên trong)
+        const eyeX = f.size * 0.48;
+        const eyeY = -f.size * 0.12;
+        const eyeR = Math.max(1.5, f.size * 0.16);
+        ctx.fillStyle = eyeWhite;
+        ctx.beginPath();
+        ctx.arc(eyeX, eyeY, eyeR, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = eyePupil;
+        ctx.beginPath();
+        ctx.arc(eyeX + eyeR * 0.25, eyeY, eyeR * 0.52, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+    }
+
+    function drawSpeedLines() {
+      const isFast =
+        (bonusPhase === "active" && (activeBonusType === "turbo" || activeBonusType === "jackpot")) ||
+        (selectedMap === "spaceStation" && hyperTimer > 0);
+      if (!isFast) return;
+
+      ctx.save();
+      ctx.strokeStyle =
+        selectedMap === "spaceStation" && hyperTimer > 0
+          ? "rgba(34, 211, 238, 0.4)"
+          : activeBonusType === "jackpot"
+          ? "rgba(255, 245, 180, 0.35)"
+          : "rgba(255, 150, 180, 0.35)";
+      ctx.lineWidth = 2;
+
+      for (let i = 0; i < 10; i++) {
+        const y = ((i * 67 + 25) % (groundY - 40)) + 20;
+        const x = W - ((worldTime * 18 + i * 95) % (W + 140));
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + 75, y);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawWindRings() {
+      for (const ring of windRings) {
+        if (ring.used) continue;
+        ctx.save();
+        ctx.translate(ring.x, ring.y);
+
+        // Hào quang ngoài mờ (không shadowBlur)
+        ctx.fillStyle = "rgba(114, 239, 221, 0.15)";
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 16, ring.radius + 4, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Vòng nguyệt quế vàng - trắng
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 12, ring.radius, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 8, ring.radius * 0.8, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Đường gió xoắn ốc lõi giữa
+        ctx.strokeStyle = "#72efdd";
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        const spin = worldTime * 0.15;
+        for (let t = 0; t < 2.5 * Math.PI; t += 0.2) {
+          const r = 2 + t * 2.2;
+          const sx = Math.cos(t + spin) * (r * 0.4);
+          const sy = Math.sin(t + spin) * r;
+          if (t === 0) ctx.moveTo(sx, sy);
+          else ctx.lineTo(sx, sy);
+        }
+        ctx.stroke();
+
+        // Đôi cánh thiên thần mini 2 bên vỗ nhẹ
+        const wingFlap = Math.sin(worldTime * 0.25) * 4;
+        // Cánh trái
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.moveTo(-12, -8);
+        ctx.quadraticCurveTo(-22, -14 + wingFlap, -28, -6 + wingFlap);
+        ctx.quadraticCurveTo(-20, 2, -12, 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = "#fef08a";
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        // Cánh phải
+        ctx.beginPath();
+        ctx.moveTo(12, -8);
+        ctx.quadraticCurveTo(22, -14 + wingFlap, 28, -6 + wingFlap);
+        ctx.quadraticCurveTo(20, 2, 12, 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.restore();
+      }
+    }
+
+    function drawHyperGates() {
+      for (const g of hyperGates) {
+        if (g.used) continue;
+        ctx.save();
+        ctx.translate(g.x, g.y);
+
+        // Nền bát giác mờ
+        ctx.fillStyle = "rgba(34, 211, 238, 0.16)";
+        ctx.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const a = (i * Math.PI) / 4;
+          const px = Math.cos(a) * (g.radius * 0.55);
+          const py = Math.sin(a) * g.radius;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+
+        // Khung bát giác ngoài xoay thuận #22d3ee
+        const rot1 = (worldTime * 0.03) % (Math.PI * 2);
+        ctx.strokeStyle = "#22d3ee";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const a = rot1 + (i * Math.PI) / 4;
+          const px = Math.cos(a) * (g.radius * 0.52);
+          const py = Math.sin(a) * g.radius;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.stroke();
+
+        // Khung bát giác trong xoay ngược #818cf8
+        const rot2 = (-worldTime * 0.04) % (Math.PI * 2);
+        ctx.strokeStyle = "#818cf8";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const a = rot2 + (i * Math.PI) / 4;
+          const px = Math.cos(a) * (g.radius * 0.38);
+          const py = Math.sin(a) * (g.radius * 0.72);
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.stroke();
+
+        // Mũi tên >> trượt lặp về phía trước
+        const slide = (worldTime * 0.8) % 12 - 6;
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2.2;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        // Mũi tên 1
+        ctx.moveTo(-5 + slide, -6);
+        ctx.lineTo(1 + slide, 0);
+        ctx.lineTo(-5 + slide, 6);
+        // Mũi tên 2
+        ctx.moveTo(3 + slide, -6);
+        ctx.lineTo(9 + slide, 0);
+        ctx.lineTo(3 + slide, 6);
+        ctx.stroke();
+
+        // Nhãn nhỏ +2
+        ctx.font = "bold 11px Arial";
+        ctx.fillStyle = "#a5f3fc";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("+2", 0, 16);
+
+        ctx.restore();
+      }
+    }
+
+    function drawMeteors() {
+      for (const m of meteors) {
+        ctx.save();
+        if (m.warnTimer > 0) {
+          // Đường laser đỏ nét đứt tăng dần độ rõ (alpha từ 0.25 lên 0.95) và tần số nhấp nháy khi warnTimer đếm ngược về 0
+          const progress = Math.max(0, Math.min(1, 1 - (m.warnTimer / 72)));
+          const baseAlpha = 0.25 + 0.70 * progress;
+          const blinkRate = 0.3 + 0.7 * progress;
+          const flash = Math.sin(worldTime * blinkRate * 12) > 0 ? 1 : 0.45;
+          const laserAlpha = Math.min(0.95, baseAlpha * flash);
+
+          ctx.strokeStyle = `rgba(239, 68, 68, ${laserAlpha})`;
+          ctx.lineWidth = 2 + progress * 1.5;
+          ctx.setLineDash([8, 6]);
+          ctx.beginPath();
+          ctx.moveTo(m.x, m.y);
+          ctx.lineTo(m.x + m.vx * 85, m.y + m.vy * 85);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Tâm ngắm nhỏ (reticle) ở mép phải nơi thiên thạch sắp lao vào
+          const reticleX = W - 16;
+          const reticleY = Math.max(30, Math.min(groundY - 30, m.y));
+          ctx.strokeStyle = `rgba(239, 68, 68, ${laserAlpha})`;
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.arc(reticleX, reticleY, 8 + Math.sin(worldTime * 0.4) * 2, 0, Math.PI * 2);
+          ctx.stroke();
+
+          // Dấu thập tâm ngắm
+          ctx.beginPath();
+          ctx.moveTo(reticleX - 11, reticleY);
+          ctx.lineTo(reticleX + 11, reticleY);
+          ctx.moveTo(reticleX, reticleY - 11);
+          ctx.lineTo(reticleX, reticleY + 11);
+          ctx.stroke();
+
+          // Ký hiệu cảnh báo
+          ctx.fillStyle = `rgba(239, 68, 68, ${laserAlpha})`;
+          ctx.font = "bold 13px Arial";
+          ctx.textAlign = "right";
+          ctx.textBaseline = "middle";
+          ctx.fillText("⚠", reticleX - 14, reticleY);
+        } else {
+          const backAngle = Math.atan2(-m.vy, -m.vx);
+          const forwardAngle = Math.atan2(m.vy, m.vx);
+
+          // 1. Vẽ đuôi khí quyển 3 lớp (Re-entry Wake)
+          ctx.save();
+          ctx.translate(m.x, m.y);
+          ctx.rotate(backAngle);
+
+          // Lớp ngoài: đỏ sẫm khói mờ
+          ctx.fillStyle = "rgba(153, 27, 27, 0.35)";
+          ctx.beginPath();
+          ctx.moveTo(0, -m.radius * 0.95);
+          ctx.quadraticCurveTo(m.radius * 2.2, -m.radius * 0.75, m.radius * 4.8, 0);
+          ctx.quadraticCurveTo(m.radius * 2.2, m.radius * 0.75, 0, m.radius * 0.95);
+          ctx.closePath();
+          ctx.fill();
+
+          // Lớp giữa: cam rực
+          ctx.fillStyle = "rgba(249, 115, 22, 0.65)";
+          ctx.beginPath();
+          ctx.moveTo(0, -m.radius * 0.7);
+          ctx.quadraticCurveTo(m.radius * 1.6, -m.radius * 0.5, m.radius * 3.2, 0);
+          ctx.quadraticCurveTo(m.radius * 1.6, m.radius * 0.5, 0, m.radius * 0.7);
+          ctx.closePath();
+          ctx.fill();
+
+          // Lõi trong: vàng trắng
+          ctx.fillStyle = "rgba(254, 240, 138, 0.85)";
+          ctx.beginPath();
+          ctx.moveTo(0, -m.radius * 0.42);
+          ctx.quadraticCurveTo(m.radius * 0.9, -m.radius * 0.28, m.radius * 1.8, 0);
+          ctx.quadraticCurveTo(m.radius * 0.9, m.radius * 0.28, 0, m.radius * 0.42);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.restore();
+
+          // 2. Vẽ thân đá xoay đa giác 10 cạnh & gradient
+          ctx.save();
+          ctx.translate(m.x, m.y);
+
+          // Gradient chuyển từ xám đá sáng ở mặt trước sang đen than ở mặt sau
+          const grad = ctx.createLinearGradient(
+            -Math.cos(forwardAngle) * m.radius,
+            -Math.sin(forwardAngle) * m.radius,
+            Math.cos(forwardAngle) * m.radius,
+            Math.sin(forwardAngle) * m.radius
+          );
+          grad.addColorStop(0, "#0f172a");
+          grad.addColorStop(0.5, "#475569");
+          grad.addColorStop(1, "#94a3b8");
+
+          // Xoay thân đá theo m.rot
+          ctx.save();
+          ctx.rotate(m.rot || 0);
+          ctx.fillStyle = grad;
+          ctx.strokeStyle = "#334155";
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          const verts = m.vertices;
+          if (verts && verts.length > 0) {
+            ctx.moveTo(verts[0].x, verts[0].y);
+            for (let i = 1; i < verts.length; i++) {
+              ctx.lineTo(verts[i].x, verts[i].y);
+            }
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          } else {
+            ctx.arc(0, 0, m.radius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+
+          // Hố va chạm (craters)
+          if (m.craters) {
+            for (const c of m.craters) {
+              ctx.fillStyle = "#1e293b";
+              ctx.beginPath();
+              ctx.arc(c.ox, c.oy, c.r, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.strokeStyle = "rgba(15, 23, 42, 0.75)";
+              ctx.lineWidth = 0.8;
+              ctx.stroke();
+            }
+          }
+          ctx.restore(); // hết xoay m.rot
+
+          // 3. Vết nứt nóng chảy ở mặt tiếp xúc & vòng cung nhiệt (bow shock)
+          ctx.save();
+          ctx.rotate(forwardAngle);
+
+          // Vết nứt màu cam vàng
+          if (m.cracks) {
+            ctx.strokeStyle = "#f59e0b";
+            ctx.lineWidth = 1.3;
+            for (const cr of m.cracks) {
+              ctx.beginPath();
+              const sx = Math.cos(cr.ang) * (m.radius * 0.82);
+              const sy = Math.sin(cr.ang) * (m.radius * 0.82);
+              ctx.moveTo(sx, sy);
+              const ex = sx - Math.cos(cr.ang + cr.branchAng) * cr.len;
+              const ey = sy - Math.sin(cr.ang + cr.branchAng) * cr.len;
+              ctx.lineTo(ex, ey);
+              ctx.stroke();
+            }
+          }
+
+          // Vòng cung nhiệt (bow shock) 2 lớp không dùng shadowBlur
+          ctx.strokeStyle = "rgba(249, 115, 22, 0.45)";
+          ctx.lineWidth = 4.5;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.arc(0, 0, m.radius + 3.5, -0.68, 0.68);
+          ctx.stroke();
+
+          ctx.strokeStyle = "#fef08a";
+          ctx.lineWidth = 2.0;
+          ctx.beginPath();
+          ctx.arc(0, 0, m.radius + 3.5, -0.68, 0.68);
+          ctx.stroke();
+
+          ctx.restore();
+
+          ctx.restore();
+        }
+        ctx.restore();
+      }
+    }
+
+    // ---- Object Chướng Ngại Vật Riêng Biệt Cho 5 Map (Giữ nguyên hitbox) ----
+    function drawPipe(pipe) {
+      if (pipe.broken) return;
+
+      if (pipe.glitchTimer > 0) {
+        pipe.glitchTimer -= 1;
+        ctx.save();
+        ctx.strokeStyle = Math.sin(worldTime * 0.4) > 0 ? "#06b6d4" : "#ec4899";
+        ctx.lineWidth = 3.0;
+        ctx.strokeRect(pipe.x - 2, 0, pipeWidth + 4, pipe.gapY);
+        ctx.strokeRect(pipe.x - 2, pipe.gapY + pipe.gap, pipeWidth + 4, groundY - (pipe.gapY + pipe.gap));
+        ctx.restore();
+      }
+      const bottomY = pipe.gapY + pipe.gap;
+
+      if (selectedMap === "hell") {
+        // MAP 2: Trụ đá Obsidian & hàm răng nhũ đá dung nham
+        const grad = ctx.createLinearGradient(pipe.x, 0, pipe.x + pipeWidth, 0);
+        grad.addColorStop(0, "#170b0e");
+        grad.addColorStop(0.4, "#3b171c");
+        grad.addColorStop(1, "#120608");
+
+        ctx.fillStyle = grad;
+        ctx.fillRect(pipe.x + 2, 0, pipeWidth - 4, pipe.gapY - 18);
+        ctx.fillRect(pipe.x + 2, bottomY + 18, pipeWidth - 4, groundY - bottomY - 18);
+
+        // Rãnh nứt nham thạch đỏ rực dọc thân trụ
+        ctx.strokeStyle = "#ff5400";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(pipe.x + 22, 0);
+        ctx.lineTo(pipe.x + 30, pipe.gapY * 0.45);
+        ctx.lineTo(pipe.x + 18, pipe.gapY - 22);
+        ctx.moveTo(pipe.x + 48, bottomY + 22);
+        ctx.lineTo(pipe.x + 36, bottomY + (groundY - bottomY) * 0.55);
+        ctx.lineTo(pipe.x + 50, groundY);
+        ctx.stroke();
+
+        // Hàm răng nhũ đá nhọn chĩa vào khe bay
+        ctx.fillStyle = "#2b0f14";
+        ctx.strokeStyle = "#ff6b35";
+        ctx.lineWidth = 2;
+
+        // Hàm trên (nhũ đá rủ xuống)
+        ctx.beginPath();
+        ctx.moveTo(pipe.x - 4, pipe.gapY - 20);
+        ctx.lineTo(pipe.x + 10, pipe.gapY);
+        ctx.lineTo(pipe.x + 24, pipe.gapY - 12);
+        ctx.lineTo(pipe.x + 36, pipe.gapY);
+        ctx.lineTo(pipe.x + 50, pipe.gapY - 12);
+        ctx.lineTo(pipe.x + 62, pipe.gapY);
+        ctx.lineTo(pipe.x + pipeWidth + 4, pipe.gapY - 20);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Hàm dưới (nhũ đá mọc lên)
+        ctx.beginPath();
+        ctx.moveTo(pipe.x - 4, bottomY + 20);
+        ctx.lineTo(pipe.x + 10, bottomY);
+        ctx.lineTo(pipe.x + 24, bottomY + 12);
+        ctx.lineTo(pipe.x + 36, bottomY);
+        ctx.lineTo(pipe.x + 50, bottomY + 12);
+        ctx.lineTo(pipe.x + 62, bottomY);
+        ctx.lineTo(pipe.x + pipeWidth + 4, bottomY + 20);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else if (selectedMap === "heaven") {
+        // MAP 3: Cột đền cẩm thạch Hy Lạp & đám mây vàng
+        const grad = ctx.createLinearGradient(pipe.x, 0, pipe.x + pipeWidth, 0);
+        grad.addColorStop(0, "#cbd5e1");
+        grad.addColorStop(0.3, "#ffffff");
+        grad.addColorStop(0.75, "#f8fafc");
+        grad.addColorStop(1, "#94a3b8");
+
+        ctx.fillStyle = grad;
+        ctx.fillRect(pipe.x + 6, 0, pipeWidth - 12, pipe.gapY - 22);
+        ctx.fillRect(pipe.x + 6, bottomY + 22, pipeWidth - 12, groundY - bottomY - 22);
+
+        // Rãnh dọc kiểu cột đền Parthenon
+        ctx.strokeStyle = "#cbd5e1";
+        ctx.lineWidth = 2;
+        for (let f = 18; f <= pipeWidth - 18; f += 12) {
+          ctx.beginPath();
+          ctx.moveTo(pipe.x + f, 0);
+          ctx.lineTo(pipe.x + f, pipe.gapY - 22);
+          ctx.moveTo(pipe.x + f, bottomY + 22);
+          ctx.lineTo(pipe.x + f, groundY);
+          ctx.stroke();
+        }
+
+        // Đầu cột vàng kim + đám mây trắng
+        ctx.fillStyle = "#fde047";
+        ctx.strokeStyle = "#ca8a04";
+        ctx.lineWidth = 2;
+        ctx.fillRect(pipe.x - 4, pipe.gapY - 22, pipeWidth + 8, 14);
+        ctx.strokeRect(pipe.x - 4, pipe.gapY - 22, pipeWidth + 8, 14);
+        ctx.fillRect(pipe.x - 4, bottomY + 8, pipeWidth + 8, 14);
+        ctx.strokeRect(pipe.x - 4, bottomY + 8, pipeWidth + 8, 14);
+
+        // Viền mây trắng bồng bềnh ở 2 miệng cột
+        ctx.fillStyle = "#ffffff";
+        for (let c = 8; c < pipeWidth; c += 18) {
+          ctx.beginPath();
+          ctx.arc(pipe.x + c, pipe.gapY - 6, 10, 0, Math.PI * 2);
+          ctx.arc(pipe.x + c, bottomY + 6, 10, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (selectedMap === "abyssalSea") {
+        // MAP 4: Trụ gỗ tàu đắm phủ rêu & rặng san hô phát quang
+        const wood = ctx.createLinearGradient(pipe.x, 0, pipe.x + pipeWidth, 0);
+        wood.addColorStop(0, "#291d14");
+        wood.addColorStop(0.45, "#5c4028");
+        wood.addColorStop(1, "#261a11");
+
+        ctx.fillStyle = wood;
+        ctx.fillRect(pipe.x + 6, 0, pipeWidth - 12, pipe.gapY - 20);
+        ctx.fillRect(pipe.x + 6, bottomY + 20, pipeWidth - 12, groundY - bottomY - 20);
+
+        // Ván gỗ & rêu biển
+        ctx.strokeStyle = "#1c1917";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(pipe.x + 6, 0, pipeWidth - 12, pipe.gapY - 20);
+        ctx.strokeRect(pipe.x + 6, bottomY + 20, pipeWidth - 12, groundY - bottomY - 20);
+
+        ctx.fillStyle = "#10b98188";
+        ctx.fillRect(pipe.x + 10, pipe.gapY - 45, 16, 25);
+        ctx.fillRect(pipe.x + 42, bottomY + 20, 18, 32);
+
+        // Rặng san hô phát quang màu hồng cam / tím ở 2 đầu
+        const drawCoralCluster = (yEdge, dir) => {
+          ctx.fillStyle = "#fb7185";
+          ctx.strokeStyle = "#f43f5e";
+          ctx.lineWidth = 2;
+          for (let i = 0; i < 4; i++) {
+            const cx = pipe.x + 8 + i * 18;
+            const h = 16 + ((i + Math.floor(pipe.seed || 0)) % 2) * 6;
+            ctx.beginPath();
+            ctx.roundRect(cx - 5, dir > 0 ? yEdge - h : yEdge, 10, h, 5);
+            ctx.fill();
+            ctx.stroke();
+          }
+          ctx.fillStyle = "#c084fc";
+          ctx.beginPath();
+          ctx.arc(pipe.x + 20, dir > 0 ? yEdge - 14 : yEdge + 14, 7, 0, Math.PI * 2);
+          ctx.arc(pipe.x + 52, dir > 0 ? yEdge - 12 : yEdge + 12, 8, 0, Math.PI * 2);
+          ctx.fill();
+        };
+
+        drawCoralCluster(pipe.gapY, 1);
+        drawCoralCluster(bottomY, -1);
+      } else if (selectedMap === "spaceStation") {
+        // MAP 5: Trụ hợp kim & Trạm phát cung điện Plasma
+        const metal = ctx.createLinearGradient(pipe.x, 0, pipe.x + pipeWidth, 0);
+        metal.addColorStop(0, "#334155");
+        metal.addColorStop(0.35, "#cbd5e1");
+        metal.addColorStop(0.7, "#94a3b8");
+        metal.addColorStop(1, "#1e293b");
+
+        ctx.fillStyle = metal;
+        ctx.fillRect(pipe.x + 5, 0, pipeWidth - 10, pipe.gapY - 22);
+        ctx.fillRect(pipe.x + 5, bottomY + 22, pipeWidth - 10, groundY - bottomY - 22);
+
+        // Rãnh tản nhiệt & đèn cảnh báo đỏ
+        ctx.fillStyle = "#0f172a";
+        for (let y = 20; y < pipe.gapY - 32; y += 26) {
+          ctx.fillRect(pipe.x + 14, y, pipeWidth - 28, 7);
+        }
+        for (let y = bottomY + 34; y < groundY - 12; y += 26) {
+          ctx.fillRect(pipe.x + 14, y, pipeWidth - 28, 7);
+        }
+
+        // Đầu phát từ trường Plasma
+        ctx.fillStyle = "#1e293b";
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 2.5;
+        ctx.fillRect(pipe.x - 5, pipe.gapY - 22, pipeWidth + 10, 22);
+        ctx.strokeRect(pipe.x - 5, pipe.gapY - 22, pipeWidth + 10, 22);
+        ctx.fillRect(pipe.x - 5, bottomY, pipeWidth + 10, 22);
+        ctx.strokeRect(pipe.x - 5, bottomY, pipeWidth + 10, 22);
+
+        // Đèn LED cảnh báo đỏ + cung điện tích xanh dọc mép khe bay
+        const ledOn = Math.sin(worldTime * 0.25) > 0;
+        ctx.fillStyle = ledOn ? "#ef4444" : "#7f1d1d";
+        ctx.beginPath();
+        ctx.arc(pipe.x + pipeWidth / 2, pipe.gapY - 11, 4, 0, Math.PI * 2);
+        ctx.arc(pipe.x + pipeWidth / 2, bottomY + 11, 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = "#22d3ee";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(pipe.x - 4, pipe.gapY);
+        ctx.lineTo(pipe.x + pipeWidth / 2, pipe.gapY + (Math.random() - 0.5) * 5);
+        ctx.lineTo(pipe.x + pipeWidth + 4, pipe.gapY);
+        ctx.moveTo(pipe.x - 4, bottomY);
+        ctx.lineTo(pipe.x + pipeWidth / 2, bottomY + (Math.random() - 0.5) * 5);
+        ctx.lineTo(pipe.x + pipeWidth + 4, bottomY);
+        ctx.stroke();
+      } else if (selectedMap === "cyberCity") {
+        // MAP 6: Tháp công nghệ Hologram & Trụ cáp điện
+        const grad = ctx.createLinearGradient(pipe.x, 0, pipe.x + pipeWidth, 0);
+        grad.addColorStop(0, "#090d16");
+        grad.addColorStop(0.5, "#1e293b");
+        grad.addColorStop(1, "#0f172a");
+
+        ctx.fillStyle = grad;
+        ctx.fillRect(pipe.x + 4, 0, pipeWidth - 8, pipe.gapY - 18);
+        ctx.fillRect(pipe.x + 4, bottomY + 18, pipeWidth - 8, groundY - bottomY - 18);
+
+        // Viền Neon Cyan & Magenta 2 bên
+        ctx.strokeStyle = "#06b6d4";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(pipe.x + 4, 0);
+        ctx.lineTo(pipe.x + 4, pipe.gapY - 18);
+        ctx.moveTo(pipe.x + 4, bottomY + 18);
+        ctx.lineTo(pipe.x + 4, groundY);
+        ctx.stroke();
+
+        ctx.strokeStyle = "#ec4899";
+        ctx.beginPath();
+        ctx.moveTo(pipe.x + pipeWidth - 4, 0);
+        ctx.lineTo(pipe.x + pipeWidth - 4, pipe.gapY - 18);
+        ctx.moveTo(pipe.x + pipeWidth - 4, bottomY + 18);
+        ctx.lineTo(pipe.x + pipeWidth - 4, groundY);
+        ctx.stroke();
+
+        // Biển Hologram ở 2 đầu khe bay có vạch quét ngang nhấp nháy
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(pipe.x - 4, pipe.gapY - 18, pipeWidth + 8, 18);
+        ctx.fillRect(pipe.x - 4, bottomY, pipeWidth + 8, 18);
+
+        ctx.strokeStyle = "#06b6d4";
+        ctx.lineWidth = 1.8;
+        ctx.strokeRect(pipe.x - 4, pipe.gapY - 18, pipeWidth + 8, 18);
+        ctx.strokeStyle = "#ec4899";
+        ctx.strokeRect(pipe.x - 4, bottomY, pipeWidth + 8, 18);
+
+        // Vạch scanline hologram
+        ctx.fillStyle = "rgba(6, 182, 212, 0.4)";
+        const scanOffset = (worldTime * 2) % 14;
+        ctx.fillRect(pipe.x, pipe.gapY - 16 + (scanOffset % 12), pipeWidth, 2);
+        ctx.fillStyle = "rgba(236, 72, 153, 0.4)";
+        ctx.fillRect(pipe.x, bottomY + 2 + (scanOffset % 12), pipeWidth, 2);
+      } else if (selectedMap === "mysticForest") {
+        // MAP 7: Cây cổ thụ & Hoa ăn thịt khổng lồ
+        const trunk = ctx.createLinearGradient(pipe.x, 0, pipe.x + pipeWidth, 0);
+        trunk.addColorStop(0, "#2c180b");
+        trunk.addColorStop(0.35, "#5c3419");
+        trunk.addColorStop(0.7, "#3f2311");
+        trunk.addColorStop(1, "#1e0f05");
+
+        ctx.fillStyle = trunk;
+        ctx.fillRect(pipe.x + 5, 0, pipeWidth - 10, pipe.gapY - 20);
+        ctx.fillRect(pipe.x + 5, bottomY + 20, pipeWidth - 10, groundY - bottomY - 20);
+
+        // Dây leo xanh quấn chéo
+        ctx.strokeStyle = "#10b981";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        for (let y = 15; y < pipe.gapY - 30; y += 35) {
+          ctx.moveTo(pipe.x + 5, y);
+          ctx.lineTo(pipe.x + pipeWidth - 5, y + 20);
+        }
+        for (let y = bottomY + 25; y < groundY - 20; y += 35) {
+          ctx.moveTo(pipe.x + 5, y);
+          ctx.lineTo(pipe.x + pipeWidth - 5, y + 20);
+        }
+        ctx.stroke();
+
+        // Hoa ăn thịt ở 2 đầu khe bay
+        const isWarning = !!pipe.isClosingNearMin;
+        const toothGlow = isWarning ? "#f59e0b" : "#ffffff";
+        const jawFill = "#881337";
+
+        // Hàm trên (miệng hoa rủ xuống)
+        ctx.fillStyle = jawFill;
+        ctx.strokeStyle = isWarning ? "#f59e0b" : "#10b981";
+        ctx.lineWidth = 2.2;
+        ctx.fillRect(pipe.x - 4, pipe.gapY - 20, pipeWidth + 8, 14);
+        ctx.strokeRect(pipe.x - 4, pipe.gapY - 20, pipeWidth + 8, 14);
+
+        // Răng nhọn chĩa xuống khe
+        ctx.fillStyle = toothGlow;
+        ctx.beginPath();
+        for (let tx = pipe.x - 2; tx < pipe.x + pipeWidth; tx += 12) {
+          ctx.moveTo(tx, pipe.gapY - 6);
+          ctx.lineTo(tx + 6, pipe.gapY);
+          ctx.lineTo(tx + 12, pipe.gapY - 6);
+        }
+        ctx.closePath();
+        ctx.fill();
+
+        // Hàm dưới (miệng hoa mọc lên)
+        ctx.fillStyle = jawFill;
+        ctx.strokeStyle = isWarning ? "#f59e0b" : "#10b981";
+        ctx.fillRect(pipe.x - 4, bottomY + 6, pipeWidth + 8, 14);
+        ctx.strokeRect(pipe.x - 4, bottomY + 6, pipeWidth + 8, 14);
+
+        // Răng nhọn chĩa lên khe
+        ctx.fillStyle = toothGlow;
+        ctx.beginPath();
+        for (let tx = pipe.x - 2; tx < pipe.x + pipeWidth; tx += 12) {
+          ctx.moveTo(tx, bottomY + 6);
+          ctx.lineTo(tx + 6, bottomY);
+          ctx.lineTo(tx + 12, bottomY + 6);
+        }
+        ctx.closePath();
+        ctx.fill();
+      } else if (selectedMap === "clockworkRealm") {
+        // MAP 8: Trụ đồng hồ cơ khí & Bánh răng mặt số
+        const brass = ctx.createLinearGradient(pipe.x, 0, pipe.x + pipeWidth, 0);
+        brass.addColorStop(0, "#451a03");
+        brass.addColorStop(0.35, "#b45309");
+        brass.addColorStop(0.7, "#78350f");
+        brass.addColorStop(1, "#291102");
+
+        ctx.fillStyle = brass;
+        ctx.fillRect(pipe.x + 5, 0, pipeWidth - 10, pipe.gapY - 22);
+        ctx.fillRect(pipe.x + 5, bottomY + 22, pipeWidth - 10, groundY - bottomY - 22);
+
+        // Đinh tán vàng dọc mép
+        ctx.fillStyle = "#fde047";
+        for (let y = 18; y < pipe.gapY - 26; y += 24) {
+          ctx.fillRect(pipe.x + 8, y, 3, 3);
+          ctx.fillRect(pipe.x + pipeWidth - 11, y, 3, 3);
+        }
+        for (let y = bottomY + 28; y < groundY - 14; y += 24) {
+          ctx.fillRect(pipe.x + 8, y, 3, 3);
+          ctx.fillRect(pipe.x + pipeWidth - 11, y, 3, 3);
+        }
+
+        // Mặt đồng hồ cơ khí ở 2 đầu khe
+        ctx.fillStyle = "#78350f";
+        ctx.strokeStyle = "#f59e0b";
+        ctx.lineWidth = 2.2;
+        ctx.fillRect(pipe.x - 5, pipe.gapY - 22, pipeWidth + 10, 22);
+        ctx.strokeRect(pipe.x - 5, pipe.gapY - 22, pipeWidth + 10, 22);
+        ctx.fillRect(pipe.x - 5, bottomY, pipeWidth + 10, 22);
+        ctx.strokeRect(pipe.x - 5, bottomY, pipeWidth + 10, 22);
+
+        // Bánh răng nhỏ xoay theo worldTime tại tâm 2 mặt đồng hồ
+        const gearRot = worldTime * 0.05;
+        const drawMiniGear = (cy) => {
+          ctx.save();
+          ctx.translate(pipe.x + pipeWidth / 2, cy);
+          ctx.rotate(gearRot);
+          ctx.fillStyle = "#fde047";
+          ctx.beginPath();
+          ctx.arc(0, 0, 6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "#f59e0b";
+          ctx.lineWidth = 2;
+          for (let i = 0; i < 6; i++) {
+            const a = (i * Math.PI * 2) / 6;
+            ctx.beginPath();
+            ctx.moveTo(Math.cos(a) * 4, Math.sin(a) * 4);
+            ctx.lineTo(Math.cos(a) * 8, Math.sin(a) * 8);
+            ctx.stroke();
+          }
+          ctx.restore();
+        };
+
+        drawMiniGear(pipe.gapY - 11);
+        drawMiniGear(bottomY + 11);
+      } else {
+        // MAP 1: Ống nước xanh cổ điển
+      const gradient = ctx.createLinearGradient(
+        pipe.x, 0, pipe.x + pipeWidth, 0
+      );
+      gradient.addColorStop(0, "#168d3b");
+      gradient.addColorStop(0.25, "#36d45c");
+      gradient.addColorStop(0.7, "#27b84b");
+      gradient.addColorStop(1, "#126b31");
+
+      const capHeight = 24;
+      const capOverhang = 7;
+
+      ctx.fillStyle = gradient;
+      ctx.fillRect(pipe.x + 4, 0, pipeWidth - 8, pipe.gapY - capHeight);
+      ctx.fillRect(pipe.x - capOverhang, pipe.gapY - capHeight, pipeWidth + capOverhang * 2, capHeight);
+      ctx.fillRect(pipe.x + 4, bottomY + capHeight, pipeWidth - 8, groundY - bottomY - capHeight);
+      ctx.fillRect(pipe.x - capOverhang, bottomY, pipeWidth + capOverhang * 2, capHeight);
+
+      ctx.strokeStyle = "#0c6a2d";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(pipe.x + 4, 0, pipeWidth - 8, pipe.gapY - capHeight);
+      ctx.strokeRect(pipe.x - capOverhang, pipe.gapY - capHeight, pipeWidth + capOverhang * 2, capHeight);
+      ctx.strokeRect(pipe.x + 4, bottomY + capHeight, pipeWidth - 8, groundY - bottomY - capHeight);
+      ctx.strokeRect(pipe.x - capOverhang, bottomY, pipeWidth + capOverhang * 2, capHeight);
+
+        ctx.fillStyle = "#ffffff38";
+        ctx.fillRect(pipe.x + 12, 0, 7, pipe.gapY - capHeight);
+        ctx.fillRect(pipe.x + 12, bottomY + capHeight, 7, groundY - bottomY - capHeight);
+      }
+
+      // Trụ Bọc Thép (Roguelike Tầng 6+)
+      if (pipe.isArmored) {
+        const beltH = 14;
+        const bw = pipeWidth + 12;
+        const bx = pipe.x - 6;
+
+        // Đai trên
+        const ty = pipe.gapY - beltH - 2;
+        ctx.fillStyle = "#94a3b8";
+        ctx.fillRect(bx, ty, bw, beltH);
+        ctx.strokeStyle = "#334155";
+        ctx.lineWidth = 1.8;
+        ctx.strokeRect(bx, ty, bw, beltH);
+        ctx.fillStyle = "#e2e8f0";
+        for (let r = 0; r < 3; r++) {
+          const rx = bx + bw * (0.2 + r * 0.3);
+          const ry = ty + beltH / 2;
+          ctx.beginPath();
+          ctx.arc(rx, ry, 2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Đai dưới
+        const by = bottomY + 2;
+        ctx.fillStyle = "#94a3b8";
+        ctx.fillRect(bx, by, bw, beltH);
+        ctx.strokeStyle = "#334155";
+        ctx.strokeRect(bx, by, bw, beltH);
+        ctx.fillStyle = "#e2e8f0";
+        for (let r = 0; r < 3; r++) {
+          const rx = bx + bw * (0.2 + r * 0.3);
+          const ry = by + beltH / 2;
+          ctx.beginPath();
+          ctx.arc(rx, ry, 2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Trụ Vàng (Bounty Hunter / Midas)
+      if (pipe.isGold || pipe.isMidasPipe) {
+        const bw = pipeWidth + 8;
+        const bx = pipe.x - 4;
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 2.5;
+        ctx.strokeRect(bx, pipe.gapY - 14, bw, 14);
+        ctx.strokeRect(bx, bottomY, bw, 14);
+        if (pipe.isMidasPipe) {
+          ctx.fillStyle = "rgba(253, 224, 71, 0.22)";
+          ctx.fillRect(pipe.x, 0, pipeWidth, pipe.gapY);
+          ctx.fillRect(pipe.x, bottomY, pipeWidth, groundY - bottomY);
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(pipe.x, 0, pipeWidth, pipe.gapY);
+          ctx.strokeRect(pipe.x, bottomY, pipeWidth, groundY - bottomY);
+        }
+      }
+    }
+
+    function drawSuckedObjects() {
+      for (const obj of suckedObjects) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, obj.scale);
+        ctx.translate(obj.x, obj.y);
+        ctx.rotate(obj.rot);
+        ctx.scale(obj.scale, obj.scale);
+
+        if (obj.type === "pipe") {
+          ctx.translate(-pipeWidth / 2, -groundY / 2);
+          drawPipe({
+            x: 0,
+            gapY: obj.gapY,
+            gap: obj.gap,
+            seed: obj.seed,
+            broken: false
+          });
+        } else {
+          drawCoin({
+            x: 0,
+            y: 0,
+            radius: obj.radius,
+            phase: 0,
+            isFire: obj.isFire,
+            isBonus: false
+          });
+        }
+        ctx.restore();
+      }
+    }
+
+    function drawAfterimages() {
+      for (const ai of afterimages) {
+        const ratio = Math.max(0, ai.life / ai.maxLife);
+        ctx.save();
+        ctx.globalAlpha = ratio * 0.34;
+        ctx.translate(ai.x, ai.y);
+        ctx.rotate(ai.rotation);
+
+        if (ai.skinId === "pixelOverlord") {
+          ctx.fillStyle = ai.color;
+          ctx.fillRect(-15, -12, 30, 24);
+        } else if (ai.skinId === "quantumGlitch") {
+          ctx.fillStyle = "#22d3ee";
+          ctx.beginPath();
+          ctx.ellipse(-4, -2, 16, 13, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#e879f9";
+          ctx.beginPath();
+          ctx.ellipse(4, 2, 16, 13, 0, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.fillStyle = ai.color;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 17 * (0.7 + ratio * 0.3), 14 * (0.7 + ratio * 0.3), 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+
+    // ---- Hàm vẽ đặc biệt cho Skin 10.000 xu: Phượng Hoàng Bất Tử (2 Dạng) ----
+    function drawImmortalPhoenix(scale, rotation) {
+      const isAzure = phoenixForm === "azure";
+      const cPrimary = isAzure ? "#0284c7" : "#dc2626";
+      const cLight = isAzure ? "#f0f9ff" : "#fde047";
+      const cMid = isAzure ? "#38bdf8" : "#f97316";
+      const cDark = isAzure ? "#0c4a6e" : "#7f1d1d";
+      const cEye = isAzure ? "#7dd3fc" : "#fbbf24";
+
+      // 1. 5 dải lụa thuôn nhọn có khối uốn sóng vật lý theo vận tốc
+      const velWave = Math.max(-1, Math.min(1, bird.velocity * 0.12));
+      for (let t = 0; t < 5; t++) {
+        const offset = (t - 2) * 3.8;
+        const len = t === 2 ? 52 : (t === 1 || t === 3) ? 44 : 35;
+        const w1 = Math.sin(worldTime * 0.24 + t * 0.9) * 6 - velWave * 8;
+        const w2 = Math.cos(worldTime * 0.24 + t * 0.9) * 8 - velWave * 12;
+
+        const p0x = -14, p0y = offset * 0.6;
+        const c1x = -14 - len * 0.4, c1y = offset + w1;
+        const c2x = -14 - len * 0.75, c2y = offset + w2;
+        const p3x = -14 - len, p3y = offset + w1 * 0.8;
+
+        const baseWidth = t === 2 ? 5.2 : 4.4;
+        const steps = 10;
+        const upperPts = [];
+        const lowerPts = [];
+
+        for (let step = 0; step <= steps; step++) {
+          const s = step / steps;
+          const inv = 1 - s;
+          const bx = inv * inv * inv * p0x + 3 * inv * inv * s * c1x + 3 * inv * s * s * c2x + s * s * s * p3x;
+          const by = inv * inv * inv * p0y + 3 * inv * inv * s * c1y + 3 * inv * s * s * c2y + s * s * s * p3y;
+
+          const tx = 3 * inv * inv * (c1x - p0x) + 6 * inv * s * (c2x - c1x) + 3 * s * s * (p3x - c2x);
+          const ty = 3 * inv * inv * (c1y - p0y) + 6 * inv * s * (c2y - c1y) + 3 * s * s * (p3y - c2y);
+          const tLen = Math.hypot(tx, ty) || 1;
+          const nx = -ty / tLen;
+          const ny = tx / tLen;
+
+          const halfW = inv * (baseWidth * 0.5) + 0.3;
+          upperPts.push({ x: bx + nx * halfW, y: by + ny * halfW });
+          lowerPts.push({ x: bx - nx * halfW, y: by - ny * halfW });
+        }
+
+        // Tô LinearGradient dọc theo chiều dài đuôi
+        const ribbonGrad = ctx.createLinearGradient(p0x, 0, p3x, 0);
+        if (isAzure) {
+          ribbonGrad.addColorStop(0, "#ffffff");
+          ribbonGrad.addColorStop(0.28, "#e0f2fe");
+          ribbonGrad.addColorStop(0.68, "#38bdf8");
+          ribbonGrad.addColorStop(1, "#0369a1");
+        } else {
+          ribbonGrad.addColorStop(0, "#fffbeb");
+          ribbonGrad.addColorStop(0.28, "#fde047");
+          ribbonGrad.addColorStop(0.68, "#f97316");
+          ribbonGrad.addColorStop(1, "#dc2626");
+        }
+
+        ctx.fillStyle = ribbonGrad;
+        ctx.beginPath();
+        ctx.moveTo(upperPts[0].x, upperPts[0].y);
+        for (let k = 1; k <= steps; k++) ctx.lineTo(upperPts[k].x, upperPts[k].y);
+        for (let k = steps; k >= 0; k--) ctx.lineTo(lowerPts[k].x, lowerPts[k].y);
+        ctx.closePath();
+        ctx.fill();
+
+        // Mắt phượng hình giọt nước phát sáng ở đầu đuôi
+        if (t >= 1 && t <= 3) {
+          const ex = p3x;
+          const ey = p3y;
+          ctx.fillStyle = cLight;
+          ctx.beginPath();
+          ctx.ellipse(ex, ey, 4.6, 2.6, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = cPrimary;
+          ctx.beginPath();
+          ctx.arc(ex, ey, 1.6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // 2. Cánh sau tạo chiều sâu
+      const wingSpread = Math.sin(worldTime * 0.45) * 5 + flapPulse * 8;
+      ctx.fillStyle = cDark;
+      ctx.beginPath();
+      ctx.moveTo(-2, -6);
+      ctx.quadraticCurveTo(-16, -24 - wingSpread, -28, -12 - wingSpread * 0.5);
+      ctx.quadraticCurveTo(-16, -4, -2, -2);
+      ctx.fill();
+
+      // 3. Thân giáp lông vũ chuyển sắc phân lớp nổi khối
+      const bodyGrad = ctx.createLinearGradient(-16, -15, 16, 15);
+      bodyGrad.addColorStop(0, cLight);
+      bodyGrad.addColorStop(0.5, cMid);
+      bodyGrad.addColorStop(1, cPrimary);
+
+      ctx.fillStyle = bodyGrad;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 19, 15, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = cDark;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      // Các lớp vảy lông vũ xếp ngói rõ nét trên thân
+      ctx.strokeStyle = isAzure ? "rgba(255,255,255,0.75)" : "rgba(254,240,138,0.75)";
+      ctx.lineWidth = 1.2;
+      for (let row = 0; row < 2; row++) {
+        for (let col = 0; col < 3; col++) {
+          ctx.beginPath();
+          ctx.arc(-8 + col * 6, -2 + row * 6, 3.2, 0.15 * Math.PI, 0.85 * Math.PI);
+          ctx.stroke();
+        }
+      }
+
+      // 4. Đôi cánh chính 7 lông vũ xòe quạt khớp nối
+      ctx.save();
+      ctx.translate(-3, 2);
+      ctx.rotate(-0.15 - flapPulse * 0.35 + Math.sin(worldTime * 0.45) * 0.2);
+      for (let f = 0; f < 7; f++) {
+        const ang = -0.55 + f * 0.22;
+        const flen = 18 - Math.abs(f - 3) * 1.8;
+        ctx.save();
+        ctx.rotate(ang);
+        ctx.fillStyle = f % 2 === 0 ? cLight : cMid;
+        ctx.strokeStyle = cPrimary;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.ellipse(-flen * 0.5, 0, flen * 0.55, 2.7, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.restore();
+
+      // 5. Mào 3 lông phượng hoàng uốn cong uy nghi
+      ctx.strokeStyle = cLight;
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = "round";
+      const crests = [
+        [2, -14, -8, -28, -18, -24],
+        [6, -14, -2, -26, -12, -29],
+        [9, -13, 4, -22, -4, -24]
+      ];
+      for (const c of crests) {
+        ctx.beginPath();
+        ctx.moveTo(c[0], c[1]);
+        ctx.quadraticCurveTo(c[2], c[3], c[4], c[5]);
+        ctx.stroke();
+      }
+
+      // 6. Mỏ thanh thoát & mắt sắc bén có vệt lửa đuôi mắt
+      ctx.fillStyle = cLight;
+      ctx.strokeStyle = cDark;
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(14, -3);
+      ctx.lineTo(29, 2);
+      ctx.lineTo(14, 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Vệt đuôi mắt sắc sảo
+      ctx.strokeStyle = cPrimary;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(3, -8);
+      ctx.lineTo(14, -11);
+      ctx.stroke();
+
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(9, -6, 5.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = cEye;
+      ctx.beginPath();
+      ctx.arc(10.5, -6, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath();
+      ctx.arc(11.2, -6, 1.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // ---- Hàm vẽ đặc biệt cho Skin Thành Tựu 250 Điểm: Dệt Hồn Cộng Sinh (2 Dạng) ----
+    function drawSymbioteWeaver(scale, rotation) {
+      const isVenom = skinForms.symbioteWeaver === "venom";
+
+      if (isVenom) {
+        // ================= DẠNG 2: VENOM (QUÁI VẬT CỘNG SINH) =================
+        const cMain = "#09090b";
+        const cPurple = "#3b0764";
+        const cAccent = "#9333ea";
+
+        // 1. 4 Xúc tu cộng sinh (tentacles) uốn lượn phía sau lưng
+        for (let t = 0; t < 4; t++) {
+          const offY = (t - 1.5) * 7;
+          const tLen = 38 + (t % 2) * 8;
+          const w1 = Math.sin(worldTime * 0.22 + t * 1.4) * 8 - (bird.velocity || 0) * 0.6;
+          const w2 = Math.cos(worldTime * 0.28 + t * 1.4) * 10;
+
+          ctx.strokeStyle = cPurple;
+          ctx.lineWidth = 3.8;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(-10, offY);
+          ctx.bezierCurveTo(-10 - tLen * 0.4, offY + w1, -10 - tLen * 0.75, offY + w2, -10 - tLen, offY + w1 * 0.9);
+          ctx.stroke();
+
+          // Lõi phát sáng ánh tím bên trong
+          ctx.strokeStyle = cAccent;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(-10, offY);
+          ctx.bezierCurveTo(-10 - tLen * 0.4, offY + w1, -10 - tLen * 0.75, offY + w2, -10 - tLen, offY + w1 * 0.9);
+          ctx.stroke();
+        }
+
+        // 2. Thân thể đen tuyền mun cơ bắp khối tím
+        const venomGrad = ctx.createLinearGradient(-18, -16, 18, 16);
+        venomGrad.addColorStop(0, "#4c1d95");
+        venomGrad.addColorStop(0.35, "#1e1b4b");
+        venomGrad.addColorStop(0.7, cMain);
+        venomGrad.addColorStop(1, "#020617");
+
+        ctx.fillStyle = venomGrad;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 20, 16, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = "#581c87";
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+
+        // 3. Biểu tượng nhện Venom trắng sắc nhọn ngoằn ngoèo trên ngực
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.5;
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        // Tâm biểu tượng
+        ctx.moveTo(2, -4);
+        ctx.lineTo(6, 0);
+        ctx.lineTo(2, 4);
+        ctx.lineTo(-2, 0);
+        ctx.closePath();
+        // Chân nhện vươn ra sắc bén
+        ctx.moveTo(3, -2); ctx.lineTo(10, -7); ctx.lineTo(15, -6);
+        ctx.moveTo(3, -1); ctx.lineTo(12, -2); ctx.lineTo(17, -1);
+        ctx.moveTo(3, 1); ctx.lineTo(12, 3); ctx.lineTo(16, 5);
+        ctx.moveTo(3, 2); ctx.lineTo(9, 8); ctx.lineTo(14, 9);
+        // Chân sau
+        ctx.moveTo(-1, -2); ctx.lineTo(-7, -8); ctx.lineTo(-12, -9);
+        ctx.moveTo(-1, 2); ctx.lineTo(-7, 8); ctx.lineTo(-12, 9);
+        ctx.stroke();
+
+        // 4. Mỏ ngăm đen + hàm răng nanh trắng buốt (4 chiếc nanh sắc)
+        ctx.fillStyle = "#18181b";
+        ctx.strokeStyle = "#3f3f46";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(13, -5);
+        ctx.lineTo(28, 2);
+        ctx.lineTo(13, 8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Răng nanh trắng buốt
+        ctx.fillStyle = "#ffffff";
+        const fangs = [
+          [16, -2, 18, 1, 19, -2],
+          [21, -1, 23, 2, 24, -1],
+          [17, 5, 19, 2, 20, 5],
+          [22, 4, 24, 2, 25, 4]
+        ];
+        for (const f of fangs) {
+          ctx.beginPath();
+          ctx.moveTo(f[0], f[1]);
+          ctx.lineTo(f[2], f[3]);
+          ctx.lineTo(f[4], f[5]);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // 5. Mắt Venom xếch dài, góc cạnh hung hãn đặc trưng
+        ctx.save();
+        ctx.fillStyle = "#ffffff";
+        ctx.strokeStyle = "#3b0764";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(5, -9);
+        ctx.quadraticCurveTo(14, -14, 18, -4);
+        ctx.quadraticCurveTo(12, -4, 7, -5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Vết tím phát quang mờ nhẹ ở đuôi mắt
+        ctx.fillStyle = "#c084fc";
+        ctx.beginPath();
+        ctx.arc(14, -7, 1.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+      } else {
+        // ================= DẠNG 1: SPIDER (CHIẾN Y TƠ NHỆN) =================
+        // 1. Cánh màng tơ nhện trong mờ độc đáo (Web-wings)
+        const flapAng = Math.sin(worldTime * 0.42) * 5 + flapPulse * 6;
+        ctx.save();
+        ctx.translate(-4, 2);
+        ctx.rotate(-0.1 - flapPulse * 0.3 + Math.sin(worldTime * 0.42) * 0.18);
+
+        // Màng tơ trong suốt
+        ctx.fillStyle = "rgba(255, 255, 255, 0.4)";
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(0, -4);
+        ctx.quadraticCurveTo(-14, -22 - flapAng, -28, -12 - flapAng * 0.5);
+        ctx.quadraticCurveTo(-26, 4, -4, 6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Nan tơ nhện trên cánh
+        ctx.beginPath();
+        ctx.moveTo(0, -2); ctx.lineTo(-24, -10 - flapAng * 0.4);
+        ctx.moveTo(0, 0); ctx.lineTo(-26, -2);
+        ctx.moveTo(0, 2); ctx.lineTo(-20, 5);
+        ctx.stroke();
+
+        // Cung tơ nối
+        ctx.beginPath();
+        ctx.arc(-14, -5, 8, -0.6, 1.2);
+        ctx.stroke();
+        ctx.restore();
+
+        // 2. Thân chim phân chia 2 nửa Đỏ / Xanh lam (Spider-Man Suit)
+        ctx.fillStyle = "#1d4ed8";
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 19, 15, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#dc2626";
+        ctx.beginPath();
+        ctx.ellipse(4, 0, 14, 14, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = "#991b1b";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // 3. Họa tiết lưới tơ nhện sắc nét trên ngực đỏ
+        ctx.strokeStyle = "rgba(15, 23, 42, 0.75)";
+        ctx.lineWidth = 1.1;
+        for (let a = -0.7; a <= 0.7; a += 0.35) {
+          ctx.beginPath();
+          ctx.moveTo(4, 0);
+          ctx.lineTo(4 + Math.cos(a) * 14, Math.sin(a) * 14);
+          ctx.stroke();
+        }
+        ctx.beginPath();
+        ctx.ellipse(4, 0, 7, 7, 0, -0.9, 0.9);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(4, 0, 12, 12, 0, -0.85, 0.85);
+        ctx.stroke();
+
+        // 4. Biểu tượng nhện đen cách điệu trên ngực
+        ctx.fillStyle = "#09090b";
+        ctx.beginPath();
+        ctx.ellipse(2, 0, 2.5, 4.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#09090b";
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(2, -2); ctx.lineTo(7, -5); ctx.lineTo(9, -4);
+        ctx.moveTo(2, -1); ctx.lineTo(8, -2); ctx.lineTo(10, -1);
+        ctx.moveTo(2, 1); ctx.lineTo(8, 2); ctx.lineTo(10, 1);
+        ctx.moveTo(2, 2); ctx.lineTo(7, 5); ctx.lineTo(9, 4);
+        ctx.moveTo(1, -2); ctx.lineTo(-3, -5); ctx.lineTo(-5, -4);
+        ctx.moveTo(1, 2); ctx.lineTo(-3, 5); ctx.lineTo(-5, 4);
+        ctx.stroke();
+
+        // 5. Mỏ sắc nét thanh thoát
+        ctx.fillStyle = "#fde047";
+        ctx.strokeStyle = "#b45309";
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(14, -3);
+        ctx.lineTo(26, 2);
+        ctx.lineTo(14, 6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // 6. Mắt giọt nước Spider-Man trứ danh (Viền đen dày, tròng trắng tinh khôi)
+        ctx.save();
+        ctx.lineWidth = 2.4;
+        ctx.strokeStyle = "#09090b";
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.moveTo(6, -8);
+        ctx.quadraticCurveTo(15, -12, 17, -4);
+        ctx.quadraticCurveTo(12, -2, 6, -5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 1.0;
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    // ---- Hàm vẽ đặc biệt cho Skin Thành Tựu 500 Điểm: Vạn Kiếm Tối Cao (2 Dạng) ----
+    function drawBladeSovereign(scale, rotation) {
+      const isAbyssal = skinForms.bladeSovereign === "abyssal";
+
+      if (isAbyssal) {
+        // ================= DẠNG 2: ABYSSAL BLADE (MA KIẾM VỰC THẲM) =================
+        const cPlate = "#09090b";
+        const cEdge = "#991b1b";
+        const cRune = "#ef4444";
+
+        // 1. 2 Hộ thể kiếm ma quái bay lơ lửng xoay quanh
+        const orb = worldTime * 0.065;
+        const s1x = Math.cos(orb) * 26 - 4;
+        const s1y = Math.sin(orb) * 16;
+        const s2x = Math.cos(orb + Math.PI) * 26 - 4;
+        const s2y = Math.sin(orb + Math.PI) * 16;
+
+        for (const pt of [{ x: s1x, y: s1y, a: orb }, { x: s2x, y: s2y, a: orb + Math.PI }]) {
+          ctx.save();
+          ctx.translate(pt.x, pt.y);
+          ctx.rotate(pt.a + Math.PI * 0.5);
+          ctx.fillStyle = cPlate;
+          ctx.strokeStyle = cRune;
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(0, -10);
+          ctx.lineTo(3, 3);
+          ctx.lineTo(0, 10);
+          ctx.lineTo(-3, 3);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = cEdge;
+          ctx.fillRect(-2, 10, 4, 3);
+          ctx.restore();
+        }
+
+        // 2. 5 Cánh Ma Kiếm răng cưa đen viền đỏ xòe quạt phía sau
+        const flapSwing = Math.sin(worldTime * 0.45) * 4 + flapPulse * 6;
+        ctx.save();
+        ctx.translate(-6, 2);
+        for (let i = 0; i < 5; i++) {
+          const ang = -0.7 + i * 0.35 + (flapSwing * 0.03);
+          const swordLen = 34 - Math.abs(i - 2) * 4;
+          ctx.save();
+          ctx.rotate(ang);
+
+          ctx.fillStyle = cPlate;
+          ctx.strokeStyle = i % 2 === 0 ? cRune : cEdge;
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(-swordLen * 0.4, -4);
+          ctx.lineTo(-swordLen * 0.7, -2);
+          ctx.lineTo(-swordLen, 0);
+          ctx.lineTo(-swordLen * 0.7, 2);
+          ctx.lineTo(-swordLen * 0.4, 4);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.strokeStyle = cRune;
+          ctx.lineWidth = 1.0;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(-swordLen * 0.75, 0);
+          ctx.stroke();
+
+          ctx.restore();
+        }
+        ctx.restore();
+
+        // 3. Giáp thân hắc diện thạch obsidian góc cạnh
+        const armorGrad = ctx.createLinearGradient(-18, -15, 18, 15);
+        armorGrad.addColorStop(0, "#27272a");
+        armorGrad.addColorStop(0.5, cPlate);
+        armorGrad.addColorStop(1, "#18181b");
+
+        ctx.fillStyle = armorGrad;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 19, 15, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = cEdge;
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+
+        ctx.strokeStyle = cRune;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(-8, -4); ctx.lineTo(-2, 2); ctx.lineTo(4, -1); ctx.lineTo(8, 6);
+        ctx.stroke();
+
+        // 4. Mỏ dao găm obsidian sắc bén nẹp viền máu
+        ctx.fillStyle = "#18181b";
+        ctx.strokeStyle = cRune;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(14, -3);
+        ctx.lineTo(28, 2);
+        ctx.lineTo(14, 6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // 5. Khe ngắm Visor ma quái đỏ rực
+        ctx.fillStyle = "#ef4444";
+        ctx.strokeStyle = "#7f1d1d";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(6, -6);
+        ctx.lineTo(16, -6);
+        ctx.lineTo(15, -3);
+        ctx.lineTo(7, -3);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(12, -4.5, 1.2, 0, Math.PI * 2);
+        ctx.fill();
+
+      } else {
+        // ================= DẠNG 1: DIVINE BLADE (THÁNH KIẾM HOÀNG KIM) =================
+        const cPlate = "#f8fafc";
+        const cTrim = "#eab308";
+        const cGold = "#fde047";
+
+        // 1. 2 Hộ thể kiếm hoàng kim bay lơ lửng xoay quanh
+        const orb = worldTime * 0.06;
+        const s1x = Math.cos(orb) * 26 - 4;
+        const s1y = Math.sin(orb) * 16;
+        const s2x = Math.cos(orb + Math.PI) * 26 - 4;
+        const s2y = Math.sin(orb + Math.PI) * 16;
+
+        for (const pt of [{ x: s1x, y: s1y, a: orb }, { x: s2x, y: s2y, a: orb + Math.PI }]) {
+          ctx.save();
+          ctx.translate(pt.x, pt.y);
+          ctx.rotate(pt.a + Math.PI * 0.5);
+          ctx.fillStyle = cPlate;
+          ctx.strokeStyle = cTrim;
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(0, -10);
+          ctx.lineTo(3, 2);
+          ctx.lineTo(0, 9);
+          ctx.lineTo(-3, 2);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = cTrim;
+          ctx.fillRect(-2, 9, 4, 3);
+          ctx.restore();
+        }
+
+        // 2. 5 Cánh Thánh Kiếm hoàng kim xòe quạt phía sau
+        const flapSwing = Math.sin(worldTime * 0.45) * 4 + flapPulse * 6;
+        ctx.save();
+        ctx.translate(-6, 2);
+        for (let i = 0; i < 5; i++) {
+          const ang = -0.7 + i * 0.35 + (flapSwing * 0.03);
+          const swordLen = 34 - Math.abs(i - 2) * 4;
+          ctx.save();
+          ctx.rotate(ang);
+
+          ctx.fillStyle = cPlate;
+          ctx.strokeStyle = cTrim;
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(-swordLen * 0.3, -3);
+          ctx.lineTo(-swordLen, 0);
+          ctx.lineTo(-swordLen * 0.3, 3);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.strokeStyle = cGold;
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(-swordLen * 0.75, 0);
+          ctx.stroke();
+
+          ctx.restore();
+        }
+        ctx.restore();
+
+        // 3. Giáp hiệp sĩ bạch kim nẹp viền vàng vương giả
+        const knightGrad = ctx.createLinearGradient(-18, -15, 18, 15);
+        knightGrad.addColorStop(0, "#ffffff");
+        knightGrad.addColorStop(0.5, "#e2e8f0");
+        knightGrad.addColorStop(1, "#cbd5e1");
+
+        ctx.fillStyle = knightGrad;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 19, 15, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = cTrim;
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+
+        ctx.strokeStyle = cGold;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 12, -0.6, 0.6);
+        ctx.stroke();
+
+        // 4. Mỏ kiếm thương vàng kim (lance beak)
+        ctx.fillStyle = cGold;
+        ctx.strokeStyle = cTrim;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(14, -3);
+        ctx.lineTo(28, 2);
+        ctx.lineTo(14, 6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // 5. Visor hiệp sĩ lam ngọc phát sáng uy nghiêm
+        ctx.fillStyle = "#38bdf8";
+        ctx.strokeStyle = "#0284c7";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(7, -6);
+        ctx.lineTo(16, -6);
+        ctx.lineTo(15, -3);
+        ctx.lineTo(8, -3);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(12, -4.5, 1.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+        function drawPixelOverlord(scale = 1, rotation = 0) {
+      const u = 3;
+      const px = (gx, gy, gw, gh, color) => {
+        ctx.fillStyle = color;
+        ctx.fillRect(gx * u, gy * u, gw * u, gh * u);
+      };
+      const curEra = skinForms.pixelOverlord || "8bit";
+      const stepWing = Math.floor(worldTime * 0.18) % 2;
+
+      if (curEra === "8bit") {
+        // GameBoy 4-color palette: #0f380f, #306230, #8bac0f, #9bbc0f
+        // Viền đen/thân bo bậc 4 góc (10x8)
+        px(-4, -4, 8, 1, "#0f380f");
+        px(-4, 3, 8, 1, "#0f380f");
+        px(-5, -3, 1, 6, "#0f380f");
+        px(4, -3, 1, 6, "#0f380f");
+        px(-4, -3, 8, 6, "#9bbc0f");
+
+        // Bụng & bóng
+        px(-3, 0, 6, 3, "#8bac0f");
+        px(-2, 1, 5, 2, "#306230");
+
+        // Mắt 1 ô vuông
+        px(2, -2, 1, 1, "#0f380f");
+
+        // Mỏ vuông 3x2 ô
+        px(4, -1, 3, 2, "#0f380f");
+        px(5, 0, 2, 1, "#8bac0f");
+
+        // Cánh 4x2 ô nhấp lên xuống theo stepWing
+        const wy = stepWing === 0 ? 0 : -2;
+        px(-4, wy, 4, 2, "#8bac0f");
+        px(-3, wy + 1, 3, 1, "#306230");
+        px(-4, wy, 4, 1, "#0f380f");
+      } else if (curEra === "16bit") {
+        // Arcade 16-Bit: Thân vàng rực #fde047 viền đen #18181b, bụng cam #f97316
+        px(-4, -4, 8, 1, "#18181b");
+        px(-4, 3, 8, 1, "#18181b");
+        px(-5, -3, 1, 6, "#18181b");
+        px(4, -3, 1, 6, "#18181b");
+
+        px(-4, -3, 8, 6, "#fde047");
+        px(-3, 0, 6, 3, "#f97316");
+
+        // Mắt 2 ô trắng-đen
+        px(1, -2, 1, 1, "#ffffff");
+        px(2, -2, 1, 1, "#18181b");
+
+        // Mỏ đỏ-cam
+        px(4, -1, 3, 2, "#dc2626");
+        px(4, 0, 3, 1, "#f97316");
+        px(4, -1, 1, 2, "#18181b");
+
+        // Băng đô đỏ ngang trán + đuôi vẫy
+        px(-4, -3, 8, 2, "#dc2626");
+        px(1, -3, 2, 1, "#fef08a");
+        const rOff = stepWing === 0 ? 0 : 1;
+        px(-7 - rOff, -3 + rOff, 3, 1, "#dc2626");
+        px(-9 - rOff, -2 + rOff, 3, 1, "#991b1b");
+
+        // Cánh xếp 2 bậc vàng-cam-đỏ
+        const wy = stepWing === 0 ? 0 : -2;
+        px(-4, wy, 4, 2, "#fde047");
+        px(-3, wy + 1, 3, 1, "#f97316");
+        px(-2, wy + 1, 2, 1, "#dc2626");
+        px(-4, wy, 4, 1, "#18181b");
+      } else if (curEra === "neon") {
+        // Neon Synthwave: Thân tím đêm #1e1b4b, viền hồng #ff2a85 & cyan #00f5d4
+        px(-5, -4, 10, 8, "#ff2a85");
+        px(-4, -3, 8, 6, "#1e1b4b");
+        px(-3, 0, 6, 3, "#312e81");
+
+        // Kính râm pixel màu đen có vạch phản chiếu Cyan chạy chéo
+        px(0, -2, 5, 2, "#09090b");
+        px(2, -2, 1, 1, "#00f5d4");
+        px(1, -1, 1, 1, "#00f5d4");
+        px(4, -2, 1, 1, "#00f5d4");
+
+        // Mỏ neon
+        px(4, 0, 3, 1, "#ff2a85");
+        px(4, 1, 2, 1, "#00f5d4");
+
+        // Cánh lưới năng lượng hồng-cyan
+        const wy = stepWing === 0 ? 0 : -2;
+        px(-4, wy, 4, 2, "#ff2a85");
+        px(-3, wy + 1, 3, 1, "#00f5d4");
+
+        // Đuôi Equalizer: 3 cột sóng âm pixel phía sau
+        const cols = [-9, -7, -5];
+        const barColors = ["#7e22ce", "#ff2a85", "#00f5d4"];
+        for (let c = 0; c < 3; c++) {
+          const h = 1 + Math.floor(Math.abs(Math.sin(worldTime * 0.25 + c * 1.2)) * 4);
+          for (let yb = 0; yb < h; yb++) {
+            px(cols[c], 2 - yb, 1, 1, barColors[(c + yb) % 3]);
+          }
+        }
+      } else if (curEra === "glitch") {
+        // Siêu Thực Thể Glitch: tách kênh RGB + 4 khối Voxel bay xoay
+        const rgbOff = 1 + Math.floor(Math.random() * 2);
+
+        // Kênh đỏ
+        ctx.globalAlpha = 0.55;
+        px(-4 - rgbOff, -3, 8, 6, "#ff0055");
+        px(4 - rgbOff, -1, 3, 2, "#ff0055");
+
+        // Kênh cyan
+        px(-4 + rgbOff, -3, 8, 6, "#00ffcc");
+        px(4 + rgbOff, -1, 3, 2, "#00ffcc");
+
+        // Thân chính
+        ctx.globalAlpha = 1.0;
+        px(-4, -4, 8, 1, "#09090b");
+        px(-4, 3, 8, 1, "#09090b");
+        px(-5, -3, 1, 6, "#09090b");
+        px(4, -3, 1, 6, "#09090b");
+        px(-4, -3, 8, 6, "#ffffff");
+        px(-3, 0, 6, 3, "#09090b");
+
+        // Mắt glitch
+        px(1, -2, 1, 1, "#ff0055");
+        px(2, -2, 1, 1, "#00ffcc");
+
+        // Mỏ
+        px(4, -1, 3, 2, "#ff0055");
+        px(4, 0, 3, 1, "#00ffcc");
+
+        // Cánh
+        const wy = stepWing === 0 ? 0 : -2;
+        px(-4, wy, 4, 2, "#09090b");
+        px(-3, wy + 1, 3, 1, "#00ffcc");
+
+        // 4 khối vuông Voxel bay quanh thân
+        const voxelColors = ["#ff0055", "#00ffcc", "#ffffff", "#fde047"];
+        const baseAng = Math.floor(worldTime * 0.08 * 4) * (Math.PI / 2);
+        for (let k = 0; k < 4; k++) {
+          const ang = baseAng + k * (Math.PI / 2);
+          const gx = Math.round(Math.cos(ang) * 7);
+          const gy = Math.round(Math.sin(ang) * 5);
+          px(gx, gy, 2, 2, voxelColors[k]);
+        }
+      }
+    }
+
+    function drawBirdAt(x, y, scale = 1, rotation = 0, skinId = equippedSkin) {
+      const skin = skins[skinId];
+
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rotation);
+      ctx.scale(scale, scale);
+
+      // Skin đặc biệt 2 dạng có hàm dựng hình nghệ thuật riêng
+      if (skinId === "immortalPhoenix") {
+        drawImmortalPhoenix(scale, rotation);
+        ctx.restore();
+        return;
+      }
+      if (skinId === "symbioteWeaver") {
+        drawSymbioteWeaver(scale, rotation);
+        ctx.restore();
+        return;
+      }
+      if (skinId === "bladeSovereign") {
+        drawBladeSovereign(scale, rotation);
+        ctx.restore();
+        return;
+      }
+      if (skinId === "pixelOverlord") {
+        drawPixelOverlord(scale, rotation);
+        ctx.restore();
+        return;
+      }
+
+      if (skinId === "phantom") {
+        ctx.globalAlpha = 0.84 + Math.sin(worldTime * 0.12) * 0.08;
+      }
+
+      // ================== 1. PHỤ KIỆN PHÍA SAU LƯNG (KHÔNG CHE MẶT CHIM) ==================
+      if (skinId === "royal") {
+        ctx.save();
+        ctx.rotate(worldTime * 0.03);
+        ctx.strokeStyle = "rgba(255, 232, 102, 0.55)";
+        ctx.lineWidth = 1.8;
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * 20, Math.sin(a) * 20);
+          ctx.lineTo(Math.cos(a) * 27, Math.sin(a) * 27);
+          ctx.stroke();
+        }
+        ctx.restore();
+      } else if (skinId === "thunderGod") {
+        // Vòng Lôi Công đặt gọn sau lưng
+        ctx.save();
+        ctx.translate(-6, 0);
+        ctx.rotate(worldTime * 0.055);
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.7)";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(0, 0, 24, 0, Math.PI * 2);
+        ctx.stroke();
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2;
+          ctx.fillStyle = "#fef08a";
+          ctx.beginPath();
+          ctx.arc(Math.cos(a) * 24, Math.sin(a) * 24, 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      } else if (skinId === "archangelSeraph") {
+        // 6 cánh thiên thần rõ từng lớp lông (đã bỏ cột sáng làm mờ)
+        const flapA = Math.sin(worldTime * 0.4) * 4;
+        ctx.fillStyle = "#ffffff";
+        ctx.strokeStyle = "#eab308";
+        ctx.lineWidth = 1.2;
+        for (let pair = 0; pair < 3; pair++) {
+          const offsetY = (pair - 1) * 7;
+          const span = 32 - pair * 3;
+          ctx.beginPath();
+          ctx.moveTo(-4, offsetY);
+          ctx.quadraticCurveTo(-span * 0.7, offsetY - 15 + flapA, -span, offsetY - 3 + flapA);
+          ctx.quadraticCurveTo(-span * 0.5, offsetY + 5, -4, offsetY + 3);
+          ctx.fill();
+          ctx.stroke();
+        }
+      } else if (skinId === "abyssalOverlord") {
+        // 4 cánh ác ma rực lửa phía sau
+        const flapD = Math.sin(worldTime * 0.45) * 4;
+        ctx.fillStyle = "#ea580c";
+        ctx.strokeStyle = "#450a0a";
+        ctx.lineWidth = 1.2;
+        for (let k = 0; k < 2; k++) {
+          const oy = k === 0 ? -5 : 5;
+          ctx.beginPath();
+          ctx.moveTo(-4, oy);
+          ctx.lineTo(-29, oy - 15 + flapD);
+          ctx.lineTo(-22, oy - 2 + flapD);
+          ctx.lineTo(-32, oy + 6 + flapD);
+          ctx.lineTo(-6, oy + 6);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+      } else if (skinId === "chronosEternal") {
+        // Bánh răng thiên văn mảnh xoay sau gáy (không đè lên mặt chim)
+        ctx.save();
+        ctx.translate(-8, -4);
+        ctx.rotate(worldTime * 0.03);
+        ctx.strokeStyle = "rgba(251, 191, 36, 0.85)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 22, 0, Math.PI * 2);
+        ctx.stroke();
+        for (let i = 0; i < 12; i++) {
+          const a = (i / 12) * Math.PI * 2;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * 19, Math.sin(a) * 19);
+          ctx.lineTo(Math.cos(a) * 25, Math.sin(a) * 25);
+          ctx.stroke();
+        }
+        ctx.restore();
+      } else if (skinId === "oceanEmperor") {
+        // 2 dải sóng nước xanh lam cuộn tròn phía sau lưng
+        const waveF = Math.sin(worldTime * 0.18) * 3;
+        ctx.save();
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(-12, -4);
+        ctx.bezierCurveTo(-26, -18 + waveF, -38, -6, -42, -14 + waveF);
+        ctx.stroke();
+
+        ctx.strokeStyle = "#0284c7";
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(-12, 4);
+        ctx.bezierCurveTo(-24, 16 - waveF, -36, 8, -44, 18 - waveF);
+        ctx.stroke();
+        ctx.restore();
+      } else if (skinId === "frostMonarch") {
+        // Áo choàng băng mỏng màu rgba(186, 230, 253, 0.45) + 2 tinh thể băng lục giác xoay ngược chiều
+        const capeW = Math.sin(worldTime * 0.18) * 3;
+        ctx.fillStyle = "rgba(186, 230, 253, 0.45)";
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.6)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(-10, -4);
+        ctx.quadraticCurveTo(-24, -14 + capeW, -34, -4 + capeW);
+        ctx.lineTo(-30, 8 + capeW);
+        ctx.quadraticCurveTo(-20, 10 + capeW, -10, 6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        for (let i = 0; i < 2; i++) {
+          ctx.save();
+          const dir = i === 0 ? 1 : -1;
+          const cy = i === 0 ? -12 : 12;
+          ctx.translate(-24, cy);
+          ctx.rotate(worldTime * 0.05 * dir);
+          ctx.fillStyle = "#f0f9ff";
+          ctx.strokeStyle = "#38bdf8";
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          for (let p = 0; p < 6; p++) {
+            const a = (p / 6) * Math.PI * 2;
+            const r = 4.5;
+            if (p === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+            else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+          }
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+      } else if (skinId === "cyberSamurai") {
+        // Dải khăn choàng đỏ rực uốn sóng sin mềm mại
+        const scarfW = Math.sin(worldTime * 0.22) * 5;
+        ctx.strokeStyle = "#ef4444";
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(-10, -4);
+        ctx.bezierCurveTo(-22, -16 + scarfW, -32, 2 + scarfW, -44, -10 + scarfW);
+        ctx.stroke();
+        ctx.strokeStyle = "#fbbf24";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(-10, -2);
+        ctx.bezierCurveTo(-22, -14 + scarfW, -32, 4 + scarfW, -44, -8 + scarfW);
+        ctx.stroke();
+      } else if (skinId === "sylvanQueen") {
+        // Đôi cánh bướm ngọc lục bảo bán trong suốt
+        const bFlap = Math.sin(worldTime * 0.35) * 4;
+        ctx.save();
+        ctx.fillStyle = "rgba(110, 231, 183, 0.72)";
+        ctx.strokeStyle = "#f472b6";
+        ctx.lineWidth = 1.3;
+        // Cánh trên
+        ctx.beginPath();
+        ctx.moveTo(-2, -2);
+        ctx.bezierCurveTo(-14, -28 + bFlap, -36, -24 + bFlap, -32, -8 + bFlap);
+        ctx.bezierCurveTo(-26, 0, -12, 0, -2, -2);
+        ctx.fill();
+        ctx.stroke();
+        // Cánh dưới nhỏ
+        ctx.fillStyle = "rgba(167, 243, 208, 0.68)";
+        ctx.beginPath();
+        ctx.moveTo(-4, 2);
+        ctx.bezierCurveTo(-16, 14 - bFlap, -28, 16 - bFlap, -24, 4 - bFlap);
+        ctx.bezierCurveTo(-18, 0, -10, 0, -4, 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      } else if (skinId === "stormLeviathan") {
+        // 2 quả cầu bão tố quay quanh thân sau
+        for (let i = 0; i < 2; i++) {
+          ctx.save();
+          const orbA = worldTime * 0.08 + (i * Math.PI);
+          const ox = -18 + Math.cos(orbA) * 12;
+          const oy = Math.sin(orbA) * 14;
+          ctx.fillStyle = "#38bdf8";
+          ctx.beginPath();
+          ctx.arc(ox, oy, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+          // Tia sét mini quanh cầu
+          ctx.strokeStyle = "#fde047";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(ox - 2, oy - 2);
+          ctx.lineTo(ox, oy + 2);
+          ctx.lineTo(ox + 2, oy - 1);
+          ctx.stroke();
+          ctx.restore();
+        }
+      } else if (skinId === "eclipseReaper") {
+        // Áo choàng rách hắc ám kéo dài phía sau
+        const cw = Math.sin(worldTime * 0.18) * 4;
+        ctx.fillStyle = "#0f172a";
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(-8, -4);
+        ctx.bezierCurveTo(-20, -16 + cw, -36, -8 + cw, -44, -18 + cw);
+        ctx.lineTo(-38, 2 + cw);
+        ctx.bezierCurveTo(-28, 12 + cw, -18, 6, -8, 8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Lưỡi Hái Linh Hồn lơ lửng nghiêng sau lưng
+        ctx.save();
+        ctx.translate(-14, -6);
+        ctx.rotate(-0.4 + Math.sin(worldTime * 0.1) * 0.08);
+        ctx.strokeStyle = "#18181b";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(-10, 22);
+        ctx.lineTo(8, -18);
+        ctx.stroke();
+        ctx.fillStyle = "#38bdf8";
+        ctx.strokeStyle = "#7dd3fc";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(8, -18);
+        ctx.bezierCurveTo(24, -22, 28, -6, 20, 2);
+        ctx.quadraticCurveTo(20, -10, 8, -18);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      } else if (skinId === "astralMecha") {
+        // 4 cánh phản lực chữ V xòe sau lưng
+        const boostFlame = 8 + Math.sin(worldTime * 0.4) * 4 + (flapPulse > 0 ? 12 : 0);
+        const wingAngles = [-0.55, -0.22, 0.22, 0.55];
+        for (let i = 0; i < 4; i++) {
+          ctx.save();
+          ctx.translate(-10, 0);
+          ctx.rotate(wingAngles[i]);
+          ctx.fillStyle = "#ffffff";
+          ctx.strokeStyle = "#1d4ed8";
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(0, -3);
+          ctx.lineTo(-20, -5);
+          ctx.lineTo(-16, 0);
+          ctx.lineTo(-20, 5);
+          ctx.lineTo(0, 3);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          // Lửa đẩy xanh lam
+          ctx.fillStyle = "#38bdf8";
+          ctx.beginPath();
+          ctx.moveTo(-16, -2);
+          ctx.lineTo(-16 - boostFlame, 0);
+          ctx.lineTo(-16, 2);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+      } else if (skinId === "genesisPrimordial") {
+        // Song cánh Thiên Thần (trên) & Ác Ma (dưới) sắc nét sau lưng
+        const wf = Math.sin(worldTime * 0.4) * 4;
+        // Cánh Thiên Thần trắng viền vàng
+        ctx.fillStyle = "#ffffff";
+        ctx.strokeStyle = "#facc15";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(-4, -4);
+        ctx.quadraticCurveTo(-24, -24 + wf, -34, -8 + wf);
+        ctx.quadraticCurveTo(-20, 0, -4, 0);
+        ctx.fill();
+        ctx.stroke();
+
+        // Cánh Ác Ma đen viền tím
+        ctx.fillStyle = "#1e1b4b";
+        ctx.strokeStyle = "#c084fc";
+        ctx.beginPath();
+        ctx.moveTo(-4, 2);
+        ctx.lineTo(-28, 16 - wf);
+        ctx.lineTo(-20, 7 - wf);
+        ctx.lineTo(-32, 3 - wf);
+        ctx.lineTo(-4, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      if (skinId === "rainbow") {
+        const wingFlap = Math.sin(worldTime * 0.45) * 4;
+        ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
+        ctx.beginPath();
+        ctx.moveTo(-4, -4);
+        ctx.quadraticCurveTo(-24, -22 + wingFlap, -30, -6 + wingFlap);
+        ctx.quadraticCurveTo(-18, 2, -4, 0);
+        ctx.fill();
+      }
+
+      // ================== 2. GRADIENT THÂN CHIM ==================
+      const bodyGradient = ctx.createLinearGradient(-15, -15, 15, 15);
+      if (skinId === "rainbow" || skinId === "cosmicSovereign") {
+        const h1 = (worldTime * 4) % 360;
+        const h2 = (h1 + 120) % 360;
+        const h3 = (h1 + 240) % 360;
+        bodyGradient.addColorStop(0, `hsl(${h1}, 95%, ${skinId === "cosmicSovereign" ? 78 : 65}%)`);
+        bodyGradient.addColorStop(0.5, `hsl(${h2}, 95%, 62%)`);
+        bodyGradient.addColorStop(1, `hsl(${h3}, 95%, 55%)`);
+      } else {
+        bodyGradient.addColorStop(0, skin.body1);
+        bodyGradient.addColorStop(1, skin.body2);
+      }
+
+      // ================== 3. ĐUÔI ĐẶC BIỆT ==================
+      if (skinId === "sunset") {
+        ctx.fillStyle = "#ff4522";
+        ctx.beginPath();
+        ctx.moveTo(-15, 0);
+        ctx.lineTo(-30, -8);
+        ctx.lineTo(-24, 0);
+        ctx.lineTo(-34, 4);
+        ctx.lineTo(-24, 7);
+        ctx.lineTo(-29, 13);
+        ctx.lineTo(-14, 8);
+        ctx.closePath();
+        ctx.fill();
+      } else if (skinId === "ocean") {
+        ctx.fillStyle = "#22d3ee";
+        ctx.beginPath();
+        ctx.moveTo(-15, 0);
+        ctx.lineTo(-26, -8);
+        ctx.lineTo(-22, 0);
+        ctx.lineTo(-26, 8);
+        ctx.closePath();
+        ctx.fill();
+      } else if (skinId === "phantom") {
+        const wave = Math.sin(worldTime * 0.25) * 3;
+        ctx.fillStyle = "#7c4dff";
+        ctx.beginPath();
+        ctx.moveTo(-14, -4);
+        ctx.quadraticCurveTo(-26, -6 + wave, -30, 2 - wave);
+        ctx.quadraticCurveTo(-22, 8 + wave, -13, 7);
+        ctx.closePath();
+        ctx.fill();
+      } else if (skinId === "nebulaPhoenix") {
+        const ribbonColors = ["#2dd4bf", "#f43f5e", "#fde047"];
+        for (let r = 0; r < 3; r++) {
+          const w = Math.sin(worldTime * 0.24 + r * 1.4) * 6;
+          ctx.strokeStyle = ribbonColors[r];
+          ctx.lineWidth = 3.2 - r * 0.5;
+          ctx.beginPath();
+          ctx.moveTo(-15, (r - 1) * 4);
+          ctx.quadraticCurveTo(-28, (r - 1) * 6 + w, -42, (r - 1) * 3 - w);
+          ctx.stroke();
+        }
+      } else if (skinId === "mechaTitan") {
+        ctx.fillStyle = "#334155";
+        ctx.fillRect(-24, -8, 10, 6);
+        ctx.fillRect(-24, 2, 10, 6);
+        ctx.fillStyle = "#38bdf8";
+        const flameLen = 10 + Math.random() * 7 + flapPulse * 8;
+        ctx.beginPath();
+        ctx.moveTo(-24, -7);
+        ctx.lineTo(-24 - flameLen, -5);
+        ctx.lineTo(-24, -3);
+        ctx.moveTo(-24, 3);
+        ctx.lineTo(-24 - flameLen, 5);
+        ctx.lineTo(-24, 7);
+        ctx.fill();
+      } else if (skinId === "celestialDragon") {
+        const s1 = Math.sin(worldTime * 0.25) * 4;
+        const s2 = Math.sin(worldTime * 0.25 - 1.2) * 6;
+        ctx.fillStyle = "#f1f5f9";
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(-22, s1, 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(-33, s2, 7.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#6ee7b7";
+        ctx.strokeStyle = "#059669";
+        ctx.beginPath();
+        ctx.arc(33, Math.sin(worldTime * 0.2) * 3, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else if (skinId === "chronosEternal") {
+        // Đuôi công hoàng kim 3 lông dài gắn đồng hồ cát mini
+        for (let i = -1; i <= 1; i++) {
+          const w = Math.sin(worldTime * 0.22 + i) * 5;
+          const ex = -38 - (i === 0 ? 8 : 0);
+          const ey = i * 8 + w;
+          ctx.strokeStyle = "#fbbf24";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(-14, i * 3);
+          ctx.quadraticCurveTo(-26, i * 6 + w, ex, ey);
+          ctx.stroke();
+
+          ctx.fillStyle = "#38bdf8";
+          ctx.beginPath();
+          ctx.arc(ex, ey, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (skinId === "oceanEmperor") {
+        // Đuôi cá thần rẽ quạt 2 cánh màu ngọc lam có gân trắng
+        const finWave = Math.sin(worldTime * 0.22) * 4;
+        ctx.fillStyle = "#0284c7";
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.2;
+        // Cánh trên đuôi cá
+        ctx.beginPath();
+        ctx.moveTo(-14, -2);
+        ctx.quadraticCurveTo(-26, -14 + finWave, -38, -10 + finWave);
+        ctx.quadraticCurveTo(-26, -2, -14, 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Cánh dưới đuôi cá
+        ctx.beginPath();
+        ctx.moveTo(-14, 2);
+        ctx.quadraticCurveTo(-26, 14 - finWave, -38, 10 - finWave);
+        ctx.quadraticCurveTo(-26, 2, -14, -2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else if (skinId === "pharaohRa") {
+        // 3 tia sáng mặt trời thuôn nhọn phía sau
+        const sunRayColors = ["#fde047", "#f59e0b", "#fbbf24"];
+        for (let r = 0; r < 3; r++) {
+          const rayW = Math.sin(worldTime * 0.2 + r * 1.2) * 3;
+          ctx.fillStyle = sunRayColors[r];
+          ctx.strokeStyle = "#78350f";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(-14, (r - 1) * 4);
+          ctx.lineTo(-34, (r - 1) * 7 + rayW);
+          ctx.lineTo(-16, (r - 1) * 4 + 2);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+      } else if (skinId === "sylvanQueen") {
+        // 2 dải dây leo xanh mảnh có đốm phấn tiên sáng
+        for (let v = 0; v < 2; v++) {
+          const vWave = Math.sin(worldTime * 0.2 + v * 1.5) * 4;
+          const vy = (v === 0 ? -2 : 3);
+          ctx.strokeStyle = "#10b981";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(-14, vy);
+          ctx.bezierCurveTo(-24, vy - 10 + vWave, -34, vy + 8 + vWave, -44, vy - 2 + vWave);
+          ctx.stroke();
+          // Đốm phấn tiên sáng
+          ctx.fillStyle = "#fef08a";
+          ctx.beginPath();
+          ctx.arc(-44, vy - 2 + vWave, 2, 0, Math.PI * 2);
+          ctx.arc(-29, vy + 2 + vWave, 1.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (skinId === "stormLeviathan") {
+        // Đuôi rồng có 3 gai vây sáng
+        const rw = Math.sin(worldTime * 0.2) * 5;
+        ctx.strokeStyle = "#0d9488";
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(-14, 2);
+        ctx.bezierCurveTo(-26, -10 + rw, -36, 12 + rw, -48, -4 + rw);
+        ctx.stroke();
+        // 3 gai vây sáng dọc đuôi
+        ctx.fillStyle = "#fde047";
+        ctx.beginPath();
+        ctx.moveTo(-28, -2 + rw); ctx.lineTo(-32, -8 + rw); ctx.lineTo(-29, 2 + rw);
+        ctx.moveTo(-38, 4 + rw); ctx.lineTo(-43, -2 + rw); ctx.lineTo(-39, 8 + rw);
+        ctx.moveTo(-48, -4 + rw); ctx.lineTo(-54, -10 + rw); ctx.lineTo(-52, -2 + rw); ctx.lineTo(-55, 4 + rw);
+        ctx.closePath();
+        ctx.fill();
+      } else if (skinId === "sacredQilin") {
+        // Đuôi Kỳ Lân uốn sóng có chùm lửa ngũ sắc + 2 cụm mây lành nâng phía dưới
+        const qw = Math.sin(worldTime * 0.2) * 5;
+        ctx.strokeStyle = "#10b981";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(-14, 2);
+        ctx.bezierCurveTo(-26, -8 + qw, -36, 10 + qw, -46, 0 + qw);
+        ctx.stroke();
+        // Chùm lửa ngũ sắc ở đuôi
+        const qColors = ["#fde047", "#38bdf8", "#f472b6", "#10b981"];
+        for (let f = 0; f < 4; f++) {
+          ctx.fillStyle = qColors[f];
+          ctx.beginPath();
+          ctx.moveTo(-46, 0 + qw);
+          ctx.lineTo(-54 - f * 2, -6 + f * 4 + qw);
+          ctx.lineTo(-48, 2 + qw);
+          ctx.closePath();
+          ctx.fill();
+        }
+        // 2 cụm mây lành nâng phía dưới
+        const mw = Math.sin(worldTime * 0.15) * 3;
+        for (let i = 0; i < 2; i++) {
+          const mx = -18 - i * 14;
+          const my = 8 + i * 4 + (i === 0 ? mw : -mw);
+          ctx.fillStyle = "#ffffff";
+          ctx.strokeStyle = "#fde047";
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.arc(mx, my, 5, 0, Math.PI * 2);
+          ctx.arc(mx + 4, my - 2, 4, 0, Math.PI * 2);
+          ctx.arc(mx + 7, my + 1, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+      } else if (skinId === "celestialMaestro") {
+        // 3 dòng khuông nhạc vàng uốn sóng sin kèm 2 nốt nhạc vẽ bằng hình khối
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 1.4;
+        for (let line = -1; line <= 1; line++) {
+          const lY = line * 4;
+          ctx.beginPath();
+          ctx.moveTo(-14, lY);
+          for (let x = -14; x >= -46; x -= 4) {
+            const y = lY + Math.sin(worldTime * 0.18 + (x * 0.15)) * 4;
+            ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+        }
+        // 2 nốt nhạc hình khối (đầu elip nghiêng + cán thẳng + đuôi móc)
+        for (let n = 0; n < 2; n++) {
+          const nx = -32 - n * 10;
+          const ny = (n === 0 ? -8 : 6) + Math.sin(worldTime * 0.2 + n) * 3;
+          ctx.save();
+          ctx.translate(nx, ny);
+          ctx.fillStyle = "#fde047";
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 3, 2.2, -0.4, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "#fde047";
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(2.2, -1);
+          ctx.lineTo(2.2, -9);
+          ctx.lineTo(5, -6);
+          ctx.stroke();
+          ctx.restore();
+        }
+      } else if (skinId === "genesisPrimordial") {
+        // 3 nhánh đuôi lụa bạch kim & tím than
+        const cols = ["#ffffff", "#c084fc", "#fde047"];
+        for (let i = 0; i < 3; i++) {
+          const w = Math.sin(worldTime * 0.22 + i * 1.3) * 6;
+          ctx.strokeStyle = cols[i];
+          ctx.lineWidth = 2.8;
+          ctx.beginPath();
+          ctx.moveTo(-14, (i - 1) * 4);
+          ctx.quadraticCurveTo(-28, (i - 1) * 6 + w, -44, (i - 1) * 4 - w);
+          ctx.stroke();
+        }
+      }
+
+      // ================== 4. THÂN CHÍNH SẮC NÉT ==================
+      ctx.fillStyle = bodyGradient;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 18, 15, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle =
+        skinId === "cyberpunk" || skinId === "quantumGlitch" ? "#22d3ee" :
+        skinId === "magma" || skinId === "abyssalOverlord" ? "#ef4444" :
+        skinId === "frost" ? "#7cc6fe" :
+        skinId === "shadowDragon" ? "#c084fc" :
+        skinId === "voidSingularity" ? "#f97316" :
+        skinId === "chronosEternal" ? "#92400e" :
+        skinId === "genesisPrimordial" ? "#fde047" : "#694b35";
+      ctx.lineWidth = skin.tier >= 6 ? 2 : 1.5;
+      ctx.stroke();
+
+      // ---- Chi tiết giáp & họa tiết trên thân ----
+      if (skinId === "ocean") {
+        ctx.fillStyle = "#e0ffff";
+        for (let i = 0; i < 3; i++) {
+          ctx.beginPath();
+          ctx.arc(-10 - i * 4, -5 + i * 5, 1.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (skinId === "emerald") {
+        ctx.fillStyle = "#b9ffdf";
+        ctx.beginPath();
+        ctx.moveTo(2, -2);
+        ctx.lineTo(6, 3);
+        ctx.lineTo(2, 8);
+        ctx.lineTo(-2, 3);
+        ctx.closePath();
+        ctx.fill();
+      } else if (skinId === "galaxy" || skinId === "voidSingularity") {
+        ctx.strokeStyle = skinId === "voidSingularity" ? "#f97316" : "rgba(180, 235, 255, 0.85)";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.ellipse(0, 2, 25, 5.5, -0.25, 0.12, Math.PI - 0.12);
+        ctx.stroke();
+      } else if (skinId === "magma" || skinId === "abyssalOverlord") {
+        ctx.strokeStyle = "#ff7b00";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(-12, -4);
+        ctx.lineTo(-4, 0);
+        ctx.lineTo(-9, 7);
+        ctx.moveTo(-4, 0);
+        ctx.lineTo(4, 4);
+        ctx.stroke();
+      } else if (skinId === "cyberpunk") {
+        ctx.strokeStyle = "#ff2a85";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-13, -3);
+        ctx.lineTo(-5, -3);
+        ctx.lineTo(-2, 4);
+        ctx.stroke();
+      } else if (skinId === "chronosEternal") {
+        // Giáp ngực chạm khắc mặt đồng hồ tinh xảo ở bụng
+        ctx.fillStyle = "#0f172a";
+        ctx.strokeStyle = "#fbbf24";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(2, 4, 6.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(2, 4);
+        ctx.lineTo(2 + Math.cos(worldTime * 0.08) * 4.5, 4 + Math.sin(worldTime * 0.08) * 4.5);
+        ctx.moveTo(2, 4);
+        ctx.lineTo(2 + Math.cos(worldTime * 0.02) * 3, 4 + Math.sin(worldTime * 0.02) * 3);
+        ctx.stroke();
+      } else if (skinId === "oceanEmperor") {
+        // Giáp ngực vảy sóng bạc-lam
+        ctx.fillStyle = "#e0f2fe";
+        ctx.strokeStyle = "#0284c7";
+        ctx.lineWidth = 1.2;
+        for (let i = 0; i < 3; i++) {
+          ctx.beginPath();
+          ctx.arc(-2 + i * 4, -1 + i * 3, 2.5, 0, Math.PI);
+          ctx.stroke();
+        }
+      } else if (skinId === "pharaohRa") {
+        // Biểu tượng Mắt Horus vàng sáng
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(1, 2, 4.5, 0.2, Math.PI - 0.2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-3, 2);
+        ctx.lineTo(5, 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(1, 2, 1.5, 0, Math.PI * 2);
+        ctx.fillStyle = "#fde047";
+        ctx.fill();
+      } else if (skinId === "astralMecha") {
+        // Giáp ngực hình khiên đa giác đỏ-vàng (bỏ hình vuông rect)
+        ctx.fillStyle = "#ef4444";
+        ctx.strokeStyle = "#fbbf24";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(1, 0);
+        ctx.lineTo(6, 2);
+        ctx.lineTo(4, 8);
+        ctx.lineTo(1, 10);
+        ctx.lineTo(-2, 8);
+        ctx.lineTo(-4, 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Lõi năng lượng trung tâm
+        ctx.fillStyle = "#fbbf24";
+        ctx.beginPath();
+        ctx.arc(1, 5, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (skinId === "sacredQilin") {
+        // Vảy ngọc bích viền vàng kim
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 1.2;
+        for (let i = 0; i < 3; i++) {
+          ctx.beginPath();
+          ctx.arc(-3 + i * 4, 1 + i * 2, 3, 0, Math.PI);
+          ctx.stroke();
+        }
+      } else if (skinId === "celestialMaestro") {
+        // Áo đuôi tôm xanh đêm điểm sao trắng
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(-1, 0, 1.2, 0, Math.PI * 2);
+        ctx.arc(3, 4, 1.0, 0, Math.PI * 2);
+        ctx.arc(-4, 5, 1.0, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (skinId === "genesisPrimordial") {
+        // Đường cong Âm Dương rõ nét + viên Ngọc Khởi Nguyên ở ngực
+        ctx.fillStyle = "#311042";
+        ctx.beginPath();
+        ctx.arc(0, 0, 14.5, Math.PI * 0.5, Math.PI * 1.5);
+        ctx.fill();
+        ctx.fillStyle = "#38bdf8";
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(2, -1);
+        ctx.lineTo(6, 4);
+        ctx.lineTo(2, 9);
+        ctx.lineTo(-2, 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // ================== 5. CÁNH CHÍNH ==================
+      const wingY = Math.sin(worldTime * 0.55) * 3;
+      ctx.fillStyle = skin.wing;
+      if (skinId === "shadowDragon" || skinId === "abyssalOverlord") {
+        ctx.beginPath();
+        ctx.moveTo(-2, 2);
+        ctx.lineTo(-19, -7 + wingY);
+        ctx.lineTo(-14, 5 + wingY);
+        ctx.lineTo(-21, 11 + wingY);
+        ctx.lineTo(-3, 9);
+        ctx.closePath();
+        ctx.fill();
+      } else if (skinId === "quantumGlitch") {
+        // Cánh kỹ thuật số tách rời từng thanh năng lượng
+        ctx.fillStyle = "#22d3ee";
+        ctx.fillRect(-17, 1 + wingY, 13, 3);
+        ctx.fillStyle = "#e879f9";
+        ctx.fillRect(-20, 6 + wingY, 15, 3);
+        ctx.fillStyle = "#22d3ee";
+        ctx.fillRect(-15, 11 + wingY, 10, 2.5);
+      } else if (skinId === "oceanEmperor") {
+        // Cánh vây sóng thủy tinh 3 lớp màu xanh lam-trắng uốn lượn theo wingY
+        const waveColors = ["#e0f2fe", "#38bdf8", "#0284c7"];
+        for (let layer = 0; layer < 3; layer++) {
+          ctx.fillStyle = waveColors[layer];
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(-2, 2 + layer * 3);
+          ctx.quadraticCurveTo(-14 + layer * 2, -6 + layer * 4 + wingY, -24 + layer * 3, -1 + layer * 5 + wingY);
+          ctx.quadraticCurveTo(-16 + layer * 2, 7 + layer * 3 + wingY, -4, 8 + layer * 2);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+      } else if (skinId === "frostMonarch") {
+        // 4 mảnh cánh pha lê nhọn xếp quạt sắc cạnh (xanh băng & trắng) tách nhẹ khi vỗ cánh
+        const bladeAngles = [-0.4, -0.15, 0.12, 0.38];
+        for (let b = 0; b < 4; b++) {
+          ctx.save();
+          ctx.translate(-4, 4 + wingY * 0.8);
+          ctx.rotate(bladeAngles[b] + wingY * 0.04);
+          ctx.fillStyle = b % 2 === 0 ? "#f0f9ff" : "#bae6fd";
+          ctx.strokeStyle = "#0284c7";
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(-20 + b * 2, -3);
+          ctx.lineTo(-24 + b * 2, 0);
+          ctx.lineTo(-18 + b * 2, 4);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+      } else if (skinId === "cyberSamurai") {
+        // Cánh giáp mảnh Samurai (3 lá giáp đen viền vàng-đỏ xếp tầng như cánh cơ khí)
+        for (let t = 0; t < 3; t++) {
+          ctx.fillStyle = "#18181b";
+          ctx.strokeStyle = t === 1 ? "#ef4444" : "#fbbf24";
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(-2, 1 + t * 3);
+          ctx.lineTo(-20 + t * 2, -4 + t * 4 + wingY);
+          ctx.lineTo(-24 + t * 2, 1 + t * 4 + wingY);
+          ctx.lineTo(-14 + t * 2, 6 + t * 3 + wingY);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+      } else if (skinId === "pharaohRa") {
+        // Đôi cánh chim ưng 5 lông vàng-lam xòe quạt sang trọng
+        for (let f = 0; f < 5; f++) {
+          ctx.fillStyle = f % 2 === 0 ? "#fde047" : "#1e3a8a";
+          ctx.strokeStyle = "#b45309";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(-2, 0 + f * 2.2);
+          ctx.lineTo(-18 + f * 2, -6 + f * 4 + wingY);
+          ctx.lineTo(-24 + f * 2, -2 + f * 4 + wingY);
+          ctx.lineTo(-12 + f * 2, 6 + f * 2.5 + wingY);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+      } else if (skinId === "sylvanQueen") {
+        // Đôi cánh bướm 2 tầng đối xứng bán trong suốt có viền vàng-hồng và đốm sáng
+        const bFlap = Math.sin(worldTime * 0.45) * 4;
+        ctx.save();
+        ctx.fillStyle = "rgba(110, 231, 183, 0.75)";
+        ctx.strokeStyle = "#f472b6";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(-2, -2);
+        ctx.bezierCurveTo(-14, -28 + bFlap, -36, -24 + bFlap, -32, -8 + bFlap);
+        ctx.bezierCurveTo(-26, 0, -12, 0, -2, -2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Đốm sáng hình giọt nước trong cánh
+        ctx.fillStyle = "rgba(254, 240, 138, 0.85)";
+        ctx.beginPath();
+        ctx.ellipse(-20, -14 + bFlap, 5, 2.8, -0.4, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Cánh dưới nhỏ
+        ctx.fillStyle = "rgba(167, 243, 208, 0.70)";
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(-4, 2);
+        ctx.bezierCurveTo(-16, 16 - bFlap, -28, 18 - bFlap, -24, 6 - bFlap);
+        ctx.bezierCurveTo(-18, 0, -10, 0, -4, 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "rgba(254, 240, 138, 0.85)";
+        ctx.beginPath();
+        ctx.arc(-16, 8 - bFlap, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      } else if (skinId === "stormLeviathan") {
+        // Cánh rồng màng bão tố (khung xương trắng-vàng, màng cánh xanh ngọc có đường sét)
+        ctx.save();
+        ctx.fillStyle = "#0d9488";
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(-2, 2);
+        ctx.lineTo(-24, -10 + wingY);
+        ctx.lineTo(-16, 2 + wingY);
+        ctx.lineTo(-28, 4 + wingY);
+        ctx.lineTo(-18, 12 + wingY);
+        ctx.lineTo(-5, 9);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-2, 2);
+        ctx.lineTo(-24, -10 + wingY);
+        ctx.stroke();
+
+        ctx.strokeStyle = "#fef08a";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(-2, 2);
+        ctx.lineTo(-12, -2 + wingY);
+        ctx.lineTo(-8, 3 + wingY);
+        ctx.lineTo(-28, 4 + wingY);
+        ctx.stroke();
+        ctx.restore();
+      } else if (skinId === "eclipseReaper") {
+        // Cánh bóng tối xé rách 4 mũi nhọn đen tuyền viền xanh băng
+        ctx.fillStyle = "#020617";
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(0, 2);
+        ctx.lineTo(-24, -8 + wingY);
+        ctx.lineTo(-16, 0 + wingY);
+        ctx.lineTo(-28, 4 + wingY);
+        ctx.lineTo(-17, 8 + wingY);
+        ctx.lineTo(-25, 14 + wingY);
+        ctx.lineTo(-14, 13 + wingY);
+        ctx.lineTo(-20, 19 + wingY);
+        ctx.lineTo(-4, 9);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else if (skinId === "astralMecha") {
+        // 4 cánh phản lực chữ V trắng-xanh-vàng sắc nét phun luồng lửa plasma dài hơn khi vỗ cánh
+        const boostFlame = 10 + Math.sin(worldTime * 0.4) * 4 + (flapPulse > 0 ? 14 : 0);
+        const wingAngles = [-0.55, -0.22, 0.22, 0.55];
+        for (let i = 0; i < 4; i++) {
+          ctx.save();
+          ctx.translate(-4, 2 + wingY * 0.5);
+          ctx.rotate(wingAngles[i]);
+          ctx.fillStyle = "#ffffff";
+          ctx.strokeStyle = "#1d4ed8";
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(0, -3);
+          ctx.lineTo(-22, -6);
+          ctx.lineTo(-17, 0);
+          ctx.lineTo(-22, 6);
+          ctx.lineTo(0, 3);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = "#fbbf24";
+          ctx.beginPath();
+          ctx.moveTo(-10, -2); ctx.lineTo(-16, -3); ctx.lineTo(-10, 0); ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = "#38bdf8";
+          ctx.beginPath();
+          ctx.moveTo(-17, -2);
+          ctx.lineTo(-17 - boostFlame, 0);
+          ctx.lineTo(-17, 2);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+      } else if (skinId === "sacredQilin") {
+        // Cánh mây hoàng kim (hình mây xoắn ốc vàng-ngọc bích sắc nét)
+        ctx.save();
+        ctx.translate(-2, 2 + wingY);
+        ctx.fillStyle = "#fef08a";
+        ctx.strokeStyle = "#10b981";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(-8, 0, 7, 0, Math.PI * 2);
+        ctx.arc(-14, -3, 6, 0, Math.PI * 2);
+        ctx.arc(-18, 4, 5, 0, Math.PI * 2);
+        ctx.arc(-6, 5, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.strokeStyle = "#b45309";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(-10, 1, 3.5, 0, Math.PI * 1.5);
+        ctx.stroke();
+        ctx.restore();
+      } else if (skinId === "celestialMaestro") {
+        // Cánh phím đàn & ánh sáng (3 tầng lông cánh xen kẽ trắng-đen-vàng kim lấp lánh)
+        for (let tier = 0; tier < 3; tier++) {
+          ctx.fillStyle = tier % 2 === 0 ? "#ffffff" : "#0f172a";
+          ctx.strokeStyle = "#fbbf24";
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.moveTo(-2, 1 + tier * 3);
+          ctx.lineTo(-20 + tier * 2, -3 + tier * 4 + wingY);
+          ctx.lineTo(-14 + tier * 2, 5 + tier * 3 + wingY);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = "#fbbf24";
+          ctx.beginPath();
+          ctx.ellipse(-10 + tier * 2, 0 + tier * 3 + wingY, 3, 1.5, -0.3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (skinId === "chronosEternal") {
+        // Cánh cơ khí hoàng kim 3 tầng lông kim loại
+        for (let tier = 0; tier < 3; tier++) {
+          ctx.fillStyle = tier === 1 ? "#38bdf8" : "#fbbf24";
+          ctx.strokeStyle = "#78350f";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(-1, 2 + tier * 2);
+          ctx.lineTo(-20 + tier * 2, -1 + tier * 4 + wingY);
+          ctx.lineTo(-14 + tier * 2, 6 + tier * 3 + wingY);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+      } else {
+        ctx.beginPath();
+        ctx.ellipse(-5, 5 + wingY, 10, 6, -0.25, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = skinId === "cyberpunk" ? "#00f5d4" : "#694b35";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+
+      // ================== 6. MỎ CHIM ==================
+      ctx.fillStyle = skin.beak;
+      ctx.beginPath();
+      ctx.moveTo(13, -2);
+      ctx.lineTo(27, 3);
+      ctx.lineTo(13, 7);
+      ctx.closePath();
+      ctx.fill();
+
+      // ================== 7. MẮT & MŨ GIÁP ==================
+      if (skinId === "cyberpunk" || skinId === "mechaTitan" || skinId === "quantumGlitch") {
+        const visorColor =
+          skinId === "mechaTitan" ? "#ef4444" :
+          skinId === "quantumGlitch" ? "#e879f9" : "#00f5d4";
+        ctx.fillStyle = visorColor;
+        ctx.beginPath();
+        ctx.roundRect(2, -11, 14, 7, 3);
+        ctx.fill();
+
+        if (skinId === "mechaTitan") {
+          ctx.strokeStyle = "rgba(239, 68, 68, 0.45)";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(16, -8);
+          ctx.lineTo(44, -8 + Math.sin(worldTime * 0.25) * 12);
+          ctx.stroke();
+        }
+      } else {
+        ctx.fillStyle =
+          skinId === "magma" || skinId === "abyssalOverlord" ? "#ffbe0b" :
+          skinId === "thunderGod" || skinId === "chronosEternal" ? "#38bdf8" :
+          skinId === "shadowDragon" || skinId === "bloodMoon" ? "#f43f5e" : "#fff";
+        ctx.beginPath();
+        ctx.arc(8, -7, 6, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle =
+          skinId === "phantom" ? "#7df9ff" :
+          skinId === "genesisPrimordial" ? "#a855f7" : "#20242b";
+        ctx.beginPath();
+        ctx.arc(10, -7, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (skinId === "abyssalOverlord") {
+          ctx.fillStyle = "#ef4444";
+          ctx.beginPath();
+          ctx.arc(1, -11, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (skinId === "cyberSamurai") {
+          // Mặt nạ cằm Oni đen viền đỏ + Kính mắt Visor đỏ rực
+          ctx.fillStyle = "#18181b";
+          ctx.strokeStyle = "#dc2626";
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(4, -3);
+          ctx.lineTo(12, -2);
+          ctx.lineTo(10, 4);
+          ctx.lineTo(3, 3);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = "#ef4444";
+          ctx.beginPath();
+          ctx.moveTo(5, -9);
+          ctx.lineTo(14, -7);
+          ctx.lineTo(13, -4);
+          ctx.lineTo(5, -6);
+          ctx.closePath();
+          ctx.fill();
+        } else if (skinId === "eclipseReaper") {
+          // Đôi mắt lam lạnh hình lưỡi liềm sắc bén
+          ctx.fillStyle = "#38bdf8";
+          ctx.beginPath();
+          ctx.moveTo(6, -6);
+          ctx.quadraticCurveTo(10, -9, 13, -7);
+          ctx.quadraticCurveTo(9, -6, 6, -6);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(10, -7, 1, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (skinId === "astralMecha") {
+          // Khe mắt xanh ngọc góc cạnh có tia quét (không dùng rect)
+          ctx.fillStyle = "#22d3ee";
+          ctx.beginPath();
+          ctx.moveTo(6, -9);
+          ctx.lineTo(14, -8);
+          ctx.lineTo(13, -5);
+          ctx.lineTo(6, -6);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = "rgba(34, 211, 238, 0.7)";
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(14, -6.5);
+          ctx.lineTo(26, -6.5);
+          ctx.stroke();
+        }
+      }
+
+      // ================== 8. PHỤ KIỆN ĐẦU SẮC NÉT ==================
+      if (skinId === "royal" || skinId === "cosmicSovereign") {
+        ctx.fillStyle = skinId === "cosmicSovereign" ? "#ffffff" : "#fff4a6";
+        ctx.strokeStyle = skinId === "cosmicSovereign" ? "#ffd166" : "#b67510";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(-10, -13);
+        ctx.lineTo(-8, -25);
+        ctx.lineTo(-1, -17);
+        ctx.lineTo(4, -28);
+        ctx.lineTo(8, -16);
+        ctx.lineTo(14, -23);
+        ctx.lineTo(12, -11);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = skinId === "cosmicSovereign" ? "#00f5d4" : "#ff3b5c";
+        ctx.beginPath();
+        ctx.arc(3, -18, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (skinId === "chronosEternal") {
+        // Mũ trụ Thần Thời Gian có cánh nhỏ bên thái dương
+        ctx.fillStyle = "#fbbf24";
+        ctx.strokeStyle = "#78350f";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(1, -11, 12, Math.PI * 1.05, Math.PI * 1.95);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Cánh mũ
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.moveTo(-2, -14);
+        ctx.lineTo(-14, -24);
+        ctx.lineTo(-9, -15);
+        ctx.closePath();
+        ctx.fill();
+      } else if (skinId === "oceanEmperor") {
+        // Vương miện đinh ba vàng 3 chóp cong sắc nét (dùng quadraticCurveTo, không dùng rect) đính viên ngọc xanh lam ở tâm
+        ctx.fillStyle = "#fbbf24";
+        ctx.strokeStyle = "#b45309";
+        ctx.lineWidth = 1.2;
+        // Đế vương miện cong cong ôm trán
+        ctx.beginPath();
+        ctx.moveTo(1, -12);
+        ctx.quadraticCurveTo(8, -15, 15, -12);
+        ctx.lineTo(14, -14);
+        ctx.quadraticCurveTo(8, -17, 2, -14);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // 3 chóp đinh ba cong sắc nét
+        // Chóp giữa cao nhất
+        ctx.beginPath();
+        ctx.moveTo(6, -14);
+        ctx.quadraticCurveTo(7, -22, 8, -26);
+        ctx.quadraticCurveTo(9, -22, 10, -14);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Chóp trái cong ra ngoài
+        ctx.beginPath();
+        ctx.moveTo(2, -13);
+        ctx.quadraticCurveTo(1, -19, -2, -22);
+        ctx.quadraticCurveTo(3, -18, 5, -14);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Chóp phải cong ra ngoài
+        ctx.beginPath();
+        ctx.moveTo(11, -14);
+        ctx.quadraticCurveTo(13, -18, 18, -22);
+        ctx.quadraticCurveTo(15, -19, 14, -13);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Viên ngọc xanh lam ở tâm
+        ctx.fillStyle = "#38bdf8";
+        ctx.beginPath();
+        ctx.arc(8, -15, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (skinId === "frostMonarch") {
+        // Vương miện pha lê 5 chóp nhọn có viền #0284c7 và tâm kim cương sáng
+        ctx.fillStyle = "#f0f9ff";
+        ctx.strokeStyle = "#0284c7";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(1, -12);
+        ctx.lineTo(2, -19);
+        ctx.lineTo(5, -14);
+        ctx.lineTo(8, -25);
+        ctx.lineTo(11, -14);
+        ctx.lineTo(14, -19);
+        ctx.lineTo(15, -12);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Tâm kim cương sáng ở chóp giữa
+        ctx.fillStyle = "#38bdf8";
+        ctx.beginPath();
+        ctx.moveTo(8, -18);
+        ctx.lineTo(10, -15);
+        ctx.lineTo(8, -12);
+        ctx.lineTo(6, -15);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(8, -15, 1.2, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (skinId === "cyberSamurai") {
+        // Mũ giáp Kabuto đen-đỏ có tấm che gáy xếp tầng (Shikoro) ở sau gáy và sừng trăng khuyết vàng (Maedate) cân đối sắc nét
+        for (let s = 0; s < 3; s++) {
+          ctx.fillStyle = "#18181b";
+          ctx.strokeStyle = "#dc2626";
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.moveTo(-6 + s * 2, -8 + s * 4);
+          ctx.lineTo(-12 + s * 2, -4 + s * 4);
+          ctx.lineTo(-10 + s * 2, 0 + s * 4);
+          ctx.lineTo(-4 + s * 2, -4 + s * 4);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.fillStyle = "#09090b";
+        ctx.strokeStyle = "#dc2626";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(4, -10, 11, Math.PI * 1.0, Math.PI * 1.95);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#fbbf24";
+        ctx.strokeStyle = "#b45309";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(4, -11);
+        ctx.quadraticCurveTo(-4, -22, -10, -20);
+        ctx.quadraticCurveTo(0, -25, 6, -21);
+        ctx.quadraticCurveTo(12, -25, 18, -20);
+        ctx.quadraticCurveTo(12, -22, 4, -11);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else if (skinId === "pharaohRa") {
+        // Mũ Nemes ôm chuẩn vòng đầu (sọc xen kẽ vàng #fde047 và xanh lam hoàng gia #1e3a8a) có biểu tượng rắn hổ mang vàng nhỏ trên trán
+        ctx.save();
+        for (let s = 0; s < 4; s++) {
+          ctx.fillStyle = s % 2 === 0 ? "#fde047" : "#1e3a8a";
+          ctx.beginPath();
+          ctx.moveTo(6 - s * 4, -14);
+          ctx.lineTo(-12 - s * 2, -6 + s * 3);
+          ctx.lineTo(-10 - s * 2, -2 + s * 3);
+          ctx.lineTo(4 - s * 4, -10);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.fillStyle = "#fde047";
+        ctx.strokeStyle = "#1e3a8a";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(6, -11, 9, Math.PI * 0.95, Math.PI * 1.95);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Biểu tượng Rắn hổ mang vàng nhỏ (Uraeus) trên trán
+        ctx.strokeStyle = "#f59e0b";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(11, -15);
+        ctx.quadraticCurveTo(14, -20, 11, -23);
+        ctx.stroke();
+        ctx.fillStyle = "#ef4444";
+        ctx.beginPath();
+        ctx.arc(11, -23, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      } else if (skinId === "sylvanQueen") {
+        // Vòng hoa tinh linh gồm 3 bông hoa 4 cánh nhỏ (màu hồng/vàng/trắng + 2 lá xanh, không vẽ chấm tròn)
+        ctx.fillStyle = "#10b981";
+        ctx.beginPath();
+        ctx.ellipse(0, -13, 4, 1.8, -0.4, 0, Math.PI * 2);
+        ctx.ellipse(16, -13, 4, 1.8, 0.4, 0, Math.PI * 2);
+        ctx.fill();
+
+        const fColors = ["#f472b6", "#fde047", "#ffffff"];
+        for (let f = 0; f < 3; f++) {
+          const fx = 3 + f * 5;
+          const fy = -15;
+          ctx.fillStyle = fColors[f];
+          for (let p = 0; p < 4; p++) {
+            const pa = (p * Math.PI) / 2;
+            ctx.beginPath();
+            ctx.arc(fx + Math.cos(pa) * 2.2, fy + Math.sin(pa) * 2.2, 1.8, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.fillStyle = "#ea580c";
+          ctx.beginPath();
+          ctx.arc(fx, fy, 1.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (skinId === "stormLeviathan") {
+        // Cặp sừng rồng phân nhánh sắc cạnh (xanh ngọc-vàng) + chỏm vây lôi điện dọc gáy
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(4, -12);
+        ctx.quadraticCurveTo(2, -22, -8, -22);
+        ctx.moveTo(0, -18);
+        ctx.lineTo(-6, -26);
+        ctx.stroke();
+
+        ctx.strokeStyle = "#2dd4bf";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(6, -12);
+        ctx.quadraticCurveTo(8, -20, 0, -22);
+        ctx.stroke();
+
+        ctx.fillStyle = "#38bdf8";
+        for (let v = 0; v < 3; v++) {
+          ctx.beginPath();
+          ctx.moveTo(-2 - v * 4, -11 + v * 3);
+          ctx.lineTo(-5 - v * 4, -18 + v * 3);
+          ctx.lineTo(0 - v * 4, -14 + v * 3);
+          ctx.closePath();
+          ctx.fill();
+        }
+      } else if (skinId === "eclipseReaper") {
+        // Mũ trùm hắc ám sâu (#020617 viền #38bdf8) che nửa trên mặt tạo bóng tối
+        ctx.fillStyle = "#020617";
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(-4, -4);
+        ctx.quadraticCurveTo(4, -18, 15, -12);
+        ctx.quadraticCurveTo(10, -6, 4, -4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else if (skinId === "astralMecha") {
+        // Mũ giáp Gundam góc cạnh (trắng-xanh lam) có sừng V-Fin vàng sắc nét
+        ctx.fillStyle = "#f8fafc";
+        ctx.strokeStyle = "#1d4ed8";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(0, -9);
+        ctx.lineTo(8, -16);
+        ctx.lineTo(14, -12);
+        ctx.lineTo(12, -4);
+        ctx.lineTo(0, -7);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#fbbf24";
+        ctx.strokeStyle = "#b45309";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(5, -12);
+        ctx.lineTo(-3, -26);
+        ctx.lineTo(1, -22);
+        ctx.lineTo(5, -15);
+        ctx.lineTo(9, -22);
+        ctx.lineTo(13, -26);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else if (skinId === "sacredQilin") {
+        // Sừng Kỳ Lân pha lê uốn cong nhẹ có vòng ánh sáng quanh gốc sừng + bờm lửa ngũ sắc 4 lớp uốn lượn mềm mại dọc gáy
+        ctx.fillStyle = "#fde047";
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(6, -12);
+        ctx.quadraticCurveTo(12, -22, 18, -25);
+        ctx.quadraticCurveTo(10, -20, 9, -15);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.strokeStyle = "rgba(253, 224, 71, 0.85)";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.ellipse(7, -13, 3.5, 1.5, 0.4, 0, Math.PI * 2);
+        ctx.stroke();
+
+        const maneColors = ["#fde047", "#38bdf8", "#f472b6", "#10b981"];
+        for (let m = 0; m < 4; m++) {
+          const mw = Math.sin(worldTime * 0.2 + m) * 3;
+          ctx.fillStyle = maneColors[m];
+          ctx.beginPath();
+          ctx.moveTo(-1 - m * 3, -13 + m * 3);
+          ctx.quadraticCurveTo(-8 - m * 3, -20 + m * 3 + mw, -16 - m * 3, -12 + m * 3 + mw);
+          ctx.quadraticCurveTo(-8 - m * 3, -10 + m * 3, -1 - m * 3, -13 + m * 3);
+          ctx.closePath();
+          ctx.fill();
+        }
+      } else if (skinId === "celestialMaestro") {
+        // Mũ chóp Nhạc Trưởng màu xanh đêm viền dải ruy-băng vàng có ngôi sao nhỏ ở vành mũ (xóa bỏ ký tự text 𝄞 trên đầu)
+        ctx.fillStyle = "#0f172a";
+        ctx.strokeStyle = "#fbbf24";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.ellipse(7, -13, 9, 3.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#1e1b4b";
+        ctx.beginPath();
+        ctx.moveTo(1, -13);
+        ctx.lineTo(2, -26);
+        ctx.lineTo(12, -26);
+        ctx.lineTo(13, -13);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#fbbf24";
+        ctx.beginPath();
+        ctx.moveTo(1.5, -16);
+        ctx.lineTo(12.5, -16);
+        ctx.lineTo(12.7, -13.5);
+        ctx.lineTo(1.3, -13.5);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(7, -14.8, 1.4, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (skinId === "genesisPrimordial") {
+        // Cặp sừng Rồng-Phượng đối xứng (Trắng vàng & Tím đen)
+        ctx.fillStyle = "#fde047";
+        ctx.beginPath();
+        ctx.moveTo(2, -13);
+        ctx.lineTo(10, -27);
+        ctx.lineTo(7, -13);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = "#a855f7";
+        ctx.beginPath();
+        ctx.moveTo(-4, -13);
+        ctx.lineTo(-13, -27);
+        ctx.lineTo(0, -14);
+        ctx.closePath();
+        ctx.fill();
+      } else if (skinId === "frost") {
+        ctx.fillStyle = "#d9f4ff";
+        ctx.strokeStyle = "#4da8da";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(-7, -13);
+        ctx.lineTo(-4, -23);
+        ctx.lineTo(1, -15);
+        ctx.lineTo(5, -24);
+        ctx.lineTo(9, -13);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else if (skinId === "rainbow") {
+        ctx.strokeStyle = "#ffe66d";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.ellipse(2, -21, 9, 3, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (skinId === "archangelSeraph") {
+        ctx.strokeStyle = "#fef08a";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(2, -22, 11, 3.2, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (skinId === "emerald") {
+        ctx.fillStyle = "#4ade80";
+        ctx.beginPath();
+        ctx.ellipse(-1, -17, 6, 3, -0.5, 0, Math.PI * 2);
+        ctx.ellipse(5, -17, 6, 3, 0.5, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (skinId === "shadowDragon" || skinId === "abyssalOverlord") {
+        ctx.fillStyle = skinId === "abyssalOverlord" ? "#f97316" : "#e0aaff";
+        ctx.beginPath();
+        ctx.moveTo(-5, -13);
+        ctx.lineTo(-14, -26);
+        ctx.lineTo(-1, -15);
+        ctx.moveTo(2, -13);
+        ctx.lineTo(-4, -27);
+        ctx.lineTo(6, -14);
+        ctx.closePath();
+        ctx.fill();
+      } else if (skinId === "celestialDragon") {
+        ctx.strokeStyle = "#34d399";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(-4, -13);
+        ctx.lineTo(-12, -26);
+        ctx.moveTo(-9, -21);
+        ctx.lineTo(-4, -24);
+        ctx.stroke();
+      } else if (skinId === "bloodMoon") {
+        ctx.fillStyle = "#fb7185";
+        ctx.beginPath();
+        ctx.arc(2, -23, 6.5, 0.2 * Math.PI, 1.8 * Math.PI);
+        ctx.arc(5, -23, 5.2, 1.7 * Math.PI, 0.3 * Math.PI, true);
+        ctx.fill();
+      }
+
+      // 4 hành tinh quay vòng rộng quanh Chúa Tể Vũ Trụ (không che mặt)
+      if (skinId === "cosmicSovereign") {
+        const gemColors = ["#ff4d6d", "#00f5d4", "#ffe66d", "#c084fc"];
+        for (let i = 0; i < 4; i++) {
+          const a = worldTime * 0.085 + (i * Math.PI * 2) / 4;
+          const gx = Math.cos(a) * 30;
+          const gy = Math.sin(a) * 11;
+          ctx.fillStyle = gemColors[i];
+          ctx.beginPath();
+          ctx.arc(gx, gy, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      ctx.restore();
+    }
+
+    function drawBird() {
+      drawAfterimages();
+
+      const mapMech = window.RogueCore.isMapMechanicActive(selectedMode);
+
+      if (state === "playing" && mapMech && heavenShield) {
+        ctx.save();
+        ctx.strokeStyle = "rgba(255, 245, 157, 0.85)";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(bird.x, bird.y, bird.radius + 9, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      if (state === "playing" && bossShield) {
+        ctx.save();
+        ctx.strokeStyle = "#10b981";
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(bird.x, bird.y, bird.radius + 10 + Math.sin(worldTime * 0.1) * 2, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      if (state === "playing" && selectedMode === "bossRaid" && overdriveTimer > 0) {
+        ctx.save();
+        ctx.translate(bird.x, bird.y);
+        ctx.rotate(worldTime * 0.15);
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath();
+        ctx.arc(0, 0, bird.radius + 12, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = "#fef08a";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, bird.radius + 8, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      if (state === "playing" && mapMech && selectedMap === "clockworkRealm" && rewindCharges > 0) {
+        const clkX = bird.x - 16;
+        const clkY = bird.y - 18 + Math.sin(worldTime * 0.1) * 3;
+        ctx.save();
+        ctx.fillStyle = "#fbbf24";
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(clkX, clkY, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Hands
+        ctx.strokeStyle = "#1e293b";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(clkX, clkY);
+        ctx.lineTo(clkX, clkY - 4);
+        ctx.moveTo(clkX, clkY);
+        ctx.lineTo(clkX + 3, clkY);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      if (state === "playing" && mapMech && selectedMap === "spaceStation" && hyperTimer > 0) {
+        ctx.save();
+        ctx.translate(bird.x, bird.y);
+
+        // Vòng trường năng lượng lượng tử bao quanh chim
+        ctx.strokeStyle = "rgba(34, 211, 238, 0.85)";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, bird.radius + 12, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Mũi năng lượng Cyan (energy nose-cone) 2 lớp phát quang không dùng shadowBlur
+        ctx.save();
+        ctx.rotate(bird.rotation);
+        const pulse = Math.sin(worldTime * 0.35) * 2;
+        ctx.strokeStyle = "rgba(6, 182, 212, 0.4)";
+        ctx.lineWidth = 6.5;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.arc(10 + pulse, 0, bird.radius + 8, -Math.PI * 0.4, Math.PI * 0.4);
+        ctx.stroke();
+
+        ctx.strokeStyle = "#22d3ee";
+        ctx.lineWidth = 3.0;
+        ctx.beginPath();
+        ctx.arc(10 + pulse, 0, bird.radius + 8, -Math.PI * 0.4, Math.PI * 0.4);
+        ctx.stroke();
+
+        // Lớp nón phụ phía trước
+        ctx.strokeStyle = "#a5f3fc";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(16 + pulse, 0, bird.radius + 4, -Math.PI * 0.3, Math.PI * 0.3);
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.restore();
+      }
+
+      const hasBonusMagnet =
+        bonusPhase === "active" &&
+        (activeBonusType === "magnet" || activeBonusType === "jackpot");
+
+      if (state === "playing" && ((mapMech && magnetTimer > 0) || hasBonusMagnet)) {
+        ctx.save();
+        ctx.strokeStyle =
+          activeBonusType === "jackpot" && bonusPhase === "active"
+            ? "rgba(255, 230, 109, 0.85)"
+            : "rgba(56, 189, 248, 0.8)";
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([6, 5]);
+        ctx.beginPath();
+        ctx.arc(
+          bird.x,
+          bird.y,
+          bird.radius + 16 + Math.sin(worldTime * 0.3) * 4,
+          0,
+          Math.PI * 2
+        );
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      if (state === "playing" && selectedMode === "tapGlide" && isHoldingInput && holdDuration >= GLIDE_HOLD_FRAMES) {
+        ctx.save();
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.75)";
+        ctx.lineWidth = 1.8;
+        ctx.lineCap = "round";
+        const tOffset = (worldTime * 4) % 12;
+        ctx.beginPath();
+        ctx.moveTo(bird.x - 18 - tOffset, bird.y - 10);
+        ctx.lineTo(bird.x - 4 - tOffset, bird.y - 10);
+        ctx.moveTo(bird.x - 22 - tOffset, bird.y + 8);
+        ctx.lineTo(bird.x - 6 - tOffset, bird.y + 8);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      const isShrunk = (state === "playing" && mapMech && shrinkTimer > 0);
+      const bScale = getEffectiveBirdRadius() / bird.radius;
+      if (isShrunk) {
+        ctx.save();
+        ctx.strokeStyle = "rgba(16, 185, 129, 0.85)";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(bird.x, bird.y, 11 + 6 + Math.sin(worldTime * 0.2) * 2, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      if (state === "playing" && selectedMode === "roguelike" && rogueHasShield) {
+        ctx.save();
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(bird.x, bird.y, bird.radius * bScale + 9 + Math.sin(worldTime * 0.1) * 2, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      if (state === "playing" && selectedMode === "roguelike" && roguePhaseTimer > 0) {
+        ctx.save();
+        ctx.globalAlpha = 0.48;
+      }
+      drawBirdAt(bird.x, bird.y, bScale, bird.rotation, equippedSkin);
+      if (state === "playing" && selectedMode === "roguelike" && roguePhaseTimer > 0) {
+        ctx.restore();
+
+        // Chỉ báo Xuyên Không trên đầu chim
+        const isExpiring = roguePhaseTimer < 36;
+        ctx.save();
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.font = "bold 11px Arial";
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = "#0f172a";
+        const textY = bird.y - bird.radius - 20;
+        const textStr = "👻 " + (roguePhaseTimer / 60).toFixed(1) + "s";
+        ctx.strokeText(textStr, bird.x, textY);
+        ctx.fillStyle = isExpiring ? "#fb7185" : "#e9d5ff";
+        ctx.fillText(textStr, bird.x, textY);
+
+        // Thanh tiến độ mini 36x4px
+        const barW = 36;
+        const barH = 4;
+        const barX = bird.x - barW / 2;
+        const barY = bird.y - bird.radius - 12;
+        ctx.fillStyle = "rgba(15, 23, 42, 0.75)";
+        ctx.fillRect(barX, barY, barW, barH);
+
+        const fillW = Math.max(0, Math.min(barW, barW * (roguePhaseTimer / Math.max(1, roguePhaseMaxTimer))));
+        if (fillW > 0) {
+          ctx.fillStyle = isExpiring
+            ? (Math.floor(worldTime * 0.5) % 2 === 0 ? "#f43f5e" : "#ffffff")
+            : "#c084fc";
+          ctx.fillRect(barX, barY, fillW, barH);
+        }
+        ctx.restore();
+      }
+
+      // Luân Đao Hộ Thể xoay quanh chim
+      if (state === "playing" && selectedMode === "roguelike" && getRogueLv("sawbladeOrbit") > 0) {
+        const bladeCount = getRogueLv("sawbladeOrbit") >= 2 ? 2 : 1;
+        const orbitRadius = getRogueLv("mythicBladeStorm") > 0 ? 51 : 34;
+        for (let b = 0; b < bladeCount; b++) {
+          const angle = worldTime * 0.1 + b * Math.PI;
+          const bx = bird.x + Math.cos(angle) * orbitRadius;
+          const by = bird.y + Math.sin(angle) * orbitRadius;
+          ctx.save();
+          ctx.translate(bx, by);
+          ctx.rotate(worldTime * 0.25);
+          const bladeR = 9;
+          const teeth = 8;
+          ctx.fillStyle = "#38bdf8";
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          for (let t = 0; t < teeth; t++) {
+            const a1 = (t / teeth) * Math.PI * 2;
+            const a2 = ((t + 0.5) / teeth) * Math.PI * 2;
+            const r1 = bladeR;
+            const r2 = bladeR - 3.5;
+            if (t === 0) ctx.moveTo(Math.cos(a1) * r1, Math.sin(a1) * r1);
+            else ctx.lineTo(Math.cos(a1) * r1, Math.sin(a1) * r1);
+            ctx.lineTo(Math.cos(a2) * r2, Math.sin(a2) * r2);
+          }
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = "#0284c7";
+          ctx.beginPath();
+          ctx.arc(0, 0, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      // Dải vệt số hóa Cyan - Magenta kéo sau lưng chim khi Data Warp
+      if (mapMech && selectedMap === "cyberCity" && cyberWarpPipesLeft > 0) {
+        ctx.save();
+        const streakW = 65;
+        const sGrad = ctx.createLinearGradient(bird.x - streakW, bird.y, bird.x, bird.y);
+        sGrad.addColorStop(0, "rgba(6, 182, 212, 0)");
+        sGrad.addColorStop(0.5, "rgba(6, 182, 212, 0.45)");
+        sGrad.addColorStop(1, "rgba(236, 72, 153, 0.85)");
+        ctx.fillStyle = sGrad;
+        ctx.fillRect(bird.x - streakW, bird.y - 9, streakW, 18);
+
+        // Các vạch pixel số hóa chạy lướt
+        for (let i = 0; i < 4; i++) {
+          const px = bird.x - 10 - ((worldTime * 8 + i * 16) % streakW);
+          const py = bird.y - 7 + (i * 4);
+          ctx.fillStyle = i % 2 === 0 ? "#06b6d4" : "#ec4899";
+          ctx.fillRect(px, py, 6, 2.5);
+        }
+        ctx.restore();
+      }
+
+      // Hào quang Cơn Lốc Hoàng Kim (mythicGoldstorm)
+      if (state === "playing" && selectedMode === "roguelike" && rogueGoldRushTimer > 0) {
+        ctx.save();
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 3.0;
+        ctx.beginPath();
+        ctx.arc(bird.x, bird.y, bird.radius * bScale + 16 + Math.sin(worldTime * 0.35) * 4, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(bird.x, bird.y, bird.radius * bScale + 11, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Phân Thân Vệ Sĩ & Quân Đoàn Ảnh Ảo (mirrorClone / mythicShadowLegion)
+      if (state === "playing" && selectedMode === "roguelike") {
+        if (getRogueLv("mythicShadowLegion") > 0) {
+          if (rogueCloneAlive) {
+            ctx.save();
+            ctx.globalAlpha = 0.45;
+            drawBirdAt(bird.x - 14, rogueCloneY, bScale * 0.85, bird.rotation, equippedSkin);
+            ctx.restore();
+          }
+          if (rogueClone2Alive) {
+            ctx.save();
+            ctx.globalAlpha = 0.45;
+            drawBirdAt(bird.x - 14, rogueClone2Y, bScale * 0.85, bird.rotation, equippedSkin);
+            ctx.restore();
+          }
+        } else if (getRogueLv("mirrorClone") > 0 && rogueCloneAlive) {
+          ctx.save();
+          ctx.globalAlpha = 0.45;
+          drawBirdAt(bird.x - 14, rogueCloneY, bScale * 0.85, bird.rotation, equippedSkin);
+          ctx.restore();
+        }
+      }
+    }
+
+    function drawCoin(coin) {
+      const spin = Math.abs(Math.cos(worldTime * 0.08 + coin.phase)) * 0.45 + 0.55;
+      const sp = (coin.spawnProgress !== undefined) ? coin.spawnProgress : 1;
+
+      ctx.save();
+      if (sp < 1) {
+        ctx.globalAlpha *= Math.max(0, Math.min(1, sp));
+        ctx.translate(coin.x, coin.y);
+        ctx.scale(spin * Math.max(0.01, sp), Math.max(0.01, sp));
+      } else {
+        ctx.translate(coin.x, coin.y);
+        ctx.scale(spin, 1);
+      }
+
+      // Translucent glow circle thay thế shadowBlur để tối ưu 60+ FPS
+      ctx.fillStyle = coin.isJackpot
+        ? "rgba(255, 230, 109, 0.35)"
+        : coin.isFire
+        ? "rgba(255, 84, 0, 0.32)"
+        : "rgba(255, 212, 59, 0.28)";
+      ctx.beginPath();
+      ctx.arc(0, 0, coin.radius + 6, 0, Math.PI * 2);
+      ctx.fill();
+
+      const gradient = ctx.createRadialGradient(-4, -5, 2, 0, 0, 17);
+      if (coin.isJackpot) {
+        gradient.addColorStop(0, "#ffffff");
+        gradient.addColorStop(0.45, "#ffe66d");
+        gradient.addColorStop(1, "#f59e0b");
+      } else if (coin.isFire) {
+        gradient.addColorStop(0, "#fff3b0");
+        gradient.addColorStop(0.5, "#ff7b00");
+        gradient.addColorStop(1, "#c1121f");
+      } else {
+        gradient.addColorStop(0, "#fff9ad");
+        gradient.addColorStop(0.55, "#ffd43b");
+        gradient.addColorStop(1, "#df8d12");
+      }
+
+      ctx.fillStyle = gradient;
+      ctx.beginPath();
+      ctx.arc(0, 0, coin.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle =
+        coin.isJackpot ? "#fffbeb" :
+        coin.isFire ? "#ffccd5" : "#fff3a6";
+      ctx.lineWidth = coin.isJackpot ? 2.5 : 2;
+      ctx.stroke();
+
+      ctx.fillStyle =
+        coin.isJackpot ? "#92400e" :
+        coin.isFire ? "#ffffff" : "#9b5d08";
+      ctx.font = "bold 12px Arial";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(coin.isJackpot ? "x3" : coin.isFire ? "x2" : "★", 0, 1);
+
+      ctx.restore();
+    }
+
+    function drawParticles() {
+      for (const particle of particles) {
+        const alpha = Math.max(0, particle.life / particle.maxLife);
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = particle.color;
+        ctx.strokeStyle = particle.color;
+        ctx.lineWidth = 2;
+
+        if (particle.kind === "phoenixWingBurst") {
+          // Đôi cánh Phượng Hoàng 2 lớp có tô màu chuyển sắc bán trong suốt, xòe rộng về phía sau
+          ctx.translate(particle.x, particle.y);
+          ctx.scale(particle.size, particle.size);
+
+          const mainC = particle.color || "#f97316";
+          const subC = particle.subColor || "#fde047";
+          const baseAlpha = alpha * 0.7;
+
+          // Lớp 1: Cánh ngoài lớn dang rộng về phía sau (x < 0)
+          const gradOuter = ctx.createLinearGradient(0, 0, -58, 0);
+          gradOuter.addColorStop(0, mainC);
+          gradOuter.addColorStop(0.55, subC);
+          gradOuter.addColorStop(1, mainC);
+
+          ctx.globalAlpha = baseAlpha;
+          ctx.fillStyle = gradOuter;
+          ctx.strokeStyle = mainC;
+          ctx.lineWidth = 2.0;
+
+          // Cánh trên lớn
+          ctx.beginPath();
+          ctx.moveTo(0, -2);
+          ctx.quadraticCurveTo(-22, -38, -58, -22);
+          ctx.quadraticCurveTo(-32, -4, 0, -2);
+          ctx.fill();
+          ctx.stroke();
+
+          // Cánh dưới lớn
+          ctx.beginPath();
+          ctx.moveTo(0, 2);
+          ctx.quadraticCurveTo(-22, 38, -58, 22);
+          ctx.quadraticCurveTo(-32, 4, 0, 2);
+          ctx.fill();
+          ctx.stroke();
+
+          // Lớp 2: Lớp lông cánh bên trong nhỏ hơn, sáng hơn, tạo hiệu ứng chiều sâu nổi khối
+          const gradInner = ctx.createLinearGradient(0, 0, -42, 0);
+          gradInner.addColorStop(0, "#ffffff");
+          gradInner.addColorStop(0.5, subC);
+          gradInner.addColorStop(1, mainC);
+
+          ctx.globalAlpha = baseAlpha * 0.85;
+          ctx.fillStyle = gradInner;
+          ctx.strokeStyle = subC;
+          ctx.lineWidth = 1.4;
+
+          // Cánh trong trên
+          ctx.beginPath();
+          ctx.moveTo(-2, -2);
+          ctx.quadraticCurveTo(-16, -26, -42, -14);
+          ctx.quadraticCurveTo(-22, -2, -2, -2);
+          ctx.fill();
+          ctx.stroke();
+
+          // Cánh trong dưới
+          ctx.beginPath();
+          ctx.moveTo(-2, 2);
+          ctx.quadraticCurveTo(-16, 26, -42, 14);
+          ctx.quadraticCurveTo(-22, 2, -2, 2);
+          ctx.fill();
+          ctx.stroke();
+        } else if (particle.kind === "webBurst") {
+          // Bùng nổ mạng tơ nhện bạc tỏa về phía sau
+          ctx.translate(particle.x, particle.y);
+          ctx.scale(particle.size, particle.size);
+          ctx.globalAlpha = alpha * 0.85;
+          ctx.strokeStyle = particle.color || "#ffffff";
+          ctx.lineWidth = 1.6;
+
+          const angles = [Math.PI - 0.7, Math.PI - 0.35, Math.PI, Math.PI + 0.35, Math.PI + 0.7];
+          for (const a of angles) {
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(Math.cos(a) * 36, Math.sin(a) * 36);
+            ctx.stroke();
+          }
+          ctx.beginPath();
+          ctx.arc(0, 0, 18, Math.PI - 0.7, Math.PI + 0.7);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(0, 0, 32, Math.PI - 0.7, Math.PI + 0.7);
+          ctx.stroke();
+        } else if (particle.kind === "symbioteLash") {
+          // Roi xúc tu cộng sinh đen/tím quất mạnh về phía sau
+          ctx.translate(particle.x, particle.y);
+          ctx.scale(particle.size, particle.size);
+          ctx.globalAlpha = alpha * 0.88;
+          ctx.lineCap = "round";
+
+          for (let l = 0; l < 3; l++) {
+            const lOff = (l - 1) * 8;
+            const wSpd = Math.sin(particle.life * 0.4 + l) * 10;
+            ctx.strokeStyle = particle.color || "#7e22ce";
+            ctx.lineWidth = 3.2;
+            ctx.beginPath();
+            ctx.moveTo(0, lOff);
+            ctx.quadraticCurveTo(-20, lOff + wSpd, -45, lOff - wSpd * 0.8);
+            ctx.stroke();
+
+            ctx.strokeStyle = particle.subColor || "#0f172a";
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(0, lOff);
+            ctx.quadraticCurveTo(-20, lOff + wSpd, -45, lOff - wSpd * 0.8);
+            ctx.stroke();
+          }
+        } else if (particle.kind === "bladeCross") {
+          // Vệt chém chữ X thánh kiếm hoàng kim phóng tới trước
+          ctx.translate(particle.x, particle.y);
+          ctx.globalAlpha = alpha * 0.92;
+          const bSz = particle.size || 20;
+
+          ctx.lineWidth = 3.6;
+          ctx.strokeStyle = particle.color || "#eab308";
+          ctx.beginPath();
+          ctx.moveTo(-bSz * 0.8, -bSz); ctx.lineTo(bSz * 0.8, bSz);
+          ctx.moveTo(-bSz * 0.8, bSz);  ctx.lineTo(bSz * 0.8, -bSz);
+          ctx.stroke();
+
+          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = particle.subColor || "#ffffff";
+          ctx.beginPath();
+          ctx.moveTo(-bSz * 0.75, -bSz * 0.95); ctx.lineTo(bSz * 0.75, bSz * 0.95);
+          ctx.moveTo(-bSz * 0.75, bSz * 0.95);  ctx.lineTo(bSz * 0.75, -bSz * 0.95);
+          ctx.stroke();
+        } else if (particle.kind === "pixelShockwave") {
+          ctx.lineWidth = particle.lineWidth || 2.5;
+          ctx.strokeRect(particle.x - particle.size, particle.y - particle.size, particle.size * 2, particle.size * 2);
+        } else if (particle.kind === "shockwave" || particle.kind === "implosion") {
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+          ctx.stroke();
+        } else if (particle.kind === "timeRing") {
+          ctx.lineWidth = 2.5;
+          ctx.setLineDash([6, 4]);
+          ctx.beginPath();
+          ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+          ctx.stroke();
+        } else if (particle.kind === "slash") {
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.arc(particle.x - 10, particle.y, particle.size, -0.85, 0.85);
+          ctx.stroke();
+        } else if (particle.kind === "debris") {
+          ctx.translate(particle.x, particle.y);
+          ctx.rotate(particle.rot || 0);
+          const s = particle.size || 4;
+          ctx.beginPath();
+          ctx.moveTo(-s, -s * 0.6);
+          ctx.lineTo(s * 0.8, -s);
+          ctx.lineTo(s, s * 0.7);
+          ctx.lineTo(-s * 0.5, s);
+          ctx.closePath();
+          ctx.fill();
+        } else if (particle.kind === "vaporStreak") {
+          ctx.strokeStyle = particle.color;
+          ctx.lineWidth = particle.size || 1.8;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          const len = particle.length || 24;
+          ctx.moveTo(particle.x, particle.y);
+          ctx.lineTo(particle.x + len, particle.y);
+          ctx.stroke();
+        } else if (particle.kind === "glitchClone") {
+          ctx.fillStyle = particle.color;
+          ctx.globalAlpha = alpha * 0.55;
+          const jx = (Math.random() - 0.5) * 4;
+          const jy = (Math.random() - 0.5) * 4;
+          ctx.beginPath();
+          ctx.ellipse(particle.x + jx, particle.y + jy, 18, 14, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(particle.x - 18 + jx, particle.y + jy - 2, 36, 1.5);
+        } else if (particle.kind === "prop") {
+          ctx.translate(particle.x, particle.y);
+          ctx.rotate(particle.rot || 0);
+          if (particle.subKind === "crown") {
+            ctx.fillStyle = "#fde047";
+            ctx.beginPath();
+            ctx.moveTo(-9, 5); ctx.lineTo(9, 5); ctx.lineTo(8, -4);
+            ctx.lineTo(4, -1); ctx.lineTo(0, -6); ctx.lineTo(-4, -1);
+            ctx.lineTo(-8, -4); ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = "#ef4444";
+            ctx.fillRect(-2, 0, 4, 3);
+          } else if (particle.subKind === "scythe") {
+            ctx.strokeStyle = "#475569";
+            ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(-6, 10); ctx.lineTo(6, -8); ctx.stroke();
+            ctx.fillStyle = "#0f172a";
+            ctx.beginPath();
+            ctx.moveTo(6, -8);
+            ctx.bezierCurveTo(14, -12, 14, -2, 4, -1);
+            ctx.closePath();
+            ctx.fill();
+            ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 1; ctx.stroke();
+          } else if (particle.subKind === "sword") {
+            ctx.fillStyle = "#f8fafc";
+            ctx.beginPath(); ctx.moveTo(0, -14); ctx.lineTo(2.5, 4); ctx.lineTo(-2.5, 4); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = "#fbbf24";
+            ctx.fillRect(-6, 4, 12, 2.5);
+            ctx.fillRect(-1.5, 6.5, 3, 5);
+          } else if (particle.subKind === "clockHand") {
+            ctx.fillStyle = "#fbbf24";
+            ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(2, -12); ctx.lineTo(0, -15); ctx.lineTo(-2, -12); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = "#b45309"; ctx.beginPath(); ctx.arc(0, 0, 2.5, 0, Math.PI * 2); ctx.fill();
+          } else if (particle.subKind === "trident") {
+            ctx.strokeStyle = "#fde047"; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(0, 10); ctx.lineTo(0, -10); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(-6, -4); ctx.lineTo(-6, -11); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(6, -4); ctx.lineTo(6, -11); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(-6, -4); ctx.lineTo(6, -4); ctx.stroke();
+          } else if (particle.subKind === "butterfly") {
+            ctx.fillStyle = particle.color || "#6ee7b7";
+            const flap = Math.sin((particle.life || 0) * 0.4);
+            ctx.beginPath();
+            ctx.ellipse(-4 * flap, -2, Math.abs(5 * flap), 4, -0.3, 0, Math.PI * 2);
+            ctx.ellipse(4 * flap, -2, Math.abs(5 * flap), 4, 0.3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = "#065f46"; ctx.fillRect(-0.8, -4, 1.6, 8);
+          }
+        } else if (particle.kind === "glyph") {
+          ctx.font = "bold " + particle.size + "px serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(particle.text || "XII", particle.x, particle.y);
+        } else if (particle.kind === "bubble") {
+          ctx.beginPath();
+          ctx.arc(particle.x, particle.y, particle.size + 1, 0, Math.PI * 2);
+          ctx.stroke();
+        } else if (particle.kind === "pixel") {
+          ctx.fillRect(
+            particle.x - particle.size / 2,
+            particle.y - particle.size / 2,
+            particle.size,
+            particle.size
+          );
+        } else if (particle.kind === "bolt") {
+          ctx.beginPath();
+          ctx.moveTo(particle.x + particle.size, particle.y - particle.size);
+          ctx.lineTo(particle.x, particle.y);
+          ctx.lineTo(particle.x + 3, particle.y + 2);
+          ctx.lineTo(particle.x - particle.size, particle.y + particle.size);
+          ctx.stroke();
+        } else if (particle.kind === "leaf" || particle.kind === "feather") {
+          ctx.translate(particle.x, particle.y);
+          ctx.rotate(worldTime * 0.1 + particle.life * 0.1);
+          ctx.beginPath();
+          ctx.ellipse(0, 0, particle.size * 1.4, particle.size * 0.65, 0, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (particle.kind === "snowflake") {
+          ctx.translate(particle.x, particle.y);
+          ctx.rotate(worldTime * 0.04);
+          ctx.lineWidth = 1.6;
+          for (let i = 0; i < 3; i++) {
+            ctx.rotate(Math.PI / 3);
+            ctx.beginPath();
+            ctx.moveTo(-particle.size, 0);
+            ctx.lineTo(particle.size, 0);
+            ctx.stroke();
+          }
+        } else if (particle.kind === "windStreak") {
+          ctx.strokeStyle = particle.color || "#ffffff";
+          ctx.lineWidth = particle.size || 1.5;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(particle.x, particle.y);
+          ctx.lineTo(particle.x - 14, particle.y);
+          ctx.stroke();
+        } else if (particle.kind === "wisp") {
+          ctx.beginPath();
+          ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (
+          particle.kind === "star" ||
+          particle.kind === "spark" ||
+          particle.kind === "royal"
+        ) {
+          ctx.translate(particle.x, particle.y);
+          ctx.rotate(worldTime * 0.05);
+          ctx.beginPath();
+          ctx.moveTo(0, -particle.size * 1.5);
+          ctx.lineTo(particle.size * 0.4, -particle.size * 0.4);
+          ctx.lineTo(particle.size * 1.5, 0);
+          ctx.lineTo(particle.size * 0.4, particle.size * 0.4);
+          ctx.lineTo(0, particle.size * 1.5);
+          ctx.lineTo(-particle.size * 0.4, particle.size * 0.4);
+          ctx.lineTo(-particle.size * 1.5, 0);
+          ctx.lineTo(-particle.size * 0.4, -particle.size * 0.4);
+          ctx.closePath();
+          ctx.fill();
+        } else {
+          ctx.beginPath();
+          ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.restore();
+      }
+    }
+
+    function drawGround() {
+      if (selectedMap === "hell") {
+        ctx.fillStyle = "#1f0d10";
+        ctx.fillRect(0, groundY, W, groundHeight);
+        ctx.fillStyle = "#ff4500";
+        ctx.fillRect(0, groundY, W, 14);
+
+        // Vết nứt dung nham vàng phát sáng
+        ctx.fillStyle = "#fde047";
+        for (let x = -48 - groundOffset; x < W + 48; x += 48) {
+          ctx.beginPath();
+          ctx.ellipse(x + 24, groundY + 5, 12, 3, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Bọt dung nham sôi lục bục dưới luồng khí nóng
+        ctx.fillStyle = "#ff7b00";
+        for (let x = -60 - groundOffset; x < W + 60; x += 60) {
+          const bubbleR = 3 + Math.sin(worldTime * 0.1 + x) * 2;
+          ctx.beginPath();
+          ctx.arc(x + 30, groundY + 10, Math.max(1, bubbleR), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (selectedMap === "heaven") {
+        ctx.fillStyle = "#eef6ff";
+        ctx.fillRect(0, groundY, W, groundHeight);
+        ctx.fillStyle = "#ffe66d";
+        ctx.fillRect(0, groundY, W, 6);
+        ctx.fillStyle = "#ffffff";
+        for (let x = -48 - groundOffset; x < W + 48; x += 48) {
+          ctx.beginPath();
+          ctx.arc(x + 24, groundY + 14, 24, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (selectedMap === "abyssalSea") {
+        ctx.fillStyle = "#082f49";
+        ctx.fillRect(0, groundY, W, groundHeight);
+        ctx.fillStyle = "#ca8a04";
+        ctx.fillRect(0, groundY, W, 14);
+        ctx.fillStyle = "#fde04755";
+        for (let x = -48 - groundOffset; x < W + 48; x += 48) {
+          ctx.beginPath();
+          ctx.ellipse(x + 20, groundY + 18, 18, 5, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (selectedMap === "spaceStation") {
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(0, groundY, W, groundHeight);
+        ctx.fillStyle = "#38bdf8";
+        ctx.fillRect(0, groundY, W, 4);
+        ctx.fillStyle = "#334155";
+        for (let x = -48 - groundOffset; x < W + 48; x += 48) {
+          ctx.fillRect(x + 8, groundY + 18, 32, 16);
+        }
+      } else if (selectedMap === "cyberCity") {
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(0, groundY, W, groundHeight);
+        ctx.fillStyle = "#ec4899";
+        ctx.fillRect(0, groundY, W, 3);
+        ctx.fillStyle = "#06b6d4";
+        ctx.fillRect(0, groundY + 3, W, 2);
+        // Vệt đèn neon phản chiếu trôi theo groundOffset
+        for (let x = -48 - groundOffset; x < W + 48; x += 48) {
+          ctx.fillStyle = "rgba(6, 182, 212, 0.28)";
+          ctx.fillRect(x + 6, groundY + 14, 24, 4);
+          ctx.fillStyle = "rgba(236, 72, 153, 0.28)";
+          ctx.fillRect(x + 22, groundY + 24, 20, 3);
+        }
+      } else if (selectedMap === "mysticForest") {
+        ctx.fillStyle = "#1c140d";
+        ctx.fillRect(0, groundY, W, groundHeight);
+        ctx.fillStyle = "#10b981";
+        ctx.fillRect(0, groundY, W, 10);
+        // Cụm nấm nhỏ phát sáng tím/lục
+        for (let x = -48 - groundOffset; x < W + 48; x += 48) {
+          ctx.fillStyle = "#a855f7";
+          ctx.beginPath();
+          ctx.arc(x + 16, groundY + 18, 4, Math.PI, 0);
+          ctx.fill();
+          ctx.fillStyle = "#34d399";
+          ctx.beginPath();
+          ctx.arc(x + 36, groundY + 22, 5, Math.PI, 0);
+          ctx.fill();
+        }
+      } else if (selectedMap === "clockworkRealm") {
+        ctx.fillStyle = "#291a0c";
+        ctx.fillRect(0, groundY, W, groundHeight);
+        ctx.fillStyle = "#d97706";
+        ctx.fillRect(0, groundY, W, 5);
+        ctx.fillStyle = "#78350f";
+        for (let x = -48 - groundOffset; x < W + 48; x += 48) {
+          ctx.fillRect(x + 10, groundY + 14, 28, 12);
+          ctx.fillStyle = "#f59e0b";
+          ctx.fillRect(x + 18, groundY + 18, 12, 4);
+          ctx.fillStyle = "#78350f";
+        }
+      } else {
+        ctx.fillStyle = "#d9a441";
+        ctx.fillRect(0, groundY, W, groundHeight);
+        ctx.fillStyle = "#70c94e";
+        ctx.fillRect(0, groundY, W, 15);
+        ctx.fillStyle = "#3a9d45";
+        ctx.fillRect(0, groundY + 12, W, 5);
+        ctx.fillStyle = "#bd8432";
+        for (let x = -48 - groundOffset; x < W + 48; x += 48) {
+          ctx.beginPath();
+          ctx.moveTo(x, groundY + 30);
+          ctx.lineTo(x + 22, groundY + 30);
+          ctx.lineTo(x + 36, groundY + 41);
+          ctx.lineTo(x + 14, groundY + 41);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+    }
+
+    function roundedRect(x, y, width, height, radius) {
+      ctx.beginPath();
+      ctx.roundRect(x, y, width, height, radius);
+    }
+
+    function drawWallet(x, y) {
+      ctx.save();
+
+      ctx.fillStyle = "#18374d";
+      roundedRect(x, y, 112, 36, 13);
+      ctx.fill();
+
+      ctx.fillStyle = "#ffd43b";
+      ctx.beginPath();
+      ctx.arc(x + 20, y + 18, 10, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#8a5609";
+      ctx.font = "bold 12px Arial";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("★", x + 20, y + 18);
+
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 16px Arial";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText(String(wallet), x + 38, y + 19);
+
+      ctx.restore();
+    }
+
+    function drawHudButton(x, icon) {
+      ctx.save();
+
+      ctx.fillStyle = "#17374ddd";
+      roundedRect(x, 14, 56, 48, 14);
+      ctx.fill();
+
+      ctx.strokeStyle = "#ffffff99";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 27px Arial";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(icon, x + 28, 38);
+
+      ctx.restore();
+    }
+
+    
+    // ---- Roguelike Helper Functions & UI ----
+    function triggerPhoenixReviveFX() {
+      screenShake = 12;
+      shieldInvuln = 90;
+      particles.push({
+        x: bird.x, y: bird.y, vx: 0, vy: 0,
+        life: 30, maxLife: 30, color: "#f97316", kind: "shockwave", size: 36
+      });
+      particles.push({
+        x: bird.x, y: bird.y, vx: 0, vy: 0,
+        life: 36, maxLife: 36, color: "#fde047", kind: "shockwave", size: 50
+      });
+      for (let i = 0; i < 24; i++) {
+        const a = (i / 24) * Math.PI * 2;
+        const spd = 3.0 + Math.random() * 2.5;
+        particles.push({
+          x: bird.x, y: bird.y,
+          vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
+          life: 28 + Math.random() * 14, maxLife: 42,
+          color: i % 2 === 0 ? "#f97316" : "#fde047",
+          kind: "feather", size: 6.0
+        });
+      }
+      floatingTexts.push({
+        x: bird.x, y: bird.y - 25,
+        text: "🔥 TÁI SINH!", color: "#fde047",
+        life: 50, maxLife: 50, vy: -1.2
+      });
+    }
+
+    function onRoguePipeDestroyed(pipe, forceArmored) {
+      if (!pipe || pipe.broken) return false;
+      if (pipe.isArmored && !forceArmored) {
+        makeParticles(pipe.x + pipeWidth / 2, pipe.gapY + pipe.gap / 2, "#94a3b8", "spark", 14);
+        floatingTexts.push({
+          x: pipe.x + pipeWidth / 2,
+          y: pipe.gapY + pipe.gap / 2,
+          text: "🛡 BỌC THÉP!",
+          color: "#94a3b8",
+          life: 40,
+          maxLife: 40,
+          vy: -1.0
+        });
+        return false;
+      }
+
+      pipe.broken = true;
+
+      // Thưởng Trụ Vàng
+      if (pipe.isGold && !pipe.goldAwarded) {
+        pipe.goldAwarded = true;
+        wallet += 5;
+        saveCollection();
+        score += 2;
+        floatingTexts.push({
+          x: pipe.x + pipeWidth / 2,
+          y: pipe.gapY + pipe.gap / 2 - 25,
+          text: "🏆 +5 XU!",
+          color: "#fde047",
+          life: 50,
+          maxLife: 50,
+          vy: -1.2
+        });
+        makeParticles(pipe.x + pipeWidth / 2, pipe.gapY + pipe.gap / 2, "#fde047", "star", 12);
+      }
+
+      if (!pipe.scored) {
+        pipe.scored = true;
+        const prevScore = score;
+        let pts = getRogueLv("doubleScore") > 0 ? 2 : 1;
+        if (window.RogueCore.isMapMechanicActive(selectedMode) && selectedMap === "spaceStation" && hyperTimer > 0) {
+          pts += 1;
+        }
+        if (roguePhaseTimer > 0 && getRogueLv("mythicPhantomSpeed") > 0) {
+          pts += 2;
+          floatingTexts.push({ x: bird.x, y: bird.y - 20, text: "⚡ x3 ĐIỂM!", color: "#38bdf8", life: 40, maxLife: 40, vy: -1.0 });
+        }
+
+        // Đế Vương Vận Mệnh (mythicMidasKing)
+        if (getRogueLv("mythicMidasKing") > 0 && Math.random() < 0.30) {
+          pts += 3;
+          makeParticles(bird.x, bird.y, "#fde047", "star", 14);
+          const spawnX = pipe.x + pipeWidth / 2;
+          const spawnY = pipe.gapY + pipe.gap / 2;
+          for (let j = 0; j < 2; j++) {
+            coins.push({
+              x: spawnX + (j - 0.5) * 20,
+              y: spawnY,
+              radius: 13,
+              phase: Math.random() * Math.PI * 2,
+              isFire: false,
+              isJackpot: true,
+              autoPull: true
+            });
+          }
+          floatingTexts.push({
+            x: bird.x,
+            y: bird.y - 30,
+            text: "👑 BẠO KÍCH +3!",
+            color: "#fde047",
+            life: 48,
+            maxLife: 48,
+            vy: -1.2
+          });
+        }
+
+        score += pts;
+        roguePipesCleared++;
+
+        if (getRogueLv("phaseDash") > 0) {
+          roguePhaseCount++;
+          if (roguePhaseCount >= 4) {
+            roguePhaseCount = 0;
+            roguePhaseTimer = Math.min(240, roguePhaseTimer + 132);
+            roguePhaseMaxTimer = Math.max(roguePhaseMaxTimer, roguePhaseTimer);
+            floatingTexts.push({ x: bird.x, y: bird.y - 20, text: "👻 XUYÊN KHÔNG!", color: "#c084fc", life: 45, maxLife: 45, vy: -1 });
+          }
+        }
+
+        if (getRogueLv("phaseDash") >= 2 && roguePhaseTimer > 0) {
+          roguePhaseTimer = Math.min(240, roguePhaseTimer + 36);
+          roguePhaseMaxTimer = Math.max(roguePhaseMaxTimer, roguePhaseTimer);
+          floatingTexts.push({ x: bird.x, y: bird.y - 20, text: "🌌 +0.6s XUYÊN KHÔNG!", color: "#c084fc", life: 40, maxLife: 40, vy: -1.0 });
+        }
+
+        if (getRogueLv("midasTouch") > 0) {
+          rogueMidasCount++;
+          if (rogueMidasCount >= 5) {
+            rogueMidasCount = 0;
+            for (const c of coins) {
+              c.isJackpot = true;
+            }
+            const forwardPipe = pipes.find(p => p.x > bird.x + 20 && !p.broken);
+            if (forwardPipe) {
+              forwardPipe.isMidasPipe = true;
+            }
+            particles.push({ x: bird.x, y: bird.y, vx: 0, vy: 0, life: 25, maxLife: 25, color: "#fde047", kind: "shockwave", size: 36 });
+            floatingTexts.push({ x: bird.x, y: bird.y - 20, text: "👑 MIDAS HÓA VÀNG!", color: "#fde047", life: 50, maxLife: 50, vy: -1.2 });
+          }
+        }
+
+        syncHighScores(prevScore);
+
+        if (roguePipesCleared >= getRogueFloorTarget(rogueFloor)) {
+          roguePipesCleared = 0;
+          rogueFloor++;
+          if (getRogueLv("mythicPhoenixGod") > 0) {
+            roguePhoenixReviveFloors++;
+            if (roguePhoenixReviveFloors >= 2) {
+              roguePhoenixReviveFloors = 0;
+              if (!rogueHasRevive) {
+                rogueHasRevive = true;
+                floatingTexts.push({
+                  x: bird.x,
+                  y: bird.y - 25,
+                  text: "🔥 NẠP TÁI SINH!",
+                  color: "#f59e0b",
+                  life: 50,
+                  maxLife: 50,
+                  vy: -1.2
+                });
+              }
+            }
+          }
+          openRogueDraft();
+        }
+      }
+
+      return true;
+    }
+
+    function triggerMythicFortressBurst() {
+      if (getRogueLv("mythicFortress") <= 0) return;
+      const offsets = [0, -26, 26];
+      for (const dy of offsets) {
+        const oldLen = playerProjectiles.length;
+        spawnPlayerAttack(false);
+        if (playerProjectiles.length > oldLen) {
+          const p = playerProjectiles[playerProjectiles.length - 1];
+          p.isPipeBreaker = true;
+          p.canBreakArmor = true;
+          p.pierceLeft = 2;
+          p.y = bird.y + dy;
+          p.vx = 15;
+          p.size = (p.size || 1) * 1.3;
+          p.radius = (p.radius || 12) * 1.3;
+          p.color1 = "#f59e0b";
+          p.color2 = "#ef4444";
+        }
+      }
+      floatingTexts.push({
+        x: bird.x,
+        y: bird.y - 25,
+        text: "🏰 PHÁO ĐÀI!",
+        color: "#f59e0b",
+        life: 45,
+        maxLife: 45,
+        vy: -1.2
+      });
+    }
+
+    function spawnPipeBreakerProjectile(targetPipe) {
+      const oldLen = playerProjectiles.length;
+      spawnPlayerAttack(false);
+      if (playerProjectiles.length > oldLen) {
+        const p = playerProjectiles[playerProjectiles.length - 1];
+        p.isPipeBreaker = true;
+        p.vx = 14;
+        p.targetPipe = targetPipe;
+        if (getRogueLv("pipeBreaker") >= 2) {
+          p.pierceLeft = 2;
+          p.canBreakArmor = true;
+          p.size = (p.size || 1) * 1.35;
+          p.radius = (p.radius || 12) * 1.35;
+        }
+        if (targetPipe) {
+          const centerY = targetPipe.gapY + targetPipe.gap / 2;
+          const dx = (targetPipe.x + pipeWidth / 2) - p.x;
+          const dy = centerY - p.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist > 1) {
+            p.vy = (dy / dist) * 14 * 0.45;
+          }
+        }
+      }
+
+      // Phân Thân Ảnh Ảo bắn thêm đạn phụ
+      if (getRogueLv("mirrorClone") > 0 && rogueCloneAlive) {
+        const cloneOldLen = playerProjectiles.length;
+        spawnPlayerAttack(false);
+        if (playerProjectiles.length > cloneOldLen) {
+          const cp = playerProjectiles[playerProjectiles.length - 1];
+          cp.isPipeBreaker = true;
+          cp.x = bird.x - 14;
+          cp.y = rogueCloneY;
+          cp.vx = 14;
+          cp.targetPipe = targetPipe;
+          if (getRogueLv("pipeBreaker") >= 2) {
+            cp.pierceLeft = 2;
+            cp.canBreakArmor = true;
+            cp.size = (cp.size || 1) * 1.35;
+            cp.radius = (cp.radius || 12) * 1.35;
+          }
+          if (targetPipe) {
+            const centerY = targetPipe.gapY + targetPipe.gap / 2;
+            const dx = (targetPipe.x + pipeWidth / 2) - cp.x;
+            const dy = centerY - cp.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist > 1) {
+              cp.vy = (dy / dist) * 14 * 0.45;
+            }
+          }
+        }
+      }
+
+
+    }
+
+    function updateRogueProjectiles(dt) {
+      for (let i = playerProjectiles.length - 1; i >= 0; i--) {
+        const proj = playerProjectiles[i];
+        proj.age = (proj.age || 0) + dt;
+        if (!proj.trail) proj.trail = [];
+        proj.trail.push({ x: proj.x, y: proj.y });
+        if (proj.trail.length > 8) proj.trail.shift();
+
+        if (Math.random() < 0.42) {
+          particles.push({
+            x: proj.x - Math.random() * 8,
+            y: proj.y + (Math.random() - 0.5) * 8,
+            vx: -1.2 - Math.random() * 1.8,
+            vy: (Math.random() - 0.5) * 1.0,
+            life: 12 + Math.random() * 8,
+            maxLife: 20,
+            color: Math.random() < 0.6 ? (proj.color1 || "#ffd700") : (proj.color2 || "#ffffff"),
+            kind: "spark",
+            size: 1.8
+          });
+        }
+
+        proj.x += proj.vx * dt;
+        if (proj.vy) proj.y += proj.vy * dt;
+
+        if (proj.isPipeBreaker) {
+          let hitPipe = null;
+          for (const pipe of pipes) {
+            if (!pipe.broken && proj.x >= pipe.x && proj.x <= pipe.x + pipeWidth + 20) {
+              hitPipe = pipe;
+              break;
+            }
+          }
+          if (hitPipe) {
+            const forceArmored = !!proj.canBreakArmor;
+            const destroyed = onRoguePipeDestroyed(hitPipe, forceArmored);
+            const centerY = hitPipe.gapY + hitPipe.gap / 2;
+            if (destroyed) {
+              makeParticles(hitPipe.x + pipeWidth / 2, centerY, proj.color1 || skins[equippedSkin].particle, "spark", 18);
+              particles.push({
+                x: hitPipe.x + pipeWidth / 2, y: centerY, vx: 0, vy: 0,
+                life: 22, maxLife: 22, color: proj.color1 || "#38bdf8", kind: "shockwave", size: 28
+              });
+              floatingTexts.push({
+                x: hitPipe.x + pipeWidth / 2, y: centerY - 18,
+                text: "+1 TRỤ VỠ", color: "#fde047", life: 36, maxLife: 36, vy: -1.0
+              });
+              if (proj.pierceLeft !== undefined) {
+                proj.pierceLeft--;
+                if (proj.pierceLeft <= 0) {
+                  playerProjectiles.splice(i, 1);
+                }
+              } else {
+                playerProjectiles.splice(i, 1);
+              }
+              if (state !== "playing") return;
+            } else {
+              playerProjectiles.splice(i, 1);
+            }
+          } else if (proj.x > W + 60) {
+            playerProjectiles.splice(i, 1);
+          }
+        } else if (proj.x > W + 60) {
+          playerProjectiles.splice(i, 1);
+        }
+      }
+    }
+
+    function openRogueDraft(isReroll = false) {
+      state = "rogueDraft";
+      rogueInputLock = isReroll ? 18 : 45;
+      rogueHoverCardIndex = -1;
+      roguePreviewMythicId = null;
+      rogueDraftInfoBounds = [];
+      canvas.style.cursor = "default";
+      if (!isReroll) {
+        rogueRerollLeft = 1;
+      }
+      const prevIds = isReroll ? rogueDraftCards.map(c => c.id) : [];
+      rogueDraftCards = window.RogueCore.rollDraftCards(rogueStacks, rogueMergedStacks, rogueFloor, prevIds, Math.random);
+    }
+
+    function pickRogueCard(index) {
+      if (index < 0 || index >= rogueDraftCards.length) return;
+      const card = rogueDraftCards[index];
+
+      const rState = {
+        stacks: rogueStacks,
+        mergedStacks: rogueMergedStacks,
+        hasRevive: rogueHasRevive,
+        hasShield: rogueHasShield,
+        shieldTimer: rogueShieldTimer,
+        breakerTimer: rogueBreakerTimer,
+        cloneAlive: rogueCloneAlive,
+        clone2Alive: rogueClone2Alive,
+        cloneRespawnTimer: rogueCloneRespawnTimer,
+        clone2RespawnTimer: rogueClone2RespawnTimer
+      };
+      const res = window.RogueCore.applyCardPick(rState, card);
+      rogueHasRevive = rState.hasRevive;
+      rogueHasShield = rState.hasShield;
+      rogueShieldTimer = rState.shieldTimer;
+      rogueBreakerTimer = rState.breakerTimer;
+      rogueCloneAlive = rState.cloneAlive;
+      rogueClone2Alive = rState.clone2Alive;
+      rogueCloneRespawnTimer = rState.cloneRespawnTimer;
+      rogueClone2RespawnTimer = rState.clone2RespawnTimer;
+
+      if (res.bonusAwarded) {
+        wallet += 25;
+        saveCollection();
+        floatingTexts.push({
+          x: bird.x,
+          y: bird.y - 25,
+          text: "💎 +25 XU & HỒI KHIÊN!",
+          color: "#38bdf8",
+          life: 55,
+          maxLife: 55,
+          vy: -1.0
+        });
+      } else {
+        floatingTexts.push({
+          x: bird.x,
+          y: bird.y - 25,
+          text: card.icon + " " + card.name + " Lv." + (rogueStacks[card.id] || getRogueLv(card.id)) + "!",
+          color: card.tier === "legendary" ? "#f59e0b" : (card.tier === "rare" ? "#c084fc" : "#38bdf8"),
+          life: 55,
+          maxLife: 55,
+          vy: -1.0
+        });
+
+        if (res.fusedMythic) {
+          const m = res.fusedMythic;
+          screenShake = 10;
+          transformFlash = 1.0;
+          transformFlashColor = "#f59e0b";
+          particles.push({
+            x: bird.x, y: bird.y, vx: 0, vy: 0,
+            life: 30, maxLife: 30, color: "#f59e0b", kind: "shockwave", size: 40
+          });
+          makeParticles(bird.x, bird.y, "#fde047", "star", 16);
+          floatingTexts.push({
+            x: bird.x,
+            y: bird.y - 30,
+            text: "★ DUNG HỢP: " + m.name.toUpperCase() + " ★",
+            color: "#f59e0b",
+            life: 70,
+            maxLife: 70,
+            vy: -1.2
+          });
+        }
+      }
+
+      state = "playing";
+      shieldInvuln = 55;
+      rogueRestartLock = 30;
+      rogueHoverCardIndex = -1;
+      roguePreviewMythicId = null;
+      rogueDraftInfoBounds = [];
+      canvas.style.cursor = "default";
+      pipes = pipes.filter(p => !(p.x < bird.x + 110 && p.x + pipeWidth > bird.x - 20));
+      rogueDraftCards = [];
+    }
+
+    function getRogueRerollButtonBounds() {
+      const isPC = W >= 720;
+      const w = 190, h = 40;
+      const x = Math.round((W - w) / 2);
+      const y = isPC ? 515 : 578;
+      return { x, y, w, h };
+    }
+
+    function getRogueDraftCardBounds() {
+      const isPC = W >= 720;
+      const cards = rogueDraftCards;
+      const bounds = [];
+      if (isPC) {
+        const cardW = 210, cardH = 290, gap = 18;
+        const totalW = cards.length * cardW + (cards.length - 1) * gap;
+        const startX = Math.round(W / 2 - totalW / 2);
+        const y = 195;
+        for (let i = 0; i < cards.length; i++) {
+          bounds.push({
+            x: startX + i * (cardW + gap),
+            y: y,
+            w: cardW,
+            h: cardH,
+            index: i
+          });
+        }
+      } else {
+        const hasFusionCard = cards.some(c => c && canFuseImmediately(c.id));
+        const cardW = hasFusionCard ? Math.min(328, W - 76) : Math.min(368, W - 32);
+        const cardH = hasFusionCard ? 128 : 122;
+        const gap = hasFusionCard ? 10 : 14;
+        const startX = hasFusionCard
+          ? Math.round((W - (cardW + 44)) / 2)
+          : Math.round((W - cardW) / 2);
+        const startY = hasFusionCard ? 156 : 160;
+        for (let i = 0; i < cards.length; i++) {
+          bounds.push({
+            x: startX,
+            y: startY + i * (cardH + gap),
+            w: cardW,
+            h: cardH,
+            index: i
+          });
+        }
+      }
+      return bounds;
+    }
+
+    function drawRogueFusionTooltip(cardBox, mythic) {
+      if (!cardBox || !mythic) return;
+      const tipW = Math.min(340, W - 24);
+      const reqA = (ROGUE_CARDS[mythic.requires[0]] || {}).name || mythic.requires[0];
+      const reqB = (ROGUE_CARDS[mythic.requires[1]] || {}).name || mythic.requires[1];
+      const formulaLines = wrapTextLines("🔗 Ghép từ: " + reqA + " + " + reqB + " (-1 Ô)", tipW - 28, "bold 11px Arial");
+      const descLines = wrapTextLines(mythic.desc, tipW - 28, "12.5px Arial");
+      const dividerYOffset = 36 + formulaLines.length * 15 + 4;
+      const tipH = dividerYOffset + 10 + descLines.length * 18 + 8;
+      let tipX = Math.round(cardBox.x + cardBox.w / 2 - tipW / 2);
+      tipX = Math.max(12, Math.min(W - tipW - 12, tipX));
+      let tipY = cardBox.y - tipH - 12;
+      if (tipY < 12) {
+        tipY = Math.min(H - tipH - 12, 565);
+      }
+
+      ctx.save();
+      const grad = ctx.createLinearGradient(tipX, tipY, tipX + tipW, tipY + tipH);
+      grad.addColorStop(0, "rgba(69, 10, 10, 0.97)");
+      grad.addColorStop(1, "rgba(30, 27, 75, 0.97)");
+      ctx.fillStyle = grad;
+      roundedRect(tipX, tipY, tipW, tipH, 12);
+      ctx.fill();
+
+      ctx.strokeStyle = "#fde047";
+      ctx.lineWidth = 2.2;
+      roundedRect(tipX, tipY, tipW, tipH, 12);
+      ctx.stroke();
+
+      ctx.textAlign = "left";
+      ctx.textBaseline = "top";
+      ctx.fillStyle = "#fde047";
+      ctx.font = "bold 13.5px Arial";
+      ctx.fillText("★ " + mythic.icon + " " + mythic.name + " (MYTHIC)", tipX + 14, tipY + 12, tipW - 28);
+
+      ctx.fillStyle = "#fef08a";
+      ctx.font = "bold 11px Arial";
+      for (let i = 0; i < formulaLines.length; i++) {
+        ctx.fillText(formulaLines[i], tipX + 14, tipY + 33 + i * 15);
+      }
+
+      ctx.strokeStyle = "rgba(253, 224, 71, 0.25)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(tipX + 14, tipY + dividerYOffset);
+      ctx.lineTo(tipX + tipW - 14, tipY + dividerYOffset);
+      ctx.stroke();
+
+      ctx.fillStyle = "#f1f5f9";
+      ctx.font = "12.5px Arial";
+      for (let i = 0; i < descLines.length; i++) {
+        ctx.fillText(descLines[i], tipX + 14, tipY + dividerYOffset + 8 + i * 18);
+      }
+      ctx.restore();
+    }
+
+    function drawRogueFusionModal(mythic) {
+      if (!mythic) return;
+      const modalW = Math.min(344, W - 32);
+      const descLines = wrapTextLines(mythic.desc, modalW - 36, "13px Arial");
+      const modalH = 152 + descLines.length * 19;
+      const modalX = Math.round((W - modalW) / 2);
+      const modalY = Math.round((H - modalH) / 2);
+
+      ctx.save();
+      ctx.fillStyle = "rgba(0, 0, 0, 0.72)";
+      ctx.fillRect(0, 0, W, H);
+
+      const grad = ctx.createLinearGradient(modalX, modalY, modalX + modalW, modalY + modalH);
+      grad.addColorStop(0, "#450a0a");
+      grad.addColorStop(1, "#2e1065");
+      ctx.fillStyle = grad;
+      roundedRect(modalX, modalY, modalW, modalH, 16);
+      ctx.fill();
+
+      ctx.strokeStyle = "#fde047";
+      ctx.lineWidth = 2.8;
+      roundedRect(modalX, modalY, modalW, modalH, 16);
+      ctx.stroke();
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = "34px Arial";
+      ctx.fillText(mythic.icon, W / 2, modalY + 34);
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 16.5px Arial";
+      ctx.fillText(mythic.name, W / 2, modalY + 66);
+
+      ctx.fillStyle = "#fde047";
+      ctx.font = "bold 11px Arial";
+      ctx.fillText("★ COMBO THẦN THOẠI ★", W / 2, modalY + 86);
+
+      const reqA = (ROGUE_CARDS[mythic.requires[0]] || {}).name || mythic.requires[0];
+      const reqB = (ROGUE_CARDS[mythic.requires[1]] || {}).name || mythic.requires[1];
+      ctx.fillStyle = "#fef08a";
+      ctx.font = "bold 11px Arial";
+      ctx.fillText("🔗 " + reqA + " + " + reqB + " (-1 Ô)", W / 2, modalY + 104, modalW - 28);
+
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "13px Arial";
+      ctx.textBaseline = "top";
+      for (let i = 0; i < descLines.length; i++) {
+        ctx.fillText(descLines[i], W / 2, modalY + 122 + i * 19);
+      }
+
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "italic 11px Arial";
+      ctx.fillText("Chạm bất kỳ đâu để đóng", W / 2, modalY + modalH - 22);
+      ctx.restore();
+    }
+
+    function drawRogueDraft() {
+      // Dark overlay
+      ctx.fillStyle = "rgba(10, 18, 30, 0.78)";
+      ctx.fillRect(0, 0, W, H);
+      rogueDraftInfoBounds = [];
+
+      const isPC = W >= 720;
+
+      // Title
+      ctx.textAlign = "center";
+      ctx.textBaseline = "alphabetic";
+      ctx.fillStyle = "#fde047";
+      ctx.font = "bold 20px Arial";
+      ctx.fillText("★ LÊN TẦNG " + rogueFloor + " — CHỌN 1 NÂNG CẤP ★", W / 2, isPC ? 140 : 115);
+
+      // Slot counter
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "bold 13px Arial";
+      ctx.fillText("Ô THẺ: " + getUsedRogueSlots() + "/" + MAX_ROGUE_SLOTS, W / 2, isPC ? 164 : 138);
+
+      // Thanh tiến độ khóa thao tác 0.75s chống bấm nhầm
+      if (rogueInputLock > 0) {
+        const barW = 180;
+        const barH = 4;
+        const barX = Math.round(W / 2 - barW / 2);
+        const barY = isPC ? 172 : 144;
+        ctx.fillStyle = "rgba(255, 255, 255, 0.2)";
+        roundedRect(barX, barY, barW, barH, 2);
+        ctx.fill();
+
+        const curW = Math.max(0, Math.min(barW, barW * (rogueInputLock / 45)));
+        ctx.fillStyle = "#fde047";
+        roundedRect(barX, barY, curW, barH, 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#fef08a";
+        ctx.font = "italic 11px Arial";
+        ctx.fillText("⏳ Đang mở khóa chọn thẻ...", W / 2, barY + 16);
+      }
+
+      const bounds = getRogueDraftCardBounds();
+
+      if (rogueInputLock > 0) {
+        ctx.globalAlpha = 0.55;
+      }
+
+      for (let i = 0; i < bounds.length; i++) {
+        const b = bounds[i];
+        const card = rogueDraftCards[i];
+        if (!card) continue;
+
+        const fuseMythic = canFuseImmediately(card.id);
+        const isMythic = card.tier === "mythic";
+        const tierColor = isMythic ? "#fde047" : (card.tier === "legendary" ? "#f59e0b" : (card.tier === "rare" ? "#a855f7" : "#38bdf8"));
+        const tierName = isMythic ? "COMBO THỨC TỈNH" : (card.tier === "legendary" ? "HUYỀN THOẠI" : (card.tier === "rare" ? "HIẾM" : "THƯỜNG"));
+        const curLv = rogueStacks[card.id] || 0;
+        const nextLvText = isMythic ? "MYTHIC" : (curLv === 0 ? "MỚI" : ("Lv." + curLv + " → Lv." + (curLv + 1)));
+
+        // Card background
+        ctx.fillStyle = "rgba(15, 23, 42, 0.94)";
+        roundedRect(b.x, b.y, b.w, b.h, isPC ? 14 : 12);
+        ctx.fill();
+
+        if (fuseMythic) {
+          // Viền đôi vàng - đỏ nổi bật báo hiệu dung hợp ngay
+          ctx.strokeStyle = "#fde047";
+          ctx.lineWidth = 3.0;
+          roundedRect(b.x, b.y, b.w, b.h, isPC ? 14 : 12);
+          ctx.stroke();
+
+          ctx.strokeStyle = "#ef4444";
+          ctx.lineWidth = 1.5;
+          roundedRect(b.x + 3, b.y + 3, b.w - 6, b.h - 6, isPC ? 11 : 9);
+          ctx.stroke();
+
+          if (isPC && rogueHoverCardIndex === i && rogueInputLock <= 0) {
+            ctx.strokeStyle = "#ffffff";
+            ctx.lineWidth = 2.0;
+            roundedRect(b.x - 2, b.y - 2, b.w + 4, b.h + 4, 16);
+            ctx.stroke();
+          }
+        } else {
+          ctx.strokeStyle = tierColor;
+          ctx.lineWidth = 2.5;
+          roundedRect(b.x, b.y, b.w, b.h, isPC ? 14 : 12);
+          ctx.stroke();
+        }
+
+        if (isPC) {
+          // Top badge
+          ctx.fillStyle = tierColor;
+          const badgeW = 82;
+          roundedRect(b.x + 14, b.y + 14, badgeW, 22, 6);
+          ctx.fill();
+          ctx.fillStyle = "#0f172a";
+          ctx.font = "bold 10.5px Arial";
+          ctx.textAlign = "center";
+          ctx.fillText(tierName, b.x + 14 + badgeW / 2, b.y + 29);
+
+          // Level badge
+          ctx.fillStyle = "#fef08a";
+          ctx.font = "bold 11px Arial";
+          ctx.textAlign = "right";
+          ctx.fillText(nextLvText, b.x + b.w - 14, b.y + 29);
+
+          // Emoji icon
+          ctx.textAlign = "center";
+          ctx.font = "46px Arial";
+          ctx.fillText(card.icon, b.x + b.w / 2, b.y + 95);
+
+          // Card name
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "bold 14.5px Arial";
+          ctx.fillText(card.name, b.x + b.w / 2, b.y + 140);
+
+          // Description
+          ctx.fillStyle = "#bae6fd";
+          ctx.font = "12px Arial";
+          const descLines = wrapTextLines(card.desc, b.w - 24, "12px Arial");
+          for (let l = 0; l < descLines.length; l++) {
+            ctx.fillText(descLines[l], b.x + b.w / 2, b.y + 172 + l * 18);
+          }
+
+          // Combo / Fusion hint
+          if (fuseMythic) {
+            ctx.fillStyle = "#fde047";
+            ctx.font = "bold 11px Arial";
+            ctx.fillText("⚡ DUNG HỢP NGAY: " + fuseMythic.name + " (-1 Ô)", b.x + b.w / 2, b.y + b.h - 38, b.w - 16);
+          } else if (card.synergyPartnerName) {
+            ctx.fillStyle = "#fde047";
+            ctx.font = "bold 11px Arial";
+            ctx.fillText("🔗 Ghép Combo với " + card.synergyPartnerName, b.x + b.w / 2, b.y + b.h - 38);
+          }
+
+          // Keyboard hint
+          ctx.fillStyle = tierColor;
+          ctx.font = "bold 12px Arial";
+          ctx.fillText("Nhấn [" + (i + 1) + "]", b.x + b.w / 2, b.y + b.h - 18);
+        } else {
+          // Mobile layout
+          ctx.textAlign = "center";
+          ctx.font = "40px Arial";
+          ctx.fillText(card.icon, b.x + 44, b.y + 74);
+
+          // Top badges
+          ctx.fillStyle = tierColor;
+          const mBadgeW = 78;
+          roundedRect(b.x + 88, b.y + 12, mBadgeW, 20, 5);
+          ctx.fill();
+          ctx.fillStyle = "#0f172a";
+          ctx.font = "bold 10px Arial";
+          ctx.textAlign = "center";
+          ctx.fillText(tierName, b.x + 88 + mBadgeW / 2, b.y + 26);
+
+          ctx.fillStyle = "#fef08a";
+          ctx.font = "bold 11px Arial";
+          ctx.textAlign = "right";
+          ctx.fillText(nextLvText, b.x + b.w - 14, b.y + 26);
+
+          // Card name
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "bold 14px Arial";
+          ctx.textAlign = "left";
+          ctx.fillText(card.name, b.x + 88, b.y + 54);
+
+          // Description
+          ctx.fillStyle = "#bae6fd";
+          const mDescFont = b.h >= 126 ? "11px Arial" : "11.5px Arial";
+          ctx.font = mDescFont;
+          const descLines = wrapTextLines(card.desc, b.w - 100, mDescFont);
+          for (let l = 0; l < descLines.length; l++) {
+            ctx.fillText(descLines[l], b.x + 88, b.y + 70 + l * 15);
+          }
+
+          // Combo / Fusion hint
+          if (fuseMythic) {
+            ctx.fillStyle = "#fde047";
+            ctx.font = "bold 10px Arial";
+            ctx.textAlign = "left";
+            ctx.fillText("⚡ DUNG HỢP NGAY: " + fuseMythic.name + " (-1 Ô)", b.x + 88, b.y + b.h - 9, b.w - 98);
+
+            const infoX = b.x + b.w + 6;
+            const infoY = b.y + Math.round((b.h - 38) / 2);
+            const infoW = 38;
+            const infoH = 38;
+            rogueDraftInfoBounds.push({ x: infoX, y: infoY, w: infoW, h: infoH, mythicId: fuseMythic.id });
+
+            ctx.fillStyle = "rgba(15, 23, 42, 0.96)";
+            roundedRect(infoX, infoY, infoW, infoH, 10);
+            ctx.fill();
+            ctx.strokeStyle = "#fde047";
+            ctx.lineWidth = 2.0;
+            roundedRect(infoX, infoY, infoW, infoH, 10);
+            ctx.stroke();
+
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillStyle = "#fde047";
+            ctx.font = "bold 15px Arial";
+            ctx.fillText("ℹ", infoX + infoW / 2, infoY + 13);
+            ctx.fillStyle = "#fef08a";
+            ctx.font = "bold 8.5px Arial";
+            ctx.fillText("XEM", infoX + infoW / 2, infoY + 29);
+            ctx.textBaseline = "alphabetic";
+          } else if (card.synergyPartnerName) {
+            ctx.fillStyle = "#fde047";
+            ctx.font = "bold 10px Arial";
+            ctx.textAlign = "left";
+            ctx.fillText("🔗 Ghép Combo với " + card.synergyPartnerName, b.x + 88, b.y + b.h - 10);
+          }
+        }
+      }
+
+      ctx.globalAlpha = 1.0;
+
+      // Nút Reroll
+      const rBtn = getRogueRerollButtonBounds();
+      if (rogueRerollLeft > 0) {
+        ctx.fillStyle = "#0284c7";
+        roundedRect(rBtn.x, rBtn.y, rBtn.w, rBtn.h, 10);
+        ctx.fill();
+        ctx.strokeStyle = "#7dd3fc";
+        ctx.lineWidth = 2.0;
+        roundedRect(rBtn.x, rBtn.y, rBtn.w, rBtn.h, 10);
+        ctx.stroke();
+
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 14px Arial";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("⟳ ĐỔI 3 THẺ (R)", rBtn.x + rBtn.w / 2, rBtn.y + rBtn.h / 2);
+      }
+
+      if (isPC && rogueHoverCardIndex >= 0 && rogueDraftCards[rogueHoverCardIndex]) {
+        const hoveredMythic = canFuseImmediately(rogueDraftCards[rogueHoverCardIndex].id);
+        if (hoveredMythic) {
+          drawRogueFusionTooltip(bounds[rogueHoverCardIndex], hoveredMythic);
+        }
+      }
+
+      if (roguePreviewMythicId && ROGUE_MYTHIC_CARDS[roguePreviewMythicId]) {
+        drawRogueFusionModal(ROGUE_MYTHIC_CARDS[roguePreviewMythicId]);
+      }
+    }
+
+    function drawHUD() {
+      drawHudButton(16, "⌂");
+      if (state === "playing") {
+        // Nút Tạm Dừng ⏸ bên trái nút Restart ↻
+        ctx.save();
+        ctx.fillStyle = "#17374ddd";
+        roundedRect(W - 134, 14, 50, 48, 14);
+        ctx.fill();
+        ctx.strokeStyle = "#ffffff99";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.fillStyle = "#fff";
+        ctx.font = "bold 22px Arial";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("⏸", W - 134 + 25, 38);
+        ctx.restore();
+      }
+      drawHudButton(W - 72, "↻");
+      drawWallet(Math.round(W / 2 - 56), 19);
+
+      // Nút Developer diệt Boss tức thì trên Mobile
+      if (devMode && state === "playing" && selectedMode === "bossRaid" && boss && !boss.defeated) {
+        ctx.save();
+        ctx.fillStyle = "#7f1d1d";
+        roundedRect(16, groundY - 56, 112, 38, 10);
+        ctx.fill();
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 13px Arial";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("💀 KILL BOSS", 16 + 56, groundY - 56 + 19);
+        ctx.restore();
+      }
+
+      if (selectedMode === "bossRaid") {
+        drawBossHUD();
+      } else {
+        ctx.textAlign = "center";
+        ctx.textBaseline = "alphabetic";
+        ctx.fillStyle = "#fff";
+        ctx.font = "bold 38px Arial";
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = "#65432188";
+        ctx.strokeText(String(score), W / 2, 112);
+        ctx.fillText(String(score), W / 2, 112);
+
+        const darkBg = selectedMap === "hell" || selectedMap === "spaceStation" || selectedMap === "abyssalSea" || selectedMap === "cyberCity" || selectedMap === "mysticForest" || selectedMap === "clockworkRealm";
+        ctx.font = "bold 12px Arial";
+        ctx.fillStyle = darkBg ? "#e2e8f0" : "#14354a";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "alphabetic";
+
+        // Chỉ vẽ modeLabel khi KHÔNG PHẢI roguelike để tránh đè chữ lên HUD Tầng
+        if (selectedMode !== "roguelike") {
+          const modeLabel = selectedMode === "tapGlide" ? "VƯỢT HẦM • " + getLevel().name : getMap().name + " • " + getLevel().name;
+          ctx.fillText(modeLabel, 18, 84);
+          if (selectedMode === "tapGlide") {
+            ctx.fillStyle = darkBg ? "#22d3ee" : "#0369a1";
+            ctx.font = "bold 11.5px Arial";
+            ctx.fillText("HẦM " + tunnelsCleared, 18, 102);
+            ctx.fillStyle = darkBg ? "#e2e8f0" : "#14354a";
+            ctx.font = "bold 12px Arial";
+          }
+        }
+
+        ctx.textAlign = "right";
+        ctx.fillText(
+          "TỐC ĐỘ " + currentPipeSpeed().toFixed(1),
+          W - 18,
+          84
+        );
+
+        const mapMech = window.RogueCore.isMapMechanicActive(selectedMode);
+        if (mapMech && selectedMap === "spaceStation" && hyperTimer > 0) {
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#22d3ee";
+          ctx.font = "bold 13px Arial";
+          ctx.fillText("⚡ LƯỚT LƯỢNG TỬ (+2 ĐIỂM)", W / 2, 134);
+        }
+        if (mapMech && selectedMap === "mysticForest" && shrinkTimer > 0) {
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#10b981";
+          ctx.font = "bold 13px Arial";
+          ctx.fillText("🍄 THU NHỎ", W / 2, 134);
+        }
+        if (mapMech && selectedMap === "clockworkRealm" && slowMoTimer > 0) {
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#38bdf8";
+          ctx.font = "bold 13px Arial";
+          ctx.fillText("⏳ SLOW-MO", W / 2, 134);
+        }
+
+        if (selectedMode === "roguelike") {
+          ctx.textAlign = "left";
+          ctx.textBaseline = "alphabetic";
+          const floorTarget = getRogueFloorTarget(rogueFloor);
+
+          // Hàng 1 (y = 78): TẦNG X • Y/Z
+          ctx.font = "bold 12px Arial";
+          ctx.fillStyle = darkBg ? "#e2e8f0" : "#14354a";
+          ctx.fillText("TẦNG " + rogueFloor + " • " + roguePipesCleared + "/" + floorTarget, 18, 78);
+
+          // Thanh tiến độ tầng (y = 85, 96x5px)
+          ctx.fillStyle = darkBg ? "#3b0764" : "rgba(15, 23, 42, 0.25)";
+          roundedRect(18, 85, 96, 5, 2.5);
+          ctx.fill();
+          const fillW = Math.min(96, Math.max(0, (roguePipesCleared / floorTarget) * 96));
+          if (fillW > 0) {
+            ctx.fillStyle = "#a855f7";
+            roundedRect(18, 85, fillW, 5, 2.5);
+            ctx.fill();
+          }
+          ctx.strokeStyle = darkBg ? "#c084fc" : "#7e22ce";
+          ctx.lineWidth = 0.8;
+          roundedRect(18, 85, 96, 5, 2.5);
+          ctx.stroke();
+
+          // Hàng 2 (y = 104): Ô THẺ: N/6
+          ctx.fillStyle = darkBg ? "#fde047" : "#b45309";
+          ctx.font = "bold 11px Arial";
+          ctx.fillText("Ô THẺ: " + getUsedRogueSlots() + "/" + MAX_ROGUE_SLOTS, 18, 104);
+
+          // Hàng 3 (y = 114): Hàng Icon mini (22x22px, cách nhau 5px, chỉ để xem nhanh)
+          const activeKeys = Object.keys(rogueStacks).filter(k => rogueStacks[k] > 0);
+          if (activeKeys.length > 0) {
+            ctx.save();
+            const iconSize = 22;
+            const iconGap = 5;
+            let ix = 18;
+            const iy = 114;
+            for (const cid of activeKeys) {
+              const card = ROGUE_CARDS[cid] || ROGUE_MYTHIC_CARDS[cid];
+              if (!card) continue;
+
+              // Nền ô icon
+              ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+              roundedRect(ix, iy, iconSize, iconSize, 5);
+              ctx.fill();
+
+              // Viền theo phẩm cấp
+              const tierColor = card.tier === "mythic" ? "#fde047" : (card.tier === "legendary" ? "#f59e0b" : (card.tier === "rare" ? "#a855f7" : "#38bdf8"));
+              ctx.strokeStyle = tierColor;
+              ctx.lineWidth = card.tier === "mythic" ? 1.8 : 1.2;
+              roundedRect(ix, iy, iconSize, iconSize, 5);
+              ctx.stroke();
+
+              // Icon ở giữa
+              ctx.font = "12px Arial";
+              ctx.textAlign = "center";
+              ctx.textBaseline = "middle";
+              ctx.fillStyle = "#ffffff";
+              ctx.fillText(card.icon, ix + iconSize / 2, iy + iconSize / 2);
+
+              // Cấp độ nhỏ góc dưới phải
+              if (rogueStacks[cid] > 1) {
+                ctx.font = "bold 8px Arial";
+                ctx.textAlign = "right";
+                ctx.textBaseline = "bottom";
+                ctx.fillStyle = "#fde047";
+                ctx.fillText("x" + rogueStacks[cid], ix + iconSize - 2, iy + iconSize - 1);
+              }
+
+              ix += iconSize + iconGap;
+              if (ix + iconSize > W - 18) break;
+            }
+            ctx.restore();
+          }
+        }
+      }
+    }
+
+    function drawPortalWall() {
+      const elapsed = PORTAL_DURATION - portalTimer;
+      const portalX = getPortalX();
+
+      ctx.save();
+
+      if (elapsed <= RIFT_SUCTION_TIME) {
+        const openRatio = Math.min(1, elapsed / RIFT_SUCTION_TIME);
+        const baseWidth = 6 + openRatio * 14;
+
+        ctx.beginPath();
+        ctx.moveTo(portalX, 0);
+        for (let y = 30; y <= groundY; y += 35) {
+          const jitter = Math.sin(y * 0.1 + worldTime * 0.8) * 14;
+          ctx.lineTo(portalX + jitter, y);
+        }
+
+        // Nét viền ngoài mờ rộng hơn thay cho shadowBlur
+        ctx.save();
+        ctx.strokeStyle = isJackpotPortal ? "#ffd43b" : "#a855f7";
+        ctx.globalAlpha = 0.35;
+        ctx.lineWidth = baseWidth + 10;
+        ctx.stroke();
+        ctx.restore();
+
+        // Nét chính
+        ctx.strokeStyle = isJackpotPortal ? "#ffe66d" : "#c084fc";
+        ctx.lineWidth = baseWidth;
+        ctx.stroke();
+
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.restore();
+        return;
+      }
+
+      const halfW = isJackpotPortal ? 48 : 42;
+
+      if (isJackpotPortal) {
+        const grad = ctx.createLinearGradient(portalX - halfW, 0, portalX + halfW, 0);
+        grad.addColorStop(0, "rgba(255, 200, 40, 0)");
+        grad.addColorStop(0.25, "rgba(255, 215, 70, 0.8)");
+        grad.addColorStop(0.5, "rgba(255, 255, 235, 0.98)");
+        grad.addColorStop(0.75, "rgba(255, 215, 70, 0.8)");
+        grad.addColorStop(1, "rgba(255, 200, 40, 0)");
+
+        ctx.fillStyle = grad;
+        ctx.fillRect(portalX - halfW, 0, halfW * 2, groundY);
+
+        ctx.fillStyle = "rgba(30, 18, 0, 0.82)";
+        roundedRect(portalX - 58, groundY / 2 - 32, 116, 64, 12);
+        ctx.fill();
+        ctx.strokeStyle = "#ffe66d";
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = "#ffe66d";
+        ctx.font = "bold 14px Arial";
+        ctx.fillText("★ MỐC " + jackpotMilestone + " ★", portalX, groundY / 2 - 11);
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 12px Arial";
+        ctx.fillText("JACKPOT x3", portalX, groundY / 2 + 12);
+      } else {
+        const tierH = groundY / 3;
+        const hoveredTier = Math.max(0, Math.min(2, Math.floor(bird.y / tierH)));
+
+        for (let i = 0; i < 3; i++) {
+          const key = portalTiers[i];
+          const info = portalTierInfo[key];
+          const ty = i * tierH;
+          const isAligned = i === hoveredTier;
+
+          const grad = ctx.createLinearGradient(portalX - halfW, 0, portalX + halfW, 0);
+          grad.addColorStop(0, "rgba(0,0,0,0)");
+          grad.addColorStop(0.25, info.glow);
+          grad.addColorStop(0.5, isAligned ? "#ffffff" : info.color);
+          grad.addColorStop(0.75, info.glow);
+          grad.addColorStop(1, "rgba(0,0,0,0)");
+
+          ctx.fillStyle = grad;
+          ctx.fillRect(portalX - halfW, ty + 2, halfW * 2, tierH - 4);
+
+          ctx.fillStyle = isAligned ? "rgba(15, 23, 42, 0.92)" : "rgba(15, 23, 42, 0.72)";
+          roundedRect(portalX - 44, ty + tierH / 2 - 22, 88, 44, 9);
+          ctx.fill();
+
+          ctx.strokeStyle = isAligned ? "#ffffff" : info.color;
+          ctx.lineWidth = isAligned ? 2.5 : 1.5;
+          ctx.stroke();
+
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillStyle = info.color;
+          ctx.font = "bold 11px Arial";
+          ctx.fillText(info.label, portalX, ty + tierH / 2 - 7);
+
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "10px Arial";
+          ctx.fillText(info.sub, portalX, ty + tierH / 2 + 9);
+        }
+      }
+
+      ctx.restore();
+    }
+
+    function drawBonusTint() {
+      const bonusElapsed = bonusMaxDuration - bonusTimer;
+      const t = Math.min(1, Math.max(0, bonusElapsed) / 36);
+      const alpha = 0.55 * (1 - t) + 0.08 * t;
+      const info = portalTierInfo[activeBonusType];
+      ctx.fillStyle = info.tint + alpha + ")";
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    function drawBonusUI() {
+      const bonusElapsed = bonusMaxDuration - bonusTimer;
+      const fadeIn = Math.min(1, Math.max(0, (bonusElapsed - 10) / 16));
+      if (fadeIn <= 0) return;
+
+      const info = portalTierInfo[activeBonusType];
+
+      ctx.save();
+      ctx.globalAlpha = fadeIn;
+
+      ctx.fillStyle = "rgba(15, 20, 32, 0.82)";
+      roundedRect(W / 2 - 125, 125, 250, 78, 12);
+      ctx.fill();
+
+      ctx.strokeStyle = info.color;
+      ctx.lineWidth = 2.2;
+      roundedRect(W / 2 - 125, 125, 250, 78, 12);
+      ctx.stroke();
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      ctx.fillStyle = info.color;
+      ctx.font = "bold 16px Arial";
+      ctx.fillText(info.title, W / 2, 148);
+
+      const seconds = Math.ceil(Math.max(0, bonusTimer) / 60);
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 24px Arial";
+      ctx.fillText(seconds + "s", W / 2, 176);
+
+      const barW = 206;
+      const barH = 6;
+      const barX = W / 2 - barW / 2;
+      const barY = 192;
+      const progress = Math.max(0, bonusTimer / bonusMaxDuration);
+
+      ctx.fillStyle = "rgba(0,0,0,0.5)";
+      roundedRect(barX, barY, barW, barH, 3);
+      ctx.fill();
+
+      ctx.fillStyle = info.color;
+      roundedRect(barX, barY, barW * progress, barH, 3);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    function drawMenu() {
+      const panelX = Math.round(W / 2 - 210);
+
+      ctx.fillStyle = "#10243be8";
+      roundedRect(panelX + 24, 76, 372, 548, 22);
+      ctx.fill();
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "alphabetic";
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 30px Arial";
+      ctx.fillText("FLAPPY BIRD", W / 2, 114);
+
+      drawWallet(panelX + 154, 124);
+
+      // ---- Chọn Chế độ chơi (3 Mode) ----
+      ctx.textAlign = "center";
+      ctx.textBaseline = "alphabetic";
+      ctx.font = "13px Arial";
+      ctx.fillStyle = "#e8f7ff";
+      ctx.fillText("Chế độ chơi", W / 2, 178);
+
+      const modeButtons = [
+        { key: "classic", x: panelX + 38, label: "CỔ ĐIỂN", sub: "Ống nước" },
+        { key: "bossRaid", x: panelX + 125, label: "SĂN BOSS", sub: "Đòn skin" },
+        { key: "tapGlide", x: panelX + 212, label: "VƯỢT HẦM", sub: "Nhấn-giữ" },
+        { key: "roguelike", x: panelX + 299, label: "ROGUELIKE", sub: "Thẻ nâng cấp" }
+      ];
+
+      for (const btn of modeButtons) {
+        const isSel = selectedMode === btn.key;
+        ctx.fillStyle = isSel ? "#38bdf8" : "#24435c";
+        roundedRect(btn.x, 186, 82, 44, 8);
+        ctx.fill();
+
+        ctx.strokeStyle = isSel ? "#e0f2fe" : "#567994";
+        ctx.lineWidth = isSel ? 2 : 1;
+        ctx.stroke();
+
+        ctx.fillStyle = isSel ? "#082f49" : "#fff";
+        ctx.font = "bold 11px Arial";
+        ctx.fillText(btn.label, btn.x + 41, 204);
+
+        ctx.font = "9.5px Arial";
+        ctx.fillStyle = isSel ? "#0c4a6e" : "#bae6fd";
+        ctx.fillText(btn.sub, btn.x + 41, 222);
+      }
+
+      // ---- Chọn Bản đồ (5 Map với nút ◀ ▶) ----
+      ctx.textBaseline = "alphabetic";
+      ctx.font = "13px Arial";
+      ctx.fillStyle = "#e8f7ff";
+      const mapIdx = mapOrder.indexOf(selectedMap) + 1;
+      ctx.fillText("Bản đồ bối cảnh (" + mapIdx + "/" + mapOrder.length + ")", W / 2, 252);
+
+      // Nút trái / phải
+      ctx.fillStyle = "#2b4c63";
+      roundedRect(panelX + 40, 260, 48, 44, 10);
+      ctx.fill();
+      roundedRect(panelX + 332, 260, 48, 44, 10);
+      ctx.fill();
+
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 17px Arial";
+      ctx.textBaseline = "middle";
+      ctx.fillText("◀", panelX + 64, 282);
+      ctx.fillText("▶", panelX + 356, 282);
+
+      // Thẻ Map đang chọn
+      const curMap = getMap();
+      ctx.fillStyle = curMap.accent;
+      roundedRect(panelX + 94, 260, 232, 44, 10);
+      ctx.fill();
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+
+      const darkText = selectedMap !== "hell" && selectedMap !== "spaceStation" && selectedMap !== "cyberCity" && selectedMap !== "mysticForest";
+      ctx.fillStyle = darkText ? "#0f172a" : "#ffffff";
+      ctx.font = "bold 14px Arial";
+      ctx.fillText(curMap.name, W / 2, 276);
+      ctx.font = "10px Arial";
+      ctx.fillText(curMap.short, W / 2, 293);
+
+      // ---- Chọn Cấp độ ----
+      ctx.textBaseline = "alphabetic";
+      ctx.font = "13px Arial";
+      ctx.fillStyle = "#e8f7ff";
+      ctx.fillText("Cấp độ", W / 2, 324);
+
+      const levelButtons = [
+        { key: "easy", x: panelX + 40, label: "DỄ", sub: selectedMode === "bossRaid" ? "Boss chậm" : (selectedMode === "tapGlide" ? "Hầm rộng" : "Khe rộng") },
+        { key: "normal", x: panelX + 157, label: "VỪA", sub: "Cân bằng" },
+        { key: "hard", x: panelX + 274, label: "KHÓ", sub: selectedMode === "bossRaid" ? "Boss nhanh" : (selectedMode === "tapGlide" ? "Hầm hẹp" : "Thử thách") }
+      ];
+
+      for (const button of levelButtons) {
+        const selected = selectedLevel === button.key;
+        ctx.fillStyle = selected ? "#ffd95c" : "#31536b";
+        roundedRect(button.x, 332, 106, 44, 10);
+        ctx.fill();
+
+        ctx.strokeStyle = selected ? "#fff4b0" : "#7594a7";
+        ctx.lineWidth = selected ? 2 : 1;
+        ctx.stroke();
+
+        ctx.fillStyle = selected ? "#26394a" : "#fff";
+        ctx.font = "bold 14px Arial";
+        ctx.fillText(button.label, button.x + 53, 351);
+
+        ctx.font = "10px Arial";
+        ctx.fillText(button.sub, button.x + 53, 367);
+      }
+
+      ctx.fillStyle = "#f39b35";
+      roundedRect(panelX + 100, 394, 220, 46, 12);
+      ctx.fill();
+
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 19px Arial";
+      ctx.fillText("BẮT ĐẦU", W / 2, 423);
+
+      ctx.fillStyle = "#47718a";
+      roundedRect(panelX + 100, 448, 220, 42, 12);
+      ctx.fill();
+
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 16px Arial";
+      ctx.fillText("CỬA HÀNG SKIN (" + skinOrder.length + ")", W / 2, 474);
+
+      drawBirdAt(panelX + 210, 524, 0.82, 0, equippedSkin);
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "alphabetic";
+      ctx.fillStyle = "#ffe58a";
+      ctx.font = "13px Arial";
+      const modeRecordName = selectedMode === "bossRaid" ? "Boss hạ" : (selectedMode === "tapGlide" ? "Điểm cao" : (selectedMode === "roguelike" ? "Điểm cao" : "Kỷ lục"));
+      ctx.fillText(
+        "Skin: " + skins[equippedSkin].name + "  •  " + modeRecordName + ": " + bestScore,
+        W / 2,
+        566
+      );
+
+      ctx.fillStyle = "#bae6fd";
+      ctx.font = "11px Arial";
+      const footerHint =
+        skins[equippedSkin]?.dualForm
+          ? "Nhấn E hoặc chạm 2 ngón để biến hình!"
+          : (selectedMode === "bossRaid" ? "Né đòn và ăn Ngọc Xung Kích để diệt Boss!" : (selectedMode === "tapGlide" ? "Nhấn nhanh để vỗ cánh, nhấn giữ để lướt!" : curMap.hint));
+      ctx.fillText(footerHint, W / 2, 588);
+    }
+
+    function drawShowcaseCard(id, isPC) {
+      const skin = skins[id];
+      const isOwned = ownedSkins.has(id);
+      const isEquipped = equippedSkin === id;
+
+      let formSub = "";
+      let tagTitle = "";
+      let subDesc1 = "";
+      let subDesc2 = "Nhấn phím E hoặc chạm 2 ngón để biến hình";
+      let bgC1 = "#082f49", bgC2 = "#1e1b4b";
+      let borderC = "#38bdf8";
+      let btn1C = "#0284c7";
+
+      if (id === "immortalPhoenix") {
+        const isAzure = (skinForms.immortalPhoenix === "azure");
+        tagTitle = "★ SKIN ĐỘC TÔN HUYỀN THOẠI ★";
+        formSub = isAzure ? "Dạng 2: Lam Hỏa Băng Phượng" : "Dạng 1: Chu Tước Dương Viêm";
+        subDesc1 = "Cánh 7 lông vũ • Đuôi 5 dải sóng vật lý";
+        bgC1 = isAzure ? "#082f49" : "#450a0a";
+        bgC2 = isAzure ? "#1e1b4b" : "#431407";
+        borderC = isAzure ? "#38bdf8" : "#fbbf24";
+        btn1C = isAzure ? "#0284c7" : "#ea580c";
+      } else if (id === "symbioteWeaver") {
+        const isVenom = (skinForms.symbioteWeaver === "venom");
+        tagTitle = "★ THÀNH TỰU ĐỈNH CAO: 250 ĐIỂM ★";
+        formSub = isVenom ? "Dạng 2: Quái Vật Cộng Sinh (Venom)" : "Dạng 1: Chiến Y Tơ Nhện (Spider)";
+        subDesc1 = isVenom ? "4 Xúc tu uốn lượn • Nanh buốt • Symbiote Lash" : "Cánh tơ trong mờ • Mắt giọt lệ • Web Burst";
+        bgC1 = isVenom ? "#2e1065" : "#450a0a";
+        bgC2 = isVenom ? "#0f051d" : "#1e1b4b";
+        borderC = isVenom ? "#9333ea" : "#ef4444";
+        btn1C = isVenom ? "#7e22ce" : "#dc2626";
+      } else if (id === "bladeSovereign") {
+        const isAbyssal = (skinForms.bladeSovereign === "abyssal");
+        tagTitle = "★ HUYỀN THOẠI VÔ ĐỊCH: 500 ĐIỂM ★";
+        formSub = isAbyssal ? "Dạng 2: Hắc Kiếm Vực Thẳm (Abyssal)" : "Dạng 1: Thánh Kiếm Hiệp Sĩ (Divine)";
+        subDesc1 = isAbyssal ? "5 Ma kiếm răng cưa • 2 Hộ thể kiếm • Trảm Hư Không" : "5 Thánh kiếm hoàng kim • 2 Hộ thể kiếm • Blade Cross";
+        bgC1 = isAbyssal ? "#450a0a" : "#422006";
+        bgC2 = isAbyssal ? "#18181b" : "#1e293b";
+        borderC = isAbyssal ? "#dc2626" : "#eab308";
+        btn1C = isAbyssal ? "#b91c1c" : "#ca8a04";
+      } else if (id === "pixelOverlord") {
+        const curEra = skinForms.pixelOverlord || "8bit";
+        const eraCfg = PIXEL_ERA_CONFIG[curEra] || PIXEL_ERA_CONFIG["8bit"];
+        tagTitle = "★ SKIN ĐỘC TÔN TIẾN HÓA ★";
+        formSub = eraCfg.name;
+        subDesc1 = "Tự động tiến hóa 4 Kỷ Nguyên • Pixel Art thuần túy";
+        if (curEra === "8bit") {
+          bgC1 = "#0f380f"; bgC2 = "#306230";
+          borderC = "#8bac0f"; btn1C = "#306230";
+        } else if (curEra === "16bit") {
+          bgC1 = "#7f1d1d"; bgC2 = "#78350f";
+          borderC = "#fde047"; btn1C = "#b45309";
+        } else if (curEra === "neon") {
+          bgC1 = "#2e1065"; bgC2 = "#831843";
+          borderC = "#ff2a85"; btn1C = "#d946ef";
+        } else if (curEra === "glitch") {
+          bgC1 = "#09090b"; bgC2 = "#18181b";
+          borderC = "#00ffcc"; btn1C = "#06b6d4";
+        }
+      }
+
+      const cardW = isPC ? 500 : 352;
+      const cardX = Math.round((W - cardW) / 2);
+      const cardY = 162;
+      const cardH = 368;
+
+      const bg = ctx.createLinearGradient(cardX, cardY, cardX + cardW, cardY + cardH);
+      bg.addColorStop(0, bgC1);
+      bg.addColorStop(1, bgC2);
+
+      ctx.fillStyle = bg;
+      roundedRect(cardX, cardY, cardW, cardH, 20);
+      ctx.fill();
+
+      ctx.strokeStyle = borderC;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "alphabetic";
+      ctx.fillStyle = borderC;
+      ctx.font = "bold 13px Arial";
+      ctx.fillText(tagTitle, W / 2, 192);
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 22px Arial";
+      ctx.fillText(skin.name, W / 2, 220);
+
+      // Xem trước Skin cỡ lớn
+      drawBirdAt(W / 2 + 12, 285, 1.45, 0, id);
+
+      ctx.fillStyle = "#ffe58a";
+      ctx.font = "bold 14px Arial";
+      ctx.fillText(formSub, W / 2, 355);
+
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "12px Arial";
+      ctx.fillText(subDesc1, W / 2, 378);
+      ctx.fillText(subDesc2, W / 2, 397);
+
+      // Nút đổi dạng xem trước
+      const btnW = isPC ? 320 : 272;
+      const btnX = Math.round((W - btnW) / 2);
+      ctx.fillStyle = btn1C;
+      roundedRect(btnX, 414, btnW, 40, 11);
+      ctx.fill();
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 14px Arial";
+      ctx.textBaseline = "middle";
+      ctx.fillText(id === "pixelOverlord" ? "⟳ ĐỔI KỶ NGUYÊN (E)" : "⟳ ĐỔI DẠNG XEM TRƯỚC (E)", W / 2, 434);
+
+      // Nút Mua / Chọn
+      ctx.fillStyle = isEquipped ? "#16a34a" : (isOwned ? "#334155" : "#1e293b");
+      roundedRect(btnX, 466, btnW, 46, 12);
+      ctx.fill();
+      ctx.strokeStyle = isEquipped ? "#86efac" : (skin.unlockScore ? (isOwned ? "#38bdf8" : "#94a3b8") : "#fde047");
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+
+      ctx.font = isPC ? "bold 15px Arial" : "bold 12px Arial";
+      if (isEquipped) {
+        ctx.fillStyle = "#dcfce7";
+        ctx.fillText("ĐANG SỬ DỤNG", W / 2, 489);
+      } else if (isOwned) {
+        ctx.fillStyle = "#ffffff";
+        ctx.fillText("CHỌN SKIN", W / 2, 489);
+      } else if (skin.unlockScore) {
+        ctx.fillStyle = "#cbd5e1";
+        ctx.fillText("🔒 ĐẠT " + skin.unlockScore + " ĐIỂM (Kỷ lục: " + allTimeBest + "/" + skin.unlockScore + ")", W / 2, 489);
+      } else {
+        ctx.fillStyle = wallet >= skin.price ? "#fde047" : "#cbd5e1";
+        ctx.fillText("★ " + skin.price.toLocaleString("vi-VN") + " xu  •  MỞ KHÓA", W / 2, 489);
+      }
+    }
+
+    function drawPhoenixShowcaseCard(isPC) {
+      drawShowcaseCard("immortalPhoenix", isPC);
+    }
+
+    function drawShopCard(id, x, y, w, h, isPC) {
+      const skin = skins[id];
+      const isOwned = ownedSkins.has(id);
+      const isEquipped = equippedSkin === id;
+      const cardW = w || 181;
+      const cardH = h || 122;
+
+      ctx.fillStyle = isEquipped ? "#244e63" : "#17364d";
+      roundedRect(x, y, cardW, cardH, 14);
+      ctx.fill();
+
+      ctx.strokeStyle =
+        isEquipped ? "#ffd95c" :
+        skin.price >= 2000 ? "#fbbf24" :
+        skin.price >= 1000 ? "#00f5d4" :
+        skin.price >= 500 ? "#c77dff" : "#ffffff55";
+      ctx.lineWidth = isEquipped || skin.price >= 500 ? 2.5 : 1.5;
+      ctx.stroke();
+
+      if (isPC) {
+        // Bố cục dọc cho PC (cardW = 175, cardH = 160)
+        drawBirdAt(x + cardW / 2, y + 36, 0.72, 0, id);
+
+        ctx.textAlign = "center";
+        ctx.textBaseline = "alphabetic";
+        ctx.fillStyle =
+          skin.price >= 2000 ? "#fde047" :
+          skin.price >= 1000 ? "#72efdd" :
+          skin.price >= 500 ? "#e0aaff" : "#fff";
+        ctx.font = "bold 13px Arial";
+        ctx.fillText(skin.name, x + cardW / 2, y + 74);
+
+        ctx.fillStyle = "#c5dce9";
+        ctx.font = "10px Arial";
+        ctx.fillText(skin.desc, x + cardW / 2, y + 92);
+
+        const btnW = cardW - 20;
+        const btnH = 32;
+        const btnX = x + 10;
+        const btnY = y + 114;
+
+        ctx.fillStyle = isEquipped ? "#498553" : "#31536b";
+        roundedRect(btnX, btnY, btnW, btnH, 9);
+        ctx.fill();
+
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.font = "bold 12px Arial";
+
+        if (isEquipped) {
+          ctx.fillStyle = "#d9ffd7";
+          ctx.fillText("ĐANG DÙNG", x + cardW / 2, btnY + btnH / 2);
+        } else if (isOwned) {
+          ctx.fillStyle = "#fff";
+          ctx.fillText("CHỌN SKIN", x + cardW / 2, btnY + btnH / 2);
+        } else if (skin.unlockScore) {
+          ctx.fillStyle = "#ffffffaa";
+          ctx.fillText("🔒 " + skin.unlockScore + "đ (" + allTimeBest + "/" + skin.unlockScore + ")", x + cardW / 2, btnY + btnH / 2);
+        } else {
+          ctx.fillStyle = wallet >= skin.price ? "#ffe58a" : "#ffffffaa";
+          ctx.fillText("★ " + skin.price + " xu", x + cardW / 2, btnY + btnH / 2);
+        }
+      } else {
+        // Bố cục ngang cho Mobile (cardW = 181, cardH = 122)
+        drawBirdAt(x + 34, y + 40, 0.68, 0, id);
+
+        ctx.textAlign = "left";
+        ctx.textBaseline = "alphabetic";
+        ctx.fillStyle =
+          skin.price >= 2000 ? "#fde047" :
+          skin.price >= 1000 ? "#72efdd" :
+          skin.price >= 500 ? "#e0aaff" : "#fff";
+        ctx.font = "bold 12px Arial";
+        ctx.fillText(skin.name, x + 64, y + 32);
+
+        ctx.fillStyle = "#c5dce9";
+        ctx.font = "10px Arial";
+        ctx.fillText(skin.desc, x + 64, y + 50);
+
+        ctx.fillStyle = isEquipped ? "#498553" : "#31536b";
+        roundedRect(x + 8, y + 85, 165, 28, 9);
+        ctx.fill();
+
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.font = "bold 12px Arial";
+
+        if (isEquipped) {
+          ctx.fillStyle = "#d9ffd7";
+          ctx.fillText("ĐANG DÙNG", x + 90, y + 99);
+        } else if (isOwned) {
+          ctx.fillStyle = "#fff";
+          ctx.fillText("CHỌN SKIN", x + 90, y + 99);
+        } else if (skin.unlockScore) {
+          ctx.fillStyle = "#ffffffaa";
+          ctx.fillText("🔒 " + skin.unlockScore + "đ (" + allTimeBest + "/" + skin.unlockScore + ")", x + 90, y + 99);
+        } else {
+          ctx.fillStyle = wallet >= skin.price ? "#ffe58a" : "#ffffffaa";
+          ctx.fillText("★ " + skin.price + " xu  •  MUA", x + 90, y + 99);
+        }
+      }
+    }
+
+    function drawShop() {
+      const isPC = W >= 820;
+      const perPage = getSkinsPerPage();
+      const totalPages = getTotalShopPages();
+      const regularPages = getRegularShopPages();
+      const shopPanelW = isPC ? 780 : W - 32;
+      const shopPanelX = isPC ? Math.round((W - 780) / 2) : 16;
+
+      ctx.fillStyle = "#10243bf0";
+      roundedRect(shopPanelX, 46, shopPanelW, 622, 22);
+      ctx.fill();
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "alphabetic";
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 28px Arial";
+      ctx.fillText("CỬA HÀNG SKIN", W / 2, 88);
+
+      drawWallet(Math.round(W / 2 - 56), 98);
+
+      if (shopPage >= regularPages) {
+        const showcaseSkinId = specialSkins[shopPage - regularPages];
+        drawShowcaseCard(showcaseSkinId, isPC);
+      } else {
+        const startIndex = shopPage * perPage;
+        const pageSkins = regularSkins.slice(startIndex, startIndex + perPage);
+        if (isPC) {
+          const cardW = 175;
+          const cardH = 160;
+          const colGap = 13;
+          const rowGap = 18;
+          const startX = shopPanelX + 20;
+          const startY = 152;
+          for (let i = 0; i < pageSkins.length; i++) {
+            const col = i % 4;
+            const row = Math.floor(i / 4);
+            const x = startX + col * (cardW + colGap);
+            const y = startY + row * (cardH + rowGap);
+            drawShopCard(pageSkins[i], x, y, cardW, cardH, true);
+          }
+        } else {
+          const xs = [22, 217];
+          const ys = [152, 286, 420];
+          for (let i = 0; i < pageSkins.length; i++) {
+            const col = i % 2;
+            const row = Math.floor(i / 2);
+            drawShopCard(pageSkins[i], xs[col], ys[row], 181, 122, false);
+          }
+        }
+      }
+
+      const prevX = isPC ? shopPanelX + 28 : 32;
+      const nextX = isPC ? shopPanelX + shopPanelW - 100 : W - 104;
+
+      ctx.fillStyle = "#2b4c63";
+      roundedRect(prevX, 552, 72, 42, 11);
+      ctx.fill();
+
+      ctx.fillStyle = "#2b4c63";
+      roundedRect(nextX, 552, 72, 42, 11);
+      ctx.fill();
+
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 18px Arial";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("◀", prevX + 36, 573);
+      ctx.fillText("▶", nextX + 36, 573);
+
+      ctx.fillStyle = "#ffe58a";
+      ctx.font = "bold 14px Arial";
+      ctx.fillText(
+        "Trang " + (shopPage + 1) + " / " + totalPages,
+        W / 2,
+        573
+      );
+
+      const backX = Math.round(W / 2 - 110);
+      ctx.fillStyle = "#47718a";
+      roundedRect(backX, 606, 220, 48, 14);
+      ctx.fill();
+
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 18px Arial";
+      ctx.fillText("QUAY LẠI", W / 2, 630);
+    }
+
+    function drawGameOver() {
+      const panelX = Math.round(W / 2 - 210);
+
+      ctx.fillStyle = "#10243beF";
+      roundedRect(panelX + 28, 230, 364, 260, 22);
+      ctx.fill();
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "alphabetic";
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 34px Arial";
+      ctx.fillText("GAME OVER", W / 2, 280);
+
+      ctx.font = "19px Arial";
+      ctx.fillStyle = "#e8f7ff";
+      ctx.fillText("Điểm: " + score + "  •  Kỷ lục: " + bestScore, W / 2, 320);
+
+      ctx.fillStyle = "#ffe58a";
+      ctx.font = "15px Arial";
+      const modeOverSub =
+        selectedMode === "bossRaid" ? "Săn Boss  •  " + getLevel().name :
+        (selectedMode === "tapGlide" ? "Vượt Hầm  •  " + getLevel().name :
+        (selectedMode === "roguelike" ? "Roguelike • " + getLevel().name :
+        getMap().name + "  •  " + getLevel().name));
+      ctx.fillText(modeOverSub, W / 2, 352);
+
+      drawWallet(panelX + 154, 365);
+
+      ctx.fillStyle = "#f39b35";
+      roundedRect(panelX + 52, 405, 145, 52, 12);
+      ctx.fill();
+
+      ctx.fillStyle = "#47718a";
+      roundedRect(panelX + 218, 405, 150, 52, 12);
+      ctx.fill();
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 14px Arial";
+      ctx.fillText("CHƠI LẠI", panelX + 52 + 145 / 2, 405 + 52 / 2);
+      ctx.fillText("MÀN HÌNH CHÍNH", panelX + 218 + 150 / 2, 405 + 52 / 2);
+    }
+
+
+    function drawWarpGates() {
+      if (selectedMap !== "cyberCity") return;
+      for (const g of warpGates) {
+        if (g.x < -60 || g.x > W + 60) continue;
+        ctx.save();
+        ctx.translate(g.x, g.y);
+        const rot = (worldTime * 0.04) % (Math.PI * 2);
+
+        // Lớp Hologram 1 lệch 2px Magenta #ec4899
+        ctx.save();
+        ctx.translate(-2, -1);
+        ctx.strokeStyle = "rgba(236, 72, 153, 0.85)";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        for (let i = 0; i < 6; i++) {
+          const a = rot + (i * Math.PI) / 3;
+          const hx = Math.cos(a) * g.radius;
+          const hy = Math.sin(a) * g.radius;
+          if (i === 0) ctx.moveTo(hx, hy);
+          else ctx.lineTo(hx, hy);
+        }
+        ctx.closePath();
+        ctx.stroke();
+        ctx.restore();
+
+        // Lớp Hologram 2 lệch 2px Cyan #06b6d4
+        ctx.save();
+        ctx.translate(2, 1);
+        ctx.strokeStyle = "#06b6d4";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        for (let i = 0; i < 6; i++) {
+          const a = rot + (i * Math.PI) / 3;
+          const hx = Math.cos(a) * g.radius;
+          const hy = Math.sin(a) * g.radius;
+          if (i === 0) ctx.moveTo(hx, hy);
+          else ctx.lineTo(hx, hy);
+        }
+        ctx.closePath();
+        ctx.fillStyle = "rgba(6, 182, 212, 0.20)";
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        // 3 vạch dữ liệu ngang nhấp nháy
+        for (let k = -1; k <= 1; k++) {
+          const barAlpha = 0.4 + 0.5 * Math.abs(Math.sin(worldTime * 0.2 + k * 1.5));
+          ctx.strokeStyle = `rgba(255, 255, 255, ${barAlpha})`;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(-12, k * 7);
+          ctx.lineTo(12, k * 7);
+          ctx.stroke();
+        }
+
+        // Chữ sắc nét ⚡+3
+        ctx.font = "bold 13px Arial";
+        ctx.fillStyle = "#ffffff";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("⚡+3", 0, 0);
+
+        ctx.restore();
+      }
+    }
+
+    function drawMagicFruits() {
+      if (selectedMap !== "mysticForest") return;
+      for (const f of magicFruits) {
+        if (f.x < -60 || f.x > W + 60) continue;
+        ctx.save();
+        const bob = Math.sin(worldTime * 0.08 + (f.bob || 0)) * 5;
+        ctx.translate(f.x, f.y + bob);
+
+        // 3 hạt phấn tiên nhỏ quay tròn
+        for (let i = 0; i < 3; i++) {
+          const fairyAng = worldTime * 0.12 + (i * Math.PI * 2) / 3;
+          const fx = Math.cos(fairyAng) * (f.radius + 6);
+          const fy = Math.sin(fairyAng) * (f.radius + 6);
+          ctx.fillStyle = "#fde047";
+          ctx.beginPath();
+          ctx.arc(fx, fy, 2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Hào quang tím hồng mờ
+        ctx.fillStyle = "rgba(192, 132, 252, 0.25)";
+        ctx.beginPath();
+        ctx.arc(0, 2, f.radius + 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Quả mọng pha lê hình giọt/trái tim (#c084fc -> #db2777)
+        const g = ctx.createLinearGradient(0, -f.radius, 0, f.radius + 4);
+        g.addColorStop(0, "#c084fc");
+        g.addColorStop(1, "#db2777");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(0, f.radius + 4);
+        ctx.bezierCurveTo(-f.radius - 2, 0, -f.radius, -f.radius + 2, 0, -f.radius + 4);
+        ctx.bezierCurveTo(f.radius, -f.radius + 2, f.radius + 2, 0, 0, f.radius + 4);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = "#fbcfe8";
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+
+        // 2 chấm sáng trắng specular
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(-4, -2, 2.2, 0, Math.PI * 2);
+        ctx.arc(-2, 3, 1.4, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Cuống nâu
+        ctx.strokeStyle = "#78350f";
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(0, -f.radius + 4);
+        ctx.quadraticCurveTo(2, -f.radius - 4, 0, -f.radius - 6);
+        ctx.stroke();
+
+        // 2 chiếc lá xanh phát sáng (#34d399)
+        ctx.fillStyle = "#34d399";
+        // Lá trái
+        ctx.beginPath();
+        ctx.moveTo(0, -f.radius - 2);
+        ctx.quadraticCurveTo(-6, -f.radius - 6, -8, -f.radius - 3);
+        ctx.quadraticCurveTo(-4, -f.radius, 0, -f.radius - 2);
+        ctx.fill();
+        // Lá phải
+        ctx.beginPath();
+        ctx.moveTo(0, -f.radius - 2);
+        ctx.quadraticCurveTo(6, -f.radius - 6, 8, -f.radius - 3);
+        ctx.quadraticCurveTo(4, -f.radius, 0, -f.radius - 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+    }
+
+    function drawTimeBubbles() {
+      if (selectedMap !== "clockworkRealm") return;
+      for (const b of timeBubbles) {
+        if (b.x < -80 || b.x > W + 80) continue;
+        ctx.save();
+        ctx.translate(b.x, b.y);
+
+        // Quả cầu xanh lam bán trong suốt
+        ctx.fillStyle = "rgba(56, 189, 248, 0.20)";
+        ctx.beginPath();
+        ctx.arc(0, 0, b.radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Viền nét đứt xoay chậm
+        ctx.save();
+        ctx.rotate((worldTime * 0.03) % (Math.PI * 2));
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 2.2;
+        ctx.setLineDash([7, 5]);
+        ctx.beginPath();
+        ctx.arc(0, 0, b.radius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // Đồng hồ cát Hoàng Kim ở tâm: 2 tam giác đối đỉnh
+        const hgH = 14;
+        const hgW = 10;
+        // Tam giác trên
+        ctx.strokeStyle = "#fbbf24";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(-hgW, -hgH);
+        ctx.lineTo(hgW, -hgH);
+        ctx.lineTo(0, 0);
+        ctx.closePath();
+        ctx.fillStyle = "rgba(251, 191, 36, 0.15)";
+        ctx.fill();
+        ctx.stroke();
+
+        // Cát trong tam giác trên
+        ctx.fillStyle = "#fef08a";
+        ctx.beginPath();
+        ctx.moveTo(-hgW * 0.6, -hgH + 3);
+        ctx.lineTo(hgW * 0.6, -hgH + 3);
+        ctx.lineTo(0, -1);
+        ctx.closePath();
+        ctx.fill();
+
+        // Tam giác dưới
+        ctx.strokeStyle = "#fbbf24";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(hgW, hgH);
+        ctx.lineTo(-hgW, hgH);
+        ctx.closePath();
+        ctx.fillStyle = "rgba(251, 191, 36, 0.15)";
+        ctx.fill();
+        ctx.stroke();
+
+        // Cát đọng ở đáy tam giác dưới
+        ctx.fillStyle = "#fef08a";
+        ctx.beginPath();
+        ctx.moveTo(-hgW * 0.75, hgH - 2);
+        ctx.lineTo(hgW * 0.75, hgH - 2);
+        ctx.lineTo(hgW * 0.35, hgH - 6);
+        ctx.lineTo(-hgW * 0.35, hgH - 6);
+        ctx.closePath();
+        ctx.fill();
+
+        // Dòng cát chảy ở cổ eo
+        ctx.strokeStyle = "#fef08a";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(0, -1);
+        ctx.lineTo(0, 5);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+    }
+
+    function drawBlackoutOverlay() {
+      if (blackoutTimer <= 0) return;
+      ctx.save();
+      // 1. Lớp tối phủ
+      ctx.fillStyle = "rgba(2, 6, 23, 0.72)";
+      ctx.fillRect(0, 0, W, groundY);
+
+      // 2. Viền Neon sáng rực ở khe ống
+      for (const pipe of pipes) {
+        if (pipe.broken || pipe.x < -pipeWidth || pipe.x > W) continue;
+        const bottomY = pipe.gapY + pipe.gap;
+
+        // Mép trên
+        ctx.strokeStyle = "#06b6d4";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(pipe.x - 4, pipe.gapY);
+        ctx.lineTo(pipe.x + pipeWidth + 4, pipe.gapY);
+        ctx.stroke();
+
+        // Mép dưới
+        ctx.strokeStyle = "#ec4899";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(pipe.x - 4, bottomY);
+        ctx.lineTo(pipe.x + pipeWidth + 4, bottomY);
+        ctx.stroke();
+      }
+
+      // 3. Vòng viền Cyan quanh chim
+      const effR = (shrinkTimer > 0) ? 11 : bird.radius;
+      ctx.strokeStyle = "#06b6d4";
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.arc(bird.x, bird.y, effR + 6, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 4. Thanh nhiễu glitch ngang chớp ngẫu nhiên
+      const seed = Math.sin(worldTime * 0.9);
+      if (Math.abs(seed) > 0.25) {
+        const barY1 = (Math.abs(Math.sin(worldTime * 1.3)) * (groundY - 60)) + 30;
+        const barY2 = (Math.abs(Math.cos(worldTime * 1.7)) * (groundY - 60)) + 30;
+        ctx.fillStyle = "rgba(6, 182, 212, 0.45)";
+        ctx.fillRect(0, barY1, W, 2.5);
+        ctx.fillStyle = "rgba(236, 72, 153, 0.45)";
+        ctx.fillRect(0, barY2, W, 1.8);
+      }
+      ctx.restore();
+    }
+
+    function drawSlowMoVignette() {
+      if (slowMoTimer <= 0) return;
+      ctx.save();
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.35)";
+      ctx.lineWidth = 6;
+      ctx.strokeRect(3, 3, W - 6, groundY - 6);
+      ctx.restore();
+    }
+
+    function drawFloatingTexts() {
+      if (floatingTexts.length === 0) return;
+      ctx.save();
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = "bold 13px 'Segoe UI', Arial, sans-serif";
+      for (const ft of floatingTexts) {
+        const alpha = Math.max(0, Math.min(1, ft.life / ft.maxLife));
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+      }
+      ctx.restore();
+    }
+
+    function drawShieldOrbs() {
+      for (const orb of shieldOrbs) {
+        ctx.save();
+        ctx.translate(orb.x, orb.y);
+        // Vòng hào quang xanh lục mờ
+        ctx.fillStyle = "rgba(16, 185, 129, 0.25)";
+        ctx.beginPath();
+        ctx.arc(0, 0, orb.radius + 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Thân ngọc tròn
+        ctx.fillStyle = "#10b981";
+        ctx.beginPath();
+        ctx.arc(0, 0, orb.radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Viền trắng
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+
+        // Biểu tượng khiên trắng bên trong
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.moveTo(0, -7);
+        ctx.lineTo(6, -4);
+        ctx.lineTo(5, 3);
+        ctx.lineTo(0, 7);
+        ctx.lineTo(-5, 3);
+        ctx.lineTo(-6, -4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    function drawBounceCaps() {
+      if (selectedMap !== "mysticForest") return;
+      for (const cap of bounceCaps) {
+        ctx.save();
+        ctx.translate(cap.x, cap.y);
+        const sq = cap.squish || 0;
+        ctx.scale(1 + sq * 0.3, 1 - sq * 0.4);
+
+        // Thân nấm kem ngắn
+        ctx.fillStyle = "#fef3c7";
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(-7, 0, 14, 16, 4);
+        else ctx.rect(-7, 0, 14, 16);
+        ctx.fill();
+
+        // Mũ nấm vòm tím-xanh ngọc
+        const grad = ctx.createLinearGradient(-cap.radius, -cap.radius, cap.radius, 0);
+        grad.addColorStop(0, "#8b5cf6");
+        grad.addColorStop(1, "#2dd4bf");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(0, 0, cap.radius, Math.PI, 0);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // 3 chấm sáng tròn phía trên
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(0, -14, 3.5, 0, Math.PI * 2);
+        ctx.arc(-12, -7, 2.5, 0, Math.PI * 2);
+        ctx.arc(12, -7, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+    }
+
+    function drawPendulums() {
+      if (selectedMap !== "clockworkRealm") return;
+      for (const p of pendulums) {
+        if (p.broken) continue;
+        const ang = Math.sin(p.phase) * 0.65;
+        const bobX = p.anchorX + Math.sin(ang) * p.len;
+        const bobY = p.anchorY === 0 ? p.anchorY + Math.cos(ang) * p.len : p.anchorY - Math.cos(ang) * p.len;
+
+        ctx.save();
+        // Dây treo đồng
+        ctx.strokeStyle = "#b45309";
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(p.anchorX, p.anchorY);
+        ctx.lineTo(bobX, bobY);
+        ctx.stroke();
+
+        // Quả lắc tròn viền vàng đồng
+        ctx.translate(bobX, bobY);
+        ctx.fillStyle = "rgba(245, 158, 11, 0.2)";
+        ctx.beginPath();
+        ctx.arc(0, 0, p.bobRadius + 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#d97706";
+        ctx.beginPath();
+        ctx.arc(0, 0, p.bobRadius, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+
+        // Ngôi sao 4 cánh ở tâm
+        ctx.fillStyle = "#fef08a";
+        ctx.beginPath();
+        ctx.moveTo(0, -7);
+        ctx.lineTo(2, -2);
+        ctx.lineTo(7, 0);
+        ctx.lineTo(2, 2);
+        ctx.lineTo(0, 7);
+        ctx.lineTo(-2, 2);
+        ctx.lineTo(-7, 0);
+        ctx.lineTo(-2, -2);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.restore();
+      }
+    }
+
+
+    function getBriefingData() {
+      if (selectedMode === "roguelike") {
+        return {
+          title: "CHẾ ĐỘ ROGUELIKE",
+          accent: "#a855f7",
+          bullets: [
+            "• Chọn 1 trong 3 Thẻ từ bộ 16 Thẻ tinh gọn (tối đa 6 ô).",
+            "• Ghép 2 Thẻ cùng cặp để Tự Động Dung Hợp thành 1 trong 8 Thẻ Thần Thoại.",
+            "• Bản đồ chỉ thay đổi giao diện (không có bẫy map) • Nhấn ⏸ để xem Thẻ."
+          ]
+        };
+      }
+
+      if (selectedMode === "bossRaid") {
+        return {
+          title: "CHẾ ĐỘ SĂN BOSS",
+          accent: "#ef4444",
+          bullets: [
+            "• Tự động bắn đạn mang hiệu ứng riêng của Skin.",
+            "• Ngọc Xung Kích tung Tuyệt Chiêu, STUN Boss khi gồng.",
+            "• Lướt sát đạn (GRAZE) bắn x2, ăn Ngọc Khiên hộ mệnh."
+          ]
+        };
+      }
+
+      if (selectedMode === "tapGlide") {
+        return {
+          title: "CHẾ ĐỘ VƯỢT HẦM",
+          accent: "#22d3ee",
+          bullets: [
+            "👆 Nhấn nhanh vỗ cánh chỉnh độ cao; nhấn GIỮ (>0.1s) để lướt phẳng cực êm.",
+            "⚡ Ăn hết Vòng Năng Lượng trong 1 hầm thưởng Hoàn Hảo (+3Đ, +2 xu).",
+            "🌀 Tận dụng luồng gió giữa các hầm; tốc độ tăng dần theo số hầm vượt qua."
+          ]
+        };
+      }
+
+      const mapBriefings = {
+        default: {
+          title: "MẶC ĐỊNH",
+          accent: "#4ade80",
+          bullets: [
+            "• Ống nước xanh chuẩn gốc, nhịp bay cân bằng.",
+            "• Ăn xu vàng trên đường bay để mở khóa 38 Skin.",
+            "• Chạm mốc 20, 40... điểm mở Cổng Thưởng 3 tầng (mốc 100 mở Jackpot x3)."
+          ]
+        },
+        hell: {
+          title: "ĐỊA NGỤC",
+          accent: "#f97316",
+          bullets: [
+            "• Nhũ đá dung nham di chuyển lên xuống liên tục.",
+            "• Luồng khí nóng dưới đất đẩy chim bay vọt lên.",
+            "• Xu Lửa có giá trị x2 ví xu."
+          ]
+        },
+        heaven: {
+          title: "THIÊN ĐƯỜNG",
+          accent: "#38bdf8",
+          bullets: [
+            "• Trọng lực nhẹ hơn, đường bay bồng bềnh êm ái.",
+            "• Khởi đầu có sẵn 1 Khiên Miễn Tử tự phá trụ khi va chạm.",
+            "• Bay qua Vòng Gió Thiên Thần kích hoạt Nam Châm hút xu."
+          ]
+        },
+        abyssalSea: {
+          title: "ĐÁY ĐẠI DƯƠNG",
+          accent: "#06b6d4",
+          bullets: [
+            "• Lực nổi dưới nước giúp chim rơi chậm, hải lưu đổi tốc độ theo nhịp.",
+            "• Đàn cá ngược chiều gây nhiễu tầm nhìn (không gây sát thương).",
+            "• Vỗ cánh để làm đàn cá giật mình dạt ra khỏi tầm mắt."
+          ]
+        },
+        spaceStation: {
+          title: "TRẠM KHÔNG GIAN",
+          accent: "#a855f7",
+          bullets: [
+            "• Cổng Gia Tốc bật Lướt Lượng Tử (+2đ/trụ, phá thiên thạch).",
+            "• Giữ nguyên lực bay chuẩn, chỉ tăng nhẹ tốc độ.",
+            "• Né Thiên Thạch theo tia laser đỏ cảnh báo 1.2s."
+          ]
+        },
+        cyberCity: {
+          title: "CYBERPUNK",
+          accent: "#ec4899",
+          bullets: [
+            "• Cổng Dữ Liệu kích hoạt Lướt Xuyên 3 Trụ (+3đ).",
+            "• Nhiễu Mất Điện 2.5s chỉ giữ lại viền Neon miệng trụ.",
+            "• Bám theo vạch sáng Cyan/Hồng để bay an toàn."
+          ]
+        },
+        mysticForest: {
+          title: "RỪNG MA THUẬT",
+          accent: "#10b981",
+          bullets: [
+            "• Hoa Ăn Thịt co bóp khe bay (viền cam báo hiệu sắp khép nhỏ).",
+            "• Ăn Quả Mọng Pha Lê thu nhỏ chim 30% trong 4 giây.",
+            "• Rơi thấp chạm Nấm Đàn Hồi sẽ bật vọt lên an toàn & thưởng +2 xu."
+          ]
+        },
+        clockworkRealm: {
+          title: "VƯƠNG QUỐC THỜI KHÔNG",
+          accent: "#eab308",
+          bullets: [
+            "• Bay vào Vùng Đồng Hồ Cát bật Slow-Mo làm chậm thời gian 45%.",
+            "• Né Con Lắc Hoàng Kim đung đưa giữa các trụ đồng hồ.",
+            "• Ăn 3 Vùng Thời Gian (hoặc mỗi 15đ) tích 1 Ấn Tua Ngược cứu mạng."
+          ]
+        }
+      };
+
+      return mapBriefings[selectedMap] || mapBriefings.default;
+    }
+
+    function wrapTextLines(text, maxWidth, font) {
+      ctx.save();
+      if (font) ctx.font = font;
+      const words = text.split(" ");
+      const lines = [];
+      let currentLine = words[0] || "";
+
+      for (let i = 1; i < words.length; i++) {
+        const word = words[i];
+        const width = ctx.measureText(currentLine + " " + word).width;
+        if (width <= maxWidth) {
+          currentLine += " " + word;
+        } else {
+          lines.push(currentLine);
+          currentLine = word;
+        }
+      }
+      if (currentLine) {
+        lines.push(currentLine);
+      }
+      ctx.restore();
+      return lines;
+    }
+
+    function drawReadyOverlay() {
+      drawHudButton(16, "⌂");
+
+      const data = getBriefingData();
+      const isPC = W >= 620;
+      const cardW = isPC ? 480 : Math.min(376, W - 28);
+      const cardX = Math.round((W - cardW) / 2);
+      const isDual = !!skins[equippedSkin]?.dualForm;
+      const cardH = isDual ? 340 : 310;
+      const cardY = isPC ? 120 : 105;
+
+      ctx.save();
+
+      // Card Background & Border (crisp vector)
+      ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+      roundedRect(cardX, cardY, cardW, cardH, 18);
+      ctx.fill();
+
+      ctx.strokeStyle = data.accent;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      // 1. Nhãn nhỏ phía trên
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "bold 11px Arial";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("CHUẨN BỊ CẤT CÁNH  •  CẤP ĐỘ: " + getLevel().name.toUpperCase(), cardX + cardW / 2, cardY + 28);
+
+      // 2. Tiêu đề lớn
+      ctx.fillStyle = data.accent;
+      ctx.font = "bold 22px Arial";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(data.title, cardX + cardW / 2, cardY + 54);
+
+      // 3. Đường kẻ ngang phân tách
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.12)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(cardX + 22, cardY + 74);
+      ctx.lineTo(cardX + cardW - 22, cardY + 74);
+      ctx.stroke();
+
+      // 4. 3 dòng cơ chế tự động xuống dòng
+      ctx.textAlign = "left";
+      ctx.textBaseline = "top";
+      ctx.font = "13px Arial";
+      ctx.fillStyle = "#f1f5f9";
+      let curY = cardY + 90;
+      const maxTextW = cardW - 44;
+
+      for (const bullet of data.bullets) {
+        const lines = wrapTextLines(bullet, maxTextW, "13px Arial");
+        for (const line of lines) {
+          ctx.fillText(line, cardX + 22, curY);
+          curY += 19;
+        }
+        curY += 7;
+      }
+
+      // 5. Khung pill vàng nếu skin có dualForm
+      if (isDual) {
+        const pillY = cardY + cardH - 38;
+        const pillW = cardW - 44;
+        const pillX = cardX + 22;
+        ctx.fillStyle = "rgba(253, 224, 71, 0.12)";
+        roundedRect(pillX, pillY, pillW, 26, 13);
+        ctx.fill();
+
+        ctx.strokeStyle = "rgba(253, 224, 71, 0.4)";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.fillStyle = "#fde047";
+        ctx.font = "bold 11px Arial";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("✨ Skin 2 Dạng: Nhấn E hoặc chạm 2 ngón để biến hình!", cardX + cardW / 2, pillY + 13);
+      }
+
+      // 6. Dòng nhắc hành động nhấp nháy
+      const promptAlpha = 0.775 + Math.sin(worldTime * 0.12) * 0.225;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0.55, Math.min(1.0, promptAlpha));
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 14px Arial";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("NHẤN SPACE HOẶC CHẠM MÀN HÌNH ĐỂ BẮT ĐẦU", W / 2, cardY + cardH + 28);
+      ctx.restore();
+
+      // 7. Dòng phụ nhỏ
+      ctx.save();
+      ctx.globalAlpha = 0.85;
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "12px Arial";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("Nhấn ESC hoặc ⌂ để quay lại Menu", W / 2, cardY + cardH + 50);
+      ctx.restore();
+
+      ctx.restore();
+    }
+
+    function draw() {
+      ctx.setTransform(canvasRenderScale, 0, 0, canvasRenderScale, 0, 0);
+
+      ctx.save();
+      if (screenShake > 0.2) {
+        const sx = (Math.random() - 0.5) * screenShake;
+        const sy = (Math.random() - 0.5) * screenShake;
+        ctx.translate(sx, sy);
+      }
+
+      const mapMech = window.RogueCore.isMapMechanicActive(selectedMode);
+
+      drawBackground();
+      if (mapMech) drawFish("bg");
+      drawSpeedLines();
+
+      if (selectedMode === "bossRaid") {
+        drawBoss();
+        drawBossProjectiles();
+        drawPlayerProjectiles();
+        drawShockGems();
+        drawShieldOrbs();
+      } else if (selectedMode === "tapGlide") {
+        drawGusts();
+        drawTunnels();
+      } else {
+        for (const pipe of pipes) {
+          drawPipe(pipe);
+        }
+
+        if (mapMech) {
+          drawWindRings();
+          drawHyperGates();
+          drawMeteors();
+          drawWarpGates();
+          drawMagicFruits();
+          drawTimeBubbles();
+          drawBounceCaps();
+          drawPendulums();
+        }
+
+        if (selectedMode === "roguelike") {
+          // Vẽ Cầu Linh Hồn (ghostTrail)
+          for (const orb of rogueGhostOrbs) {
+            const alpha = Math.max(0, Math.min(1, orb.life / orb.maxLife));
+            ctx.save();
+            ctx.fillStyle = "rgba(165, 243, 252, " + (alpha * 0.55).toFixed(3) + ")";
+            ctx.beginPath();
+            ctx.arc(orb.x, orb.y, orb.radius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = "rgba(255, 255, 255, " + (alpha * 0.85).toFixed(3) + ")";
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.arc(orb.x, orb.y, orb.radius - 2, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // Vẽ Lưỡi Cưa Phóng (mythicBladeStorm)
+          for (const blade of rogueThrownBlades) {
+            ctx.save();
+            ctx.translate(blade.x, blade.y);
+            ctx.rotate(blade.rot || 0);
+            const bR = blade.radius || 10;
+            const teeth = 8;
+            ctx.fillStyle = "#38bdf8";
+            ctx.strokeStyle = "#ffffff";
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            for (let t = 0; t < teeth; t++) {
+              const a1 = (t / teeth) * Math.PI * 2;
+              const a2 = ((t + 0.5) / teeth) * Math.PI * 2;
+              const r1 = bR;
+              const r2 = bR - 3.5;
+              if (t === 0) ctx.moveTo(Math.cos(a1) * r1, Math.sin(a1) * r1);
+              else ctx.lineTo(Math.cos(a1) * r1, Math.sin(a1) * r1);
+              ctx.lineTo(Math.cos(a2) * r2, Math.sin(a2) * r2);
+            }
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = "#0284c7";
+            ctx.beginPath();
+            ctx.arc(0, 0, 2.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+
+        if (selectedMode === "roguelike" && playerProjectiles.length > 0) {
+          drawPlayerProjectiles();
+        }
+
+        for (const coin of coins) {
+          drawCoin(coin);
+        }
+      }
+
+      drawSuckedObjects();
+      drawParticles();
+      drawGround();
+
+      if (mapMech && selectedMap === "cyberCity" && blackoutTimer > 0) {
+        drawBlackoutOverlay();
+      }
+      if (mapMech && selectedMap === "clockworkRealm" && slowMoTimer > 0) {
+        drawSlowMoVignette();
+      }
+
+      if (bonusPhase === "portal") {
+        drawPortalWall();
+      }
+
+      if (state !== "dying" && state !== "over") {
+        drawBird();
+      } else if (state === "dying" && deathBird && deathBird.alpha > 0) {
+        ctx.save();
+        ctx.globalAlpha = deathBird.alpha;
+        drawBirdAt(deathBird.x, deathBird.y, deathBird.scale, deathBird.rot, equippedSkin);
+        if (deathBird.mode === "vaporize") {
+          ctx.fillStyle = (Math.floor(Date.now() / 50) % 2 === 0) ? "rgba(255, 255, 255, 0.45)" : "rgba(239, 68, 68, 0.45)";
+          ctx.beginPath();
+          ctx.ellipse(deathBird.x, deathBird.y, 22 * deathBird.scale, 16 * deathBird.scale, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+      if (mapMech) drawFish("fg");
+      drawFloatingTexts();
+
+      if (bonusPhase === "active") {
+        drawBonusTint();
+      }
+
+      if (portalFlash > 0) {
+        ctx.fillStyle = `rgba(255, 255, 255, ${portalFlash * 0.72})`;
+        ctx.fillRect(0, 0, W, H);
+      }
+
+      if (transformFlash > 0) {
+        ctx.save();
+        ctx.fillStyle = transformFlashColor;
+        ctx.globalAlpha = Math.min(0.28, transformFlash * 0.28);
+        ctx.fillRect(0, 0, W, H);
+        ctx.restore();
+      }
+
+      if (deathFlash > 0.01) {
+        ctx.fillStyle = "rgba(255, 255, 255, " + (deathFlash * 0.28) + ")";
+        ctx.fillRect(0, 0, W, H);
+      }
+
+      ctx.restore();
+
+      if (state === "menu") {
+        drawMenu();
+      } else if (state === "shop") {
+        drawShop();
+      } else if (state === "ready") {
+        drawReadyOverlay();
+      } else if (state === "rogueDraft") {
+        drawRogueDraft();
+      } else if (state === "playing" || state === "dying") {
+        drawHUD();
+        if (bonusPhase === "active") {
+          drawBonusUI();
+        }
+      } else if (state === "over") {
+        drawHUD();
+        drawGameOver();
+      }
+
+      if (unlockBanner) {
+        drawUnlockBanner();
+      }
+    }
+
+    function drawUnlockBanner() {
+      if (!unlockBanner) return;
+
+      const timer = unlockBanner.timer;
+      const slide = Math.min(1, (210 - timer) / 20);
+      const alpha = Math.min(1, timer / 30);
+      const targetY = 64;
+      const startY = -50;
+      const curY = startY + (targetY - startY) * Math.sin(slide * Math.PI * 0.5);
+
+      const banW = 320;
+      const banH = 46;
+      const banX = Math.round((W - banW) / 2);
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+
+      ctx.fillStyle = "rgba(15, 23, 42, 0.94)";
+      roundedRect(banX, curY, banW, banH, 12);
+      ctx.fill();
+
+      ctx.strokeStyle = unlockBanner.color || "#fde047";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "alphabetic";
+
+      ctx.fillStyle = unlockBanner.color || "#fde047";
+      ctx.font = "bold 13px Arial";
+      ctx.fillText(unlockBanner.title, W / 2, curY + 19);
+
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "11px Arial";
+      ctx.fillText(unlockBanner.sub, W / 2, curY + 36);
+
+      ctx.restore();
+    }
+
+    function drawPauseOverlay() {
+      ctx.save();
+      ctx.fillStyle = "rgba(10, 18, 30, 0.76)";
+      ctx.fillRect(0, 0, W, H);
+
+      const isRogue = (selectedMode === "roguelike");
+      const boxW = Math.min(isRogue ? 430 : 380, W - 28);
+      const boxH = isRogue ? 330 : 160;
+      const boxX = Math.round((W - boxW) / 2);
+      const boxY = isRogue ? 175 : 245;
+
+      // Khung Pause chính
+      ctx.fillStyle = "#10243be8";
+      roundedRect(boxX, boxY, boxW, boxH, 18);
+      ctx.fill();
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      // Tiêu đề
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 23px Arial";
+      ctx.fillText("⏸ TẠM DỪNG", W / 2, boxY + 26);
+
+      if (isRogue) {
+        // Hàng icon các ô thẻ đang sở hữu (mỗi ô 46x46px)
+        roguePauseCardBounds = [];
+        const activeKeys = Object.keys(rogueStacks).filter(k => rogueStacks[k] > 0);
+
+        if (activeKeys.length === 0) {
+          ctx.fillStyle = "#94a3b8";
+          ctx.font = "italic 13px Arial";
+          ctx.fillText("Chưa sở hữu thẻ nâng cấp nào", W / 2, boxY + 70);
+        } else {
+          const slotSize = 46;
+          const slotGap = 8;
+          const totalSlotsW = activeKeys.length * slotSize + (activeKeys.length - 1) * slotGap;
+          let curX = Math.round((W - totalSlotsW) / 2);
+          const curY = boxY + 48;
+
+          for (const cid of activeKeys) {
+            const card = ROGUE_CARDS[cid] || ROGUE_MYTHIC_CARDS[cid];
+            if (!card) continue;
+            roguePauseCardBounds.push({ id: cid, x: curX, y: curY, w: slotSize, h: slotSize });
+
+            const isSelected = (inspectedRogueCardId === cid);
+            const isMythic = card.tier === "mythic";
+            const tierColor = isMythic ? "#fde047" : (card.tier === "legendary" ? "#f59e0b" : (card.tier === "rare" ? "#a855f7" : "#38bdf8"));
+
+            // Nền ô thẻ
+            ctx.fillStyle = isSelected ? "rgba(30, 58, 138, 0.95)" : "rgba(15, 23, 42, 0.9)";
+            roundedRect(curX, curY, slotSize, slotSize, 8);
+            ctx.fill();
+
+            // Viền ô thẻ
+            ctx.strokeStyle = isSelected ? "#fde047" : tierColor;
+            ctx.lineWidth = isSelected ? 2.5 : 1.5;
+            roundedRect(curX, curY, slotSize, slotSize, 8);
+            ctx.stroke();
+
+            // Icon
+            ctx.font = "22px Arial";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(card.icon || "🎴", curX + slotSize / 2, curY + slotSize / 2 - 2);
+
+            // Cấp xN
+            const curLv = rogueStacks[cid] || 1;
+            ctx.fillStyle = isSelected ? "#ffffff" : "#fde047";
+            ctx.font = "bold 10.5px Arial";
+            ctx.textAlign = "right";
+            ctx.textBaseline = "bottom";
+            ctx.fillText("x" + curLv, curX + slotSize - 4, curY + slotSize - 3);
+
+            curX += slotSize + slotGap;
+          }
+
+          // Khung mô tả chi tiết ở nửa dưới bảng Pause
+          const descY = boxY + 104;
+          const descW = boxW - 24;
+          const descX = boxX + 12;
+          const descH = 158;
+
+          ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+          roundedRect(descX, descY, descW, descH, 12);
+          ctx.fill();
+          ctx.strokeStyle = "rgba(56, 189, 248, 0.35)";
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+
+          const targetCard = (inspectedRogueCardId && (ROGUE_CARDS[inspectedRogueCardId] || ROGUE_MYTHIC_CARDS[inspectedRogueCardId]))
+            || (activeKeys.length > 0 ? (ROGUE_CARDS[activeKeys[0]] || ROGUE_MYTHIC_CARDS[activeKeys[0]]) : null);
+
+          if (targetCard) {
+            const isMythic = targetCard.tier === "mythic";
+            const tierColor = isMythic ? "#fde047" : (targetCard.tier === "legendary" ? "#f59e0b" : (targetCard.tier === "rare" ? "#a855f7" : "#38bdf8"));
+            const tierName = isMythic ? "COMBO THỨC TỈNH" : (targetCard.tier === "legendary" ? "HUYỀN THOẠI" : (targetCard.tier === "rare" ? "HIẾM" : "THƯỜNG"));
+            const curLv = rogueStacks[targetCard.id] || 1;
+            const maxLvStr = targetCard.maxStack ? "/Lv." + targetCard.maxStack : "";
+
+            // Tên thẻ + Tier (xuống dòng trên màn hình hẹp kể cả mobile W=420 để tránh chồng chữ)
+            const isCompactHeader = descW < 380;
+            ctx.textAlign = "left";
+            ctx.textBaseline = "top";
+            ctx.fillStyle = tierColor;
+            ctx.font = "bold 13.5px Arial";
+            ctx.fillText(targetCard.icon + " " + targetCard.name, descX + 10, descY + 10);
+
+            ctx.fillStyle = "#fde047";
+            ctx.font = "bold 10.5px Arial";
+            if (isCompactHeader) {
+              ctx.textAlign = "left";
+              ctx.fillText("[" + tierName + "]  Lv." + curLv + maxLvStr, descX + 10, descY + 29);
+            } else {
+              ctx.textAlign = "right";
+              ctx.fillText("[" + tierName + "]  Lv." + curLv + maxLvStr, descX + descW - 10, descY + 11);
+            }
+
+            // Mô tả chi tiết tự xuống dòng
+            ctx.textAlign = "left";
+            ctx.fillStyle = "#e2e8f0";
+            ctx.font = "12px Arial";
+            const maxTextW = descW - 20;
+            const words = targetCard.desc.split(" ");
+            let line = "";
+            let textY = descY + (isCompactHeader ? 48 : 34);
+            for (let n = 0; n < words.length; n++) {
+              const testLine = line + words[n] + " ";
+              const metrics = ctx.measureText(testLine);
+              if (metrics.width > maxTextW && n > 0) {
+                ctx.fillText(line, descX + 10, textY);
+                line = words[n] + " ";
+                textY += 18;
+              } else {
+                line = testLine;
+              }
+            }
+            ctx.fillText(line, descX + 10, textY);
+
+            // Nếu là Mythic, hiển thị công thức combo ghép
+            if (isMythic && targetCard.requires) {
+              const r1 = ROGUE_CARDS[targetCard.requires[0]]?.name || targetCard.requires[0];
+              const r2 = ROGUE_CARDS[targetCard.requires[1]]?.name || targetCard.requires[1];
+              ctx.fillStyle = "#fde047";
+              ctx.font = "italic 11px Arial";
+              ctx.fillText("Ghép bởi: " + r1 + " + " + r2, descX + 10, descY + descH - 18);
+            }
+          } else {
+            ctx.fillStyle = "#94a3b8";
+            ctx.font = "italic 12px Arial";
+            ctx.textAlign = "center";
+            ctx.fillText("Chạm vào ô thẻ phía trên để xem mô tả chi tiết", W / 2, descY + descH / 2);
+          }
+        }
+
+        // Nút ▶ TIẾP TỤC ở đáy bảng Pause
+        const resumeBtnW = 160;
+        const resumeBtnH = 38;
+        const resumeBtnX = Math.round((W - resumeBtnW) / 2);
+        const resumeBtnY = boxY + boxH - 48;
+        pauseResumeBtnBounds = { x: resumeBtnX, y: resumeBtnY, w: resumeBtnW, h: resumeBtnH };
+
+        ctx.fillStyle = "#0284c7";
+        roundedRect(resumeBtnX, resumeBtnY, resumeBtnW, resumeBtnH, 12);
+        ctx.fill();
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 15px Arial";
+        ctx.fillText("▶ TIẾP TỤC", W / 2, resumeBtnY + resumeBtnH / 2);
+
+      } else {
+        // Bảng Pause thường
+        ctx.fillStyle = "#bae6fd";
+        ctx.font = "bold 14px Arial";
+        ctx.fillText("Nhấn P, Space hoặc bấm nút bên dưới", W / 2, boxY + 68);
+
+        const resumeBtnW = 160;
+        const resumeBtnH = 38;
+        const resumeBtnX = Math.round((W - resumeBtnW) / 2);
+        const resumeBtnY = boxY + 102;
+        pauseResumeBtnBounds = { x: resumeBtnX, y: resumeBtnY, w: resumeBtnW, h: resumeBtnH };
+
+        ctx.fillStyle = "#0284c7";
+        roundedRect(resumeBtnX, resumeBtnY, resumeBtnW, resumeBtnH, 12);
+        ctx.fill();
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 15px Arial";
+        ctx.fillText("▶ TIẾP TỤC", W / 2, resumeBtnY + resumeBtnH / 2);
+      }
+
+      ctx.restore();
+    }
+
+    function gameLoop(now) {
+      if (!lastTime) lastTime = now;
+
+      const dt = Math.min((now - lastTime) / (1000 / 60), 2);
+      lastTime = now;
+
+      if (!isPaused) {
+        update(dt);
+      }
+      draw();
+
+      if (isPaused) {
+        drawPauseOverlay();
+      }
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    requestAnimationFrame(gameLoop);

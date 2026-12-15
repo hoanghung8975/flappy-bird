@@ -1,14 +1,14 @@
 {
   "game.js": {
-    "mtime": 1797362538.775533,
-    "seen": 1797362552.5758636,
-    "ast_hash": "21733e01a30c87f89853f31ad1539ba8",
+    "mtime": 1797363590.6295502,
+    "seen": 1797363620.330635,
+    "ast_hash": "f0d73e81fd47660cb78a5623f8e0664a",
     "semantic_hash": ""
   },
   "styles.css": {
-    "mtime": 1797361947.840543,
-    "seen": 1797362065.872917,
-    "ast_hash": "0bc291f53005cea1b57fc91f22d9f572",
+    "mtime": 1797363579.5411606,
+    "seen": 1797363620.330652,
+    "ast_hash": "792224fd8f238fe540444a9599facae6",
     "semantic_hash": ""
   },
   "index.html": {
@@ -87,6 +87,12 @@
     "mtime": 1797361230.911065,
     "seen": 1797362065.8729258,
     "ast_hash": "91379ec5860f4f92ad2152fbb7797f8c",
+    "semantic_hash": ""
+  },
+  "tests/navigation.test.js": {
+    "mtime": 1797363602.1206222,
+    "seen": 1797363620.3306556,
+    "ast_hash": "b564c5a8f6dc4b5cf90c26e9ef78a4ce",
     "semantic_hash": ""
   }
 }

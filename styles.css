@@ -10,6 +10,9 @@
       overflow: hidden;
       background: #172033;
       font-family: Arial, sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
     }
 
     body {
@@ -25,4 +28,7 @@
       max-width: 100vw;
       max-height: 100dvh;
       touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
     }

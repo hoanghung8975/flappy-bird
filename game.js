@@ -1036,6 +1036,12 @@
     let inspectedRogueCardId = null;
     let pauseResumeBtnBounds = { x: 0, y: 0, w: 0, h: 0 };
     let roguePauseCardBounds = [];
+    let showExitConfirm = false;
+    let allowAppExit = false;
+    let backTrapArmed = false;
+    let exitConfirmStayBounds = { x: 0, y: 0, w: 0, h: 0 };
+    let exitConfirmQuitBounds = { x: 0, y: 0, w: 0, h: 0 };
+    let exitConfirmCardBounds = { x: 0, y: 0, w: 0, h: 0 };
     let rogueStacks = {};         // { cardId: level }
     let rogueMergedStacks = {};     // Lưu cấp độ của các thẻ thành phần đã gộp vào Mythic
     let rogueShieldTimer = 0;     // Bộ đếm hồi khiên
@@ -2557,6 +2563,7 @@
       bird.y = Math.round(groundY * 0.48);
       bird.velocity = 0;
       isPaused = false;
+      showExitConfirm = false;
       heavenShield = false;
       shieldInvuln = 0;
       magnetTimer = 0;
@@ -2618,8 +2625,53 @@
       );
     }
 
+    function armBackTrap(force = false) {
+      if (!window.history || typeof window.history.pushState !== "function") return;
+      if (backTrapArmed && !force) return;
+      try {
+        if (!backTrapArmed) {
+          window.history.replaceState({ flappyBackGuard: "root" }, "");
+        }
+        window.history.pushState({ flappyBackGuard: "trap" }, "");
+        backTrapArmed = true;
+      } catch {
+        // Bỏ qua.
+      }
+    }
+
+    function handleBackAction() {
+      if (showExitConfirm) {
+        showExitConfirm = false;
+        return "handled";
+      }
+      if (isPaused) {
+        isPaused = false;
+        inspectedRogueCardId = null;
+        return "handled";
+      }
+      if (state === "rogueDraft" && roguePreviewMythicId) {
+        roguePreviewMythicId = null;
+        return "handled";
+      }
+      if (state === "shop") {
+        state = "menu";
+        return "handled";
+      }
+      if (state === "ready" || state === "playing" || state === "dying" || state === "over" || state === "rogueDraft") {
+        goHome();
+        return "handled";
+      }
+      if (state === "menu") {
+        showExitConfirm = true;
+        return "confirm";
+      }
+      return "handled";
+    }
+
     function handlePointer(event) {
       if (event && event.preventDefault) event.preventDefault();
+      if (event && event.pointerType === "mouse" && event.button !== 0) return;
+      armBackTrap();
       activePointers.add(event.pointerId);
 
       // Chạm 2 ngón tay cùng lúc -> Đổi dạng Skin 2 Dạng (không bị vỗ cánh nhầm)
@@ -2631,6 +2683,27 @@
       const rect = canvas.getBoundingClientRect();
       const x = (event.clientX - rect.left) * (W / rect.width);
       const y = (event.clientY - rect.top) * (H / rect.height);
+
+      if (showExitConfirm) {
+        if (hitTest(x, y, exitConfirmQuitBounds)) {
+          showExitConfirm = false;
+          allowAppExit = true;
+          try {
+            if (window.history && typeof window.history.go === "function") {
+              window.history.go(-2);
+            }
+          } catch {}
+          try {
+            if (typeof window.close === "function") window.close();
+          } catch {}
+          return;
+        }
+        if (hitTest(x, y, exitConfirmStayBounds) || !hitTest(x, y, exitConfirmCardBounds)) {
+          showExitConfirm = false;
+          return;
+        }
+        return;
+      }
 
       if (isPaused) {
         if (selectedMode === "roguelike") {
@@ -2913,6 +2986,15 @@
     }
 
     canvas.addEventListener("pointerdown", handlePointer);
+    document.addEventListener("contextmenu", (event) => {
+      event.preventDefault();
+    });
+    armBackTrap();
+    window.addEventListener("popstate", () => {
+      if (allowAppExit) return;
+      handleBackAction();
+      armBackTrap(true);
+    });
     canvas.addEventListener("pointermove", (e) => {
       if (state !== "rogueDraft" || W < 720) {
         if (rogueHoverCardIndex !== -1) rogueHoverCardIndex = -1;
@@ -2992,6 +3074,13 @@
         return;
       }
 
+      if (showExitConfirm) {
+        if (event.code === "Escape" || event.code === "Space") {
+          showExitConfirm = false;
+        }
+        return;
+      }
+
       if (isPaused) {
         if (event.code === "Space" || event.code === "Enter" || event.code === "Escape") {
           isPaused = false;
@@ -3006,12 +3095,7 @@
       }
 
       if (event.code === "Escape") {
-        if (state === "rogueDraft" && roguePreviewMythicId) {
-          roguePreviewMythicId = null;
-          return;
-        }
-        if (state === "shop") state = "menu";
-        else if (state === "ready" || state === "playing" || state === "over" || state === "rogueDraft") goHome();
+        handleBackAction();
         return;
       }
 
@@ -20295,6 +20379,68 @@
       ctx.restore();
     }
 
+    function drawExitConfirmOverlay() {
+      ctx.save();
+      ctx.fillStyle = "rgba(2, 6, 23, 0.72)";
+      ctx.fillRect(0, 0, W, H);
+
+      const cardW = Math.min(340, W - 36);
+      const cardH = 176;
+      const cardX = Math.round((W - cardW) / 2);
+      const cardY = Math.round((H - cardH) / 2);
+      exitConfirmCardBounds = { x: cardX, y: cardY, w: cardW, h: cardH };
+
+      ctx.fillStyle = "rgba(15, 23, 42, 0.96)";
+      roundedRect(cardX, cardY, cardW, cardH, 16);
+      ctx.fill();
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 20px Arial";
+      ctx.fillText("Thoát trò chơi?", W / 2, cardY + 42);
+
+      ctx.fillStyle = "#cbd5e1";
+      ctx.font = "13.5px Arial";
+      ctx.fillText("Bạn có muốn thoát game không?", W / 2, cardY + 76);
+
+      const gap = 12;
+      const btnW = Math.floor((cardW - 36 - gap) / 2);
+      const btnH = 44;
+      const btnY = cardY + cardH - 60;
+      const stayX = cardX + 18;
+      const quitX = stayX + btnW + gap;
+
+      exitConfirmStayBounds = { x: stayX, y: btnY, w: btnW, h: btnH };
+      exitConfirmQuitBounds = { x: quitX, y: btnY, w: btnW, h: btnH };
+
+      ctx.fillStyle = "#0ea5e9";
+      roundedRect(stayX, btnY, btnW, btnH, 11);
+      ctx.fill();
+      ctx.strokeStyle = "#7dd3fc";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 14.5px Arial";
+      ctx.fillText("Ở LẠI", stayX + btnW / 2, btnY + btnH / 2);
+
+      ctx.fillStyle = "#ef4444";
+      roundedRect(quitX, btnY, btnW, btnH, 11);
+      ctx.fill();
+      ctx.strokeStyle = "#fca5a5";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText("THOÁT", quitX + btnW / 2, btnY + btnH / 2);
+
+      ctx.restore();
+    }
+
     function gameLoop(now) {
       if (!lastTime) lastTime = now;
 
@@ -20308,6 +20454,9 @@
 
       if (isPaused) {
         drawPauseOverlay();
+      }
+      if (showExitConfirm) {
+        drawExitConfirmOverlay();
       }
 
       requestAnimationFrame(gameLoop);

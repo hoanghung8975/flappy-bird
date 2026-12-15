@@ -1,8 +1,8 @@
 {
   "game.js": {
-    "mtime": 1797365873.8486247,
-    "seen": 1797365893.1049366,
-    "ast_hash": "9f0fbf01e2c6b89ee133e7ae6d38d33c",
+    "mtime": 1797366891.1040275,
+    "seen": 1797366946.618418,
+    "ast_hash": "184d3e109be304eb0eda83df37688809",
     "semantic_hash": ""
   },
   "styles.css": {
@@ -93,6 +93,12 @@
     "mtime": 1797365858.6201782,
     "seen": 1797365893.1049526,
     "ast_hash": "0c517b4946bbbfd035f097c1446a61c7",
+    "semantic_hash": ""
+  },
+  "tests/bossraid.test.js": {
+    "mtime": 1797366928.8785548,
+    "seen": 1797366946.6184351,
+    "ast_hash": "dfa2d723ee601eb18d1f3dcc20881e97",
     "semantic_hash": ""
   }
 }

@@ -2156,10 +2156,12 @@
       bossRound = round;
       const typeIndex = (round - 1) % BOSS_TYPES.length;
       const typeConfig = BOSS_TYPES[typeIndex];
-      const hpMultiplier = Math.pow(1.35, round - 1);
-      const maxHp = Math.round(typeConfig.baseHp * hpMultiplier);
+      const hpMultiplier = 1 + (round - 1) * 0.28 + Math.max(0, round - 5) * 0.08;
+      const mobileHpScale = W <= 600 ? 0.85 : 1.0;
+      const maxHp = Math.round(typeConfig.baseHp * hpMultiplier * mobileHpScale);
       const targetX = W > 600 ? W - 135 : W - 62;
       const entryX = W + 110;
+      const baseY = Math.round(groundY * 0.44);
 
       boss = {
         type: typeConfig.id,
@@ -2177,8 +2179,8 @@
         turretAngle: Math.PI,
         laserPhase: 0,
         x: entryX,
-        baseY: 280,
-        y: 280,
+        baseY: baseY,
+        y: baseY,
         radius: W <= 600 ? 36 : 44,
         defeated: false,
         stunTimer: 0,
@@ -2186,7 +2188,7 @@
         skillStep: 0,
         laserWarnTimer: 0,
         laserActiveTimer: 0,
-        laserY: 280,
+        laserY: baseY,
         rifts: [],
         hazards: [],
         supernovaTimer: 0,
@@ -4661,7 +4663,9 @@
     // =========================================================================
 
     function spawnPlayerAttack(isHeavy) {
-      const dmg = isHeavy ? 40 : 10;
+      const roundScale = isHeavy ? (1 + (bossRound - 1) * 0.24) : (1 + (bossRound - 1) * 0.22);
+      const overdriveMult = overdriveTimer > 0 ? 1.25 : 1.0;
+      const dmg = Math.round((isHeavy ? 42 : 10) * roundScale * overdriveMult);
       const vx = isHeavy ? 13 : 8.5;
       const startX = bird.x + bird.radius + 6;
       const startY = bird.y;
@@ -5354,7 +5358,8 @@
 
       // Trôi nhịp nhàng khi còn sống (dao động chậm hơn 0.7x khi đang quét Laser)
       if (!boss.defeated) {
-        const moveAmp = boss.webDebuff > 0 ? 30 : 85;
+        boss.baseY = Math.round(groundY * 0.44);
+        const moveAmp = boss.webDebuff > 0 ? 30 : (W <= 600 ? 68 : 85);
         const phaseStep = (boss.laserActiveTimer > 0 ? 0.024 : 0.035) * dt;
         boss.laserPhase = (boss.laserPhase !== undefined ? boss.laserPhase : worldTime * 0.035) + phaseStep;
         boss.y = boss.baseY + Math.sin(boss.laserPhase) * moveAmp;
@@ -6150,19 +6155,22 @@
 
       playerShootTimer -= dt;
       if (playerShootTimer <= 0) {
-        playerShootTimer = overdriveTimer > 0 ? 30 : 72;
+        const baseShootCd = Math.max(46, 72 - (bossRound - 1) * 3);
+        playerShootTimer = overdriveTimer > 0 ? 26 : baseShootCd;
         spawnPlayerAttack(false);
       }
 
-      // Sinh ngọc sốc điện
+      // Sinh ngọc sốc điện (gom quanh tầm chiến đấu trên màn hình dài)
+      const itemMinY = Math.max(110, boss.baseY - 120);
+      const itemMaxY = Math.min(groundY - 110, boss.baseY + 120);
       gemSpawnTimer -= dt;
       if (gemSpawnTimer <= 0) {
-        gemSpawnTimer = 270;
+        gemSpawnTimer = W <= 600 ? 225 : 270;
         const minGemX = bird.x + 100;
         const maxGemX = Math.max(minGemX + 60, W * 0.65);
         shockGems.push({
           x: minGemX + Math.random() * (maxGemX - minGemX),
-          y: 120 + Math.random() * (groundY - 240),
+          y: itemMinY + Math.random() * Math.max(1, itemMaxY - itemMinY),
           radius: 14,
           rot: 0,
           collected: false
@@ -6189,7 +6197,7 @@
         shieldOrbTimer = 1080 + Math.random() * 240;
         shieldOrbs.push({
           x: W + 20,
-          y: 120 + Math.random() * (groundY - 240),
+          y: itemMinY + Math.random() * Math.max(1, itemMaxY - itemMinY),
           radius: 15,
           vx: W > 600 ? -2.2 : -1.4
         });
@@ -6233,6 +6241,12 @@
 
         proj.x += proj.vx * dt;
         if (proj.vy) proj.y += proj.vy * dt;
+        if (W <= 600 && !boss.defeated && proj.x < boss.x) {
+          const dyToBoss = boss.y - proj.y;
+          if (Math.abs(dyToBoss) < 110) {
+            proj.y += Math.max(-2.2, Math.min(2.2, dyToBoss * 0.045)) * dt;
+          }
+        }
         if (proj.rot !== undefined) proj.rot += (proj.rotSpeed || 0.08) * dt;
 
         if (proj.isHeavy) {
@@ -6322,10 +6336,13 @@
                 life: 30, maxLife: 30,
                 color: "#f59e0b", kind: "shockwave", size: 24
               });
+              const hadNoShield = !bossShield;
+              bossShield = true;
               floatingTexts.push({
                 x: boss.x, y: boss.y - 20,
-                text: "+30 XU!", color: "#fde047",
-                life: 48, maxLife: 48, vy: -1.1
+                text: "+30 XU • ⚔️ LV." + (bossRound + 1) + (hadNoShield ? " +🛡" : ""),
+                color: "#fde047",
+                life: 52, maxLife: 52, vy: -1.1
               });
             }
           }

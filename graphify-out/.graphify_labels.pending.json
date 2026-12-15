@@ -2,6 +2,7 @@
   "0": "game.js",
   "1": "update",
   "2": "draw",
+  "3": "Review Focus",
   "4": "roundedRect",
   "5": "drawBirdAt",
   "6": "loadBestScore",
@@ -14,6 +15,6 @@
   "13": "tapglide.test.js",
   "14": "manifest.json",
   "15": "AGENTS.md",
-  "16": "updatePortalPhase",
+  "16": "buildBonusFormation",
   "17": "sw.js"
 }

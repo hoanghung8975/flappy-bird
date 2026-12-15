@@ -114,10 +114,10 @@ test("test_tapglide_per_map_mechanics", () => {
   assert.ok(js.includes("TAP_GLIDE_MAP_TWISTS"), "Must define TAP_GLIDE_MAP_TWISTS for all maps");
   for (const mapId of [
     "default", "hell", "heaven", "abyssalSea",
-    "spaceStation", "cyberCity", "mysticForest", "clockworkRealm"
+    "spaceStation", "cyberCity", "mysticForest", "clockworkRealm", "metroStreet"
   ]) {
     assert.ok(
-      js.slice(js.indexOf("TAP_GLIDE_MAP_TWISTS"), js.indexOf("TAP_GLIDE_MAP_TWISTS") + 900).includes(`${mapId}:`),
+      js.slice(js.indexOf("TAP_GLIDE_MAP_TWISTS"), js.indexOf("TAP_GLIDE_MAP_TWISTS") + 1200).includes(`${mapId}:`),
       `TAP_GLIDE_MAP_TWISTS must configure ${mapId}`
     );
   }

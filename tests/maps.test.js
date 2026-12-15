@@ -1,0 +1,202 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+const ROOT_DIR = path.join(__dirname, "..");
+
+function createMapsSandbox() {
+  const noop = () => {};
+  const ctxProxy = new Proxy({}, {
+    get(_t, p) {
+      if (p === "measureText") return () => ({ width: 40 });
+      if (p === "createLinearGradient" || p === "createRadialGradient") return () => ({ addColorStop: noop });
+      if (p === "canvas") return { width: 420, height: 844 };
+      return noop;
+    },
+    set() { return true; }
+  });
+  const canvas = {
+    width: 420, height: 844, style: {},
+    getContext: () => ctxProxy,
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 390, height: 844 }),
+    addEventListener: noop
+  };
+  const sandbox = {
+    console, Math, Date, JSON, Number, String, Boolean, Array, Object, Set, Map, RegExp, Error, TypeError, ReferenceError, parseInt, parseFloat, isNaN, isFinite,
+    setTimeout: () => 0, clearTimeout: noop, setInterval: () => 0, clearInterval: noop,
+    requestAnimationFrame: () => 0, cancelAnimationFrame: noop,
+    performance: { now: () => 1000 },
+    localStorage: { getItem: () => null, setItem: noop, removeItem: noop },
+    innerWidth: 390, innerHeight: 844, devicePixelRatio: 3,
+    navigator: { userAgent: "Mozilla/5.0 (Linux; Android 13; Mobile)", maxTouchPoints: 5 },
+    location: { protocol: "https:", hostname: "localhost" },
+    addEventListener: noop,
+    document: {
+      getElementById: () => canvas,
+      querySelector: () => null,
+      createElement: () => canvas,
+      addEventListener: noop,
+      hidden: false,
+      body: { style: {}, appendChild: noop },
+      documentElement: { style: {} }
+    },
+    AudioContext: function() {
+      return {
+        state: "suspended",
+        resume: () => Promise.resolve(),
+        createOscillator: () => ({ connect: noop, start: noop, stop: noop, frequency: { setValueAtTime: noop, exponentialRampToValueAtTime: noop } }),
+        createGain: () => ({ connect: noop, gain: { setValueAtTime: noop, exponentialRampToValueAtTime: noop } }),
+        destination: {}
+      };
+    }
+  };
+  sandbox.window = sandbox;
+  sandbox.self = sandbox;
+  vm.createContext(sandbox);
+
+  const coreCode = fs.readFileSync(path.join(ROOT_DIR, "roguelike-core.js"), "utf8");
+  const gameCode = fs.readFileSync(path.join(ROOT_DIR, "game.js"), "utf8");
+  const patched = gameCode.replace(
+    /\n\s*requestAnimationFrame\(gameLoop\);\s*$/,
+    `\nwindow.__mapsTest = {
+      mapOrder,
+      maps,
+      TAP_GLIDE_MAP_TWISTS,
+      getBriefingData,
+      currentPipeSpeed,
+      startGame,
+      update,
+      draw,
+      setupScenario: (mode, mapId) => {
+        selectedMode = mode;
+        selectedMap = mapId;
+        selectedLevel = "normal";
+        startGame();
+        state = "playing";
+      },
+      setLight: (phase, timer = 10) => {
+        streetLightPhase = phase;
+        streetLightTimer = timer;
+      },
+      getLight: () => ({ phase: streetLightPhase, timer: streetLightTimer }),
+      getStats: () => ({ score, wallet, pipeCount: pipes.length, ticketCount: metroTickets.length }),
+      spawnTicketOnBird: () => {
+        metroTickets.push({ x: bird.x, y: bird.y, radius: 14, rot: 0, collected: false });
+      },
+      spawnPipeBehindBird: () => {
+        pipes.push({
+          x: bird.x - pipeWidth - 30,
+          gapY: 50,
+          baseGapY: 50,
+          gap: 700,
+          scored: false,
+          broken: false,
+          isMoving: false,
+          moveAmp: 0,
+          moveSpeed: 0,
+          movePhase: 0,
+          seed: 1,
+          isArmored: false,
+          isGold: false,
+          isMidasPipe: false,
+          goldAwarded: false,
+          shaved: false,
+          rogueGrazed: false
+        });
+      },
+      spawnRingOnBird: () => {
+        const t = tunnels[0] || { x: 200, length: 200, gapY: 200, gap: 150, collectedRings: 0, totalRings: 2 };
+        tunnelRings.push({ x: bird.x, y: bird.y, radius: 14, collected: false, isBoost: false, tunnel: t });
+      }
+    };\n`
+  );
+  vm.runInContext(coreCode, sandbox, { filename: "roguelike-core.js" });
+  vm.runInContext(patched, sandbox, { filename: "game.js" });
+  return sandbox.__mapsTest;
+}
+
+test("test_heaven_map_redrawn_calm_twilight_palette", () => {
+  const gameJs = fs.readFileSync(path.join(ROOT_DIR, "game.js"), "utf8");
+  const drawBgStart = gameJs.indexOf("function drawBackground()");
+  const bgStart = gameJs.indexOf('else if (selectedMap === "heaven")', drawBgStart);
+  const bgEnd = gameJs.indexOf('else if (selectedMap === "abyssalSea")', bgStart);
+  const heavenBg = gameJs.slice(bgStart, bgEnd);
+
+  assert.ok(!heavenBg.includes("#72efdd"), "Heaven sky must replace overly bright #72efdd top stop");
+  assert.ok(!heavenBg.includes("#fff6cc"), "Heaven sky must replace glaring #fff6cc horizon");
+  assert.ok(heavenBg.includes("#1e3a8a"), "Heaven sky must use deeper twilight azure #1e3a8a");
+
+  const hudStart = gameJs.indexOf("function drawHUD()");
+  const hudHead = gameJs.slice(hudStart, hudStart + 2600);
+  assert.ok(
+    hudHead.includes('selectedMap === "heaven"') && hudHead.includes('selectedMap === "metroStreet"'),
+    "drawHUD darkBg must include heaven and metroStreet for readable light HUD text"
+  );
+
+  const api = createMapsSandbox();
+  api.setupScenario("classic", "heaven");
+  api.draw();
+});
+
+test("test_metroStreet_map_registration_mechanics_and_isolation", () => {
+  const api = createMapsSandbox();
+
+  assert.ok(api.mapOrder.includes("metroStreet"), "mapOrder must register metroStreet");
+  assert.ok(api.maps.metroStreet, "maps must configure metroStreet");
+  assert.ok(api.TAP_GLIDE_MAP_TWISTS.metroStreet, "TAP_GLIDE_MAP_TWISTS must describe metroStreet");
+
+  // 1. Classic mode: green (+18% speed, +2 score), red (-18% speed), yellow warning transition, Metro Ticket (+3 wallet + green)
+  api.setupScenario("classic", "metroStreet");
+  api.setLight("green", 30);
+  const greenSpeed = api.currentPipeSpeed();
+  api.setLight("red", 30);
+  const redSpeed = api.currentPipeSpeed();
+  assert.ok(greenSpeed > redSpeed * 1.3, `Classic green speed (${greenSpeed.toFixed(2)}) must clearly exceed red speed (${redSpeed.toFixed(2)})`);
+
+  api.setLight("green", 2);
+  api.update(3);
+  assert.equal(api.getLight().phase, "yellow", "Green light timer expiring must enter yellow transition");
+  api.setLight("yellow", 2);
+  api.update(3);
+  assert.equal(api.getLight().phase, "red", "Yellow after green must transition to red");
+
+  api.setLight("green", 300);
+  const beforeScore = api.getStats().score;
+  api.spawnPipeBehindBird();
+  api.update(1);
+  assert.equal(api.getStats().score - beforeScore, 2, "Passing a pipe on metroStreet during Green light must award +2 score");
+
+  api.setLight("red", 300);
+  const beforeCoins = api.getStats().wallet;
+  api.spawnTicketOnBird();
+  api.update(1);
+  assert.equal(api.getStats().wallet - beforeCoins, 3, "Collecting a Metro Ticket must grant +3 coins");
+  assert.equal(api.getLight().phase, "green", "Collecting a Metro Ticket must switch traffic light to green");
+  api.draw();
+
+  // 2. Tap-Glide mode: green gives +15% speed and x2 coins (2 coins/ring), red slows -18%
+  api.setupScenario("tapGlide", "metroStreet");
+  assert.ok(api.getBriefingData().title.includes(api.maps.metroStreet.name));
+  api.setLight("green", 200);
+  const tapGreenSpeed = api.currentPipeSpeed();
+  api.setLight("red", 200);
+  const tapRedSpeed = api.currentPipeSpeed();
+  assert.ok(tapGreenSpeed > tapRedSpeed * 1.25, "Tap-Glide green speed must exceed red speed");
+
+  api.setLight("green", 200);
+  const coinsBeforeRing = api.getStats().wallet;
+  api.spawnRingOnBird();
+  api.update(1);
+  assert.equal(api.getStats().wallet - coinsBeforeRing, 2, "Collecting a Tap-Glide ring during Green light on metroStreet must award 2 coins");
+  api.draw();
+
+  // 3. Roguelike isolation: metroStreet mechanics must NOT change Roguelike speed
+  api.setupScenario("roguelike", "metroStreet");
+  api.setLight("green", 200);
+  const rogueGreen = api.currentPipeSpeed();
+  api.setLight("red", 200);
+  const rogueRed = api.currentPipeSpeed();
+  assert.equal(rogueGreen, rogueRed, "Roguelike mode must remain completely isolated from metroStreet traffic speed modifiers");
+});

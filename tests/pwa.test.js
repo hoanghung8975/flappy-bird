@@ -68,7 +68,8 @@ test("test_pwa_service_worker_network_first", () => {
   assert.ok(sw.includes("self.skipWaiting()"), "sw.js install must call self.skipWaiting()");
   assert.ok(sw.includes("self.clients.claim()"), "sw.js activate must call self.clients.claim()");
   assert.ok(sw.includes("caches.delete("), "sw.js activate must clean up old caches");
-  assert.ok(sw.includes("fetch(event.request)"), "sw.js must fetch from network first");
+  assert.ok(sw.includes("fetch(event.request, { cache: \"no-cache\" })"), "sw.js must revalidate network fetch with no-cache");
+  assert.ok(sw.includes("cache: \"no-cache\""), "sw.js install must pre-cache with no-cache");
   assert.ok(sw.includes("cache.put("), "sw.js must update cache with fresh network response");
   assert.ok(sw.includes("caches.match("), "sw.js must fall back to cache when offline");
 });
@@ -85,4 +86,6 @@ test("test_pwa_index_html_meta_and_registration", () => {
   assert.ok(html.includes('"serviceWorker" in navigator'), "index.html must check navigator.serviceWorker safely");
   assert.ok(html.includes('location.protocol === "https:"'), "index.html must skip SW registration on file://");
   assert.ok(html.includes('register("./sw.js"'), "index.html must register ./sw.js");
+  assert.ok(html.includes('updateViaCache: "none"'), "index.html must register SW with updateViaCache: none");
+  assert.ok(html.includes("controllerchange"), "index.html must listen for controllerchange to reload into updated SW");
 });

@@ -2,11 +2,11 @@
   "0": "game.js",
   "1": "update",
   "2": "draw",
-  "3": "handlePointer",
+  "3": "startGame",
   "4": "roundedRect",
   "5": "drawBirdAt",
   "6": "loadBestScore",
-  "7": "Review Focus",
+  "7": "handlePointer",
   "8": "spawnSkinDeathEffect",
   "9": "_h",
   "10": "startPortal",
@@ -15,5 +15,6 @@
   "13": "tapglide.test.js",
   "14": "manifest.json",
   "15": "AGENTS.md",
+  "16": "updatePortalPhase",
   "17": "sw.js"
 }

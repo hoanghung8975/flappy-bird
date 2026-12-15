@@ -203,3 +203,79 @@ test("test_currentPhysics_no_undeclared_speed_in_tapglide", () => {
 
   assert.ok(!physBody.includes("speed *="), "currentPhysics must never mutate undeclared speed");
 });
+
+test("test_tapglide_spaceStation_boost_ring_runtime_no_crash", () => {
+  const vm = require("node:vm");
+  const noop = () => {};
+  const ctxProxy = new Proxy({}, {
+    get(_t, p) {
+      if (p === "measureText") return () => ({ width: 40 });
+      if (p === "createLinearGradient" || p === "createRadialGradient") return () => ({ addColorStop: noop });
+      if (p === "canvas") return { width: 420, height: 700 };
+      return noop;
+    },
+    set() { return true; }
+  });
+  const canvas = {
+    width: 420, height: 700, style: {},
+    getContext: () => ctxProxy,
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 420, height: 700 }),
+    addEventListener: noop
+  };
+  const sandbox = {
+    console, Math, Date, JSON, Number, String, Boolean, Array, Object, Set, Map, RegExp, Error, TypeError, ReferenceError, parseInt, parseFloat, isNaN, isFinite,
+    setTimeout: () => 0, clearTimeout: noop, setInterval: () => 0, clearInterval: noop,
+    requestAnimationFrame: () => 0, cancelAnimationFrame: noop,
+    performance: { now: () => 1000 },
+    localStorage: { getItem: () => null, setItem: noop, removeItem: noop },
+    innerWidth: 390, innerHeight: 844, devicePixelRatio: 3,
+    navigator: { userAgent: "Mozilla/5.0 (Linux; Android 13; Mobile)", maxTouchPoints: 5 },
+    location: { protocol: "https:", hostname: "localhost" },
+    addEventListener: noop,
+    document: {
+      getElementById: () => canvas,
+      querySelector: () => null,
+      addEventListener: noop,
+      hidden: false,
+      body: { style: {}, appendChild: noop },
+      documentElement: { style: {} }
+    },
+    AudioContext: function() {
+      return {
+        state: "suspended",
+        resume: () => Promise.resolve(),
+        createOscillator: () => ({ connect: noop, start: noop, stop: noop, frequency: { setValueAtTime: noop, exponentialRampToValueAtTime: noop } }),
+        createGain: () => ({ connect: noop, gain: { setValueAtTime: noop, exponentialRampToValueAtTime: noop } }),
+        destination: {}
+      };
+    }
+  };
+  sandbox.window = sandbox;
+  sandbox.self = sandbox;
+  vm.createContext(sandbox);
+
+  const rogueCoreCode = fs.readFileSync(path.join(__dirname, "..", "roguelike-core.js"), "utf8");
+  const gameCode = fs.readFileSync(GAME_JS_PATH, "utf8");
+  const patchedGame = gameCode.replace(
+    /\n\s*requestAnimationFrame\(gameLoop\);\s*$/,
+    "\nwindow.__test = { startGame, update, draw, flap, setPlaying: () => { state = \"playing\"; }, setModeMap: (m, mp) => { selectedMode = m; selectedMap = mp; }, spawnBoostRing: () => { const t = tunnels[0] || { x: 200, length: 200, gapY: 200, gap: 150, collectedRings: 0, totalRings: 1 }; tunnelRings.push({ x: bird.x, y: bird.y, radius: 14, collected: false, isBoost: true, tunnel: t }); }, getState: () => ({ score, wallet, tunnelBoostTimer }) };\n"
+  );
+
+  vm.runInContext(rogueCoreCode, sandbox, { filename: "roguelike-core.js" });
+  vm.runInContext(patchedGame, sandbox, { filename: "game.js" });
+
+  sandbox.__test.setModeMap("tapGlide", "spaceStation");
+  sandbox.__test.startGame();
+  sandbox.__test.setPlaying();
+  sandbox.__test.spawnBoostRing();
+
+  for (let i = 0; i < 60; i++) {
+    if (i % 15 === 0) sandbox.__test.flap();
+    sandbox.__test.update(1);
+    sandbox.__test.draw();
+  }
+
+  const st = sandbox.__test.getState();
+  assert.ok(st.score >= 4, `Collecting Space Station boost ring must grant >= 4 score (got ${st.score})`);
+  assert.ok(st.wallet >= 1, `Collecting Space Station boost ring must grant >= 1 coin (got ${st.wallet})`);
+});

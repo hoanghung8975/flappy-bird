@@ -1,4 +1,4 @@
-const CACHE_NAME = "flappy-bird-pwa-v1";
+const CACHE_NAME = "flappy-bird-pwa-v2";
 const CORE_ASSETS = [
   "./",
   "./index.html",
@@ -12,7 +12,9 @@ const CORE_ASSETS = [
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS))
+    caches.open(CACHE_NAME).then((cache) =>
+      cache.addAll(CORE_ASSETS.map((url) => new Request(url, { cache: "no-cache" })))
+    )
   );
   self.skipWaiting();
 });
@@ -30,9 +32,9 @@ self.addEventListener("fetch", (event) => {
   const reqUrl = new URL(event.request.url);
   if (reqUrl.origin !== self.location.origin) return;
 
-  // Network-First: luôn ưu tiên bản mới nhất từ server, fallback cache khi mất mạng
+  // Network-First + no-cache: luôn xác thực lại với server (tránh max-age 10 phút của GitHub Pages), fallback cache khi mất mạng
   event.respondWith(
-    fetch(event.request)
+    fetch(event.request, { cache: "no-cache" })
       .then((response) => {
         if (response && response.ok) {
           const copy = response.clone();

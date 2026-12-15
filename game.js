@@ -1399,15 +1399,6 @@
       let flapMult = 1.0;
       let fallMult = 1.0;
 
-      if (selectedMode === "tapGlide") {
-        if (selectedMap === "abyssalSea") {
-          speed *= 1 + Math.sin(worldTime * 0.025) * 0.14;
-        }
-        if (selectedMap === "spaceStation" && tunnelBoostTimer > 0) {
-          speed *= 1.35;
-        }
-      }
-
       if (window.RogueCore.isMapMechanicActive(selectedMode)) {
         if (selectedMap === "heaven") {
           gravityMult = 0.88;

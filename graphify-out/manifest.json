@@ -1,8 +1,8 @@
 {
   "game.js": {
-    "mtime": 1797362010.3918018,
-    "seen": 1797362065.8729045,
-    "ast_hash": "af1ace516d27295891d3f0b83584deb7",
+    "mtime": 1797362538.775533,
+    "seen": 1797362552.5758636,
+    "ast_hash": "21733e01a30c87f89853f31ad1539ba8",
     "semantic_hash": ""
   },
   "styles.css": {
@@ -42,9 +42,9 @@
     "semantic_hash": ""
   },
   "tests/tapglide.test.js": {
-    "mtime": 1797362018.602351,
-    "seen": 1797362065.872924,
-    "ast_hash": "10a83631a4da265707584e35192c6e64",
+    "mtime": 1797362531.2129033,
+    "seen": 1797362552.575882,
+    "ast_hash": "f2d31f9d45ac68e46082f973839dfa22",
     "semantic_hash": ""
   },
   "docs/superpowers/plans/2026-12-16-tapglide-optimization.md": {

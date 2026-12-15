@@ -153,3 +153,53 @@ test("test_tapglide_per_map_mechanics", () => {
   assert.ok(getFnBody(js, "getBriefingData").includes("TAP_GLIDE_MAP_TWISTS"), "Briefing must include map-specific Tap-Glide twist");
   assert.ok(getFnBody(js, "drawMenu").includes("TAP_GLIDE_MAP_TWISTS"), "Menu footer must show map-specific Tap-Glide twist");
 });
+
+test("test_currentPhysics_no_undeclared_speed_in_tapglide", () => {
+  const js = fs.readFileSync(GAME_JS_PATH, "utf8");
+  const physBody = getFnBody(js, "currentPhysics");
+
+  const makeCurrentPhysics = new Function(
+    "deps",
+    `"use strict";
+    const {
+      getLevel, selectedMode, selectedMap, tunnelsCleared, score,
+      referenceSpeed, worldTime, tunnelBoostTimer, hyperTimer,
+      HYPER_SETTINGS, selectedLevel, baseGravity, baseFlapStrength,
+      baseMaxFallSpeed, rogueStacks, rogueMergedStacks, window
+    } = deps;
+    ${physBody}
+    return currentPhysics;`
+  );
+
+  for (const scenario of [
+    { selectedMap: "spaceStation", tunnelBoostTimer: 60 },
+    { selectedMap: "abyssalSea", tunnelBoostTimer: 0 }
+  ]) {
+    const fn = makeCurrentPhysics({
+      getLevel: () => ({ baseSpeed: 3.1, speedGain: 0.04, maxSpeedBonus: 1.5 }),
+      selectedMode: "tapGlide",
+      selectedMap: scenario.selectedMap,
+      tunnelsCleared: 3,
+      score: 12,
+      referenceSpeed: 3.1,
+      worldTime: 100,
+      tunnelBoostTimer: scenario.tunnelBoostTimer,
+      hyperTimer: 0,
+      HYPER_SETTINGS: { normal: { gravityMult: 1, flapMult: 1, fallMult: 1 } },
+      selectedLevel: "normal",
+      baseGravity: 0.42,
+      baseFlapStrength: -7.5,
+      baseMaxFallSpeed: 9,
+      rogueStacks: {},
+      rogueMergedStacks: {},
+      window: { RogueCore: { isMapMechanicActive: () => false, computeGravityMult: () => 1 } }
+    });
+
+    const out = fn();
+    assert.ok(Number.isFinite(out.gravity) && out.gravity > 0, `${scenario.selectedMap} gravity must be finite > 0`);
+    assert.ok(Number.isFinite(out.flapStrength) && out.flapStrength < 0, `${scenario.selectedMap} flapStrength must be finite < 0`);
+    assert.ok(Number.isFinite(out.maxFallSpeed) && out.maxFallSpeed > 0, `${scenario.selectedMap} maxFallSpeed must be finite > 0`);
+  }
+
+  assert.ok(!physBody.includes("speed *="), "currentPhysics must never mutate undeclared speed");
+});

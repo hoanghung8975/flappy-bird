@@ -131,8 +131,8 @@ test("test_heaven_map_redrawn_calm_twilight_palette", () => {
   const hudStart = gameJs.indexOf("function drawHUD()");
   const hudHead = gameJs.slice(hudStart, hudStart + 2600);
   assert.ok(
-    hudHead.includes('selectedMap === "heaven"') && hudHead.includes('selectedMap === "metroStreet"'),
-    "drawHUD darkBg must include heaven and metroStreet for readable light HUD text"
+    hudHead.includes('selectedMap === "heaven"'),
+    "drawHUD darkBg must include heaven for readable light HUD text"
   );
 
   const api = createMapsSandbox();
@@ -141,6 +141,14 @@ test("test_heaven_map_redrawn_calm_twilight_palette", () => {
 });
 
 test("test_metroStreet_map_registration_mechanics_and_isolation", () => {
+  const gameJs = fs.readFileSync(path.join(ROOT_DIR, "game.js"), "utf8");
+  const drawBgStart = gameJs.indexOf("function drawBackground()");
+  const mBgStart = gameJs.indexOf('else if (selectedMap === "metroStreet")', drawBgStart);
+  const mBgEnd = gameJs.indexOf("      } else {", mBgStart);
+  const metroBg = gameJs.slice(mBgStart, mBgEnd);
+  assert.ok(!metroBg.includes("#5b21b6"), "metroStreet must not use Cyberpunk dark purple #5b21b6 sky");
+  assert.ok(metroBg.includes("#38bdf8") && metroBg.includes("#fde68a"), "metroStreet must use bright autumn daylight palette (#38bdf8 -> #fde68a)");
+
   const api = createMapsSandbox();
 
   assert.ok(api.mapOrder.includes("metroStreet"), "mapOrder must register metroStreet");

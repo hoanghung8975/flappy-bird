@@ -2248,8 +2248,11 @@
     function spawnTunnel(customX, isFirst = false) {
       const cfg = TUNNEL_SETTINGS[selectedLevel] || TUNNEL_SETTINGS.normal;
       const tLen = Math.round(cfg.minLen + Math.random() * (cfg.maxLen - cfg.minLen));
-      const minY = 95;
-      const maxY = groundY - cfg.gap - 95;
+      const rawMinY = 95;
+      const rawMaxY = Math.max(rawMinY + 20, groundY - cfg.gap - 95);
+      const midY = (rawMinY + rawMaxY) / 2;
+      const minY = rawMaxY - rawMinY > 340 ? Math.round(midY - 170) : rawMinY;
+      const maxY = rawMaxY - rawMinY > 340 ? Math.round(midY + 170) : rawMaxY;
       const lastTunnel = tunnels[tunnels.length - 1];
 
       let gapY;
@@ -2773,6 +2776,15 @@
         if (hitTest(x, y, { x: panelX + 100, y: 448, w: 220, h: 42 })) {
           shopPage = 0;
           state = "shop";
+          return;
+        }
+
+        // Dev shortcut ẩn: chạm vào biểu tượng chim ở sảnh để mở khóa toàn bộ skin
+        if (hitTest(x, y, { x: panelX + 178, y: 496, w: 64, h: 56 })) {
+          for (const id of Object.keys(skins)) {
+            ownedSkins.add(id);
+          }
+          saveCollection();
         }
         return;
       }
@@ -3225,9 +3237,23 @@
         gap = gap - (getRogueLv("riskReward") ? 14 : 0);
         gap = Math.max(120, gap);
       }
-      const minGapY = 105;
-      const maxGapY = groundY - gap - 75;
-      const gapY = minGapY + Math.random() * (maxGapY - minGapY);
+      const rawMinGapY = 105;
+      const rawMaxGapY = Math.max(rawMinGapY + 20, groundY - gap - 85);
+      const midGapY = (rawMinGapY + rawMaxGapY) / 2;
+      const minGapY = rawMaxGapY - rawMinGapY > 300 ? Math.round(midGapY - 150) : rawMinGapY;
+      const maxGapY = rawMaxGapY - rawMinGapY > 300 ? Math.round(midGapY + 150) : rawMaxGapY;
+      const lastPipe = pipes[pipes.length - 1];
+      let gapY;
+      if (!lastPipe) {
+        const targetFirstY = (bird.y || Math.round(groundY * 0.48)) - gap / 2;
+        const lo = Math.max(minGapY, targetFirstY - 90);
+        const hi = Math.min(maxGapY, targetFirstY + 90);
+        gapY = lo + Math.random() * Math.max(1, hi - lo);
+      } else {
+        const lo = Math.max(minGapY, lastPipe.baseGapY - 175);
+        const hi = Math.min(maxGapY, lastPipe.baseGapY + 175);
+        gapY = lo + Math.random() * Math.max(1, hi - lo);
+      }
 
       const mapMech = window.RogueCore.isMapMechanicActive(selectedMode);
       let isMoving = mapMech && selectedMap === "hell" && Math.random() < 0.55;
@@ -10916,7 +10942,7 @@
       }
 
       if (state === "ready") {
-        const readyBaseY = rogueWaitingResume ? rogueResumeBaseY : 310;
+        const readyBaseY = rogueWaitingResume ? rogueResumeBaseY : Math.round(groundY * 0.48);
         bird.y = readyBaseY + Math.sin(worldTime * 0.08) * 7;
         bird.rotation = 0;
         if (!rogueWaitingResume) {

@@ -147,3 +147,182 @@ test("test_pc_right_click_and_mobile_back_navigation_runtime", () => {
   sandbox.__navTest.handleBackAction();
   assert.equal(sandbox.__navTest.getState().showExitConfirm, false, "Pressing back again closes Exit Confirm overlay");
 });
+
+test("test_tall_mobile_pipes_always_reachable", () => {
+  const gameJs = fs.readFileSync(path.join(ROOT_DIR, "game.js"), "utf8");
+  const rogueCoreCode = fs.readFileSync(path.join(ROOT_DIR, "roguelike-core.js"), "utf8");
+  const noop = () => {};
+  const ctxProxy = new Proxy({}, {
+    get(_t, p) {
+      if (p === "measureText") return () => ({ width: 40 });
+      if (p === "createLinearGradient" || p === "createRadialGradient") return () => ({ addColorStop: noop });
+      if (p === "canvas") return { width: 420, height: 969 };
+      return noop;
+    },
+    set() { return true; }
+  });
+  const canvas = {
+    width: 420, height: 969, style: {},
+    getContext: () => ctxProxy,
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 390, height: 900 }),
+    addEventListener: noop
+  };
+  const sandbox = {
+    console, Math, Date, JSON, Number, String, Boolean, Array, Object, Set, Map, RegExp, Error, TypeError, ReferenceError, parseInt, parseFloat, isNaN, isFinite,
+    setTimeout: () => 0, clearTimeout: noop, setInterval: () => 0, clearInterval: noop,
+    requestAnimationFrame: () => 0, cancelAnimationFrame: noop,
+    performance: { now: () => 1000 },
+    localStorage: { getItem: () => null, setItem: noop, removeItem: noop },
+    innerWidth: 390, innerHeight: 900, devicePixelRatio: 3,
+    navigator: { userAgent: "Mozilla/5.0 (Linux; Android 13; Mobile)", maxTouchPoints: 5 },
+    location: { protocol: "https:", hostname: "localhost" },
+    addEventListener: noop,
+    document: {
+      getElementById: () => canvas,
+      querySelector: () => null,
+      createElement: () => canvas,
+      addEventListener: noop,
+      hidden: false,
+      body: { style: {}, appendChild: noop },
+      documentElement: { style: {} }
+    },
+    AudioContext: function() {
+      return {
+        state: "suspended",
+        resume: () => Promise.resolve(),
+        createOscillator: () => ({ connect: noop, start: noop, stop: noop, frequency: { setValueAtTime: noop, exponentialRampToValueAtTime: noop } }),
+        createGain: () => ({ connect: noop, gain: { setValueAtTime: noop, exponentialRampToValueAtTime: noop } }),
+        destination: {}
+      };
+    }
+  };
+  sandbox.window = sandbox;
+  sandbox.self = sandbox;
+  vm.createContext(sandbox);
+
+  const patched = gameJs.replace(
+    /\n\s*requestAnimationFrame\(gameLoop\);\s*$/,
+    `\nwindow.__pipeTest = {
+      samplePipes: () => {
+        selectedMode = "classic";
+        selectedLevel = "hard";
+        startGame();
+        pipes = [];
+        for (let i = 0; i < 40; i++) addPipe();
+        return { H, groundY, birdY: bird.y, pipes: pipes.map(p => ({ gapY: p.gapY, gap: p.gap })) };
+      }
+    };\n`
+  );
+  vm.runInContext(rogueCoreCode, sandbox, { filename: "roguelike-core.js" });
+  vm.runInContext(patched, sandbox, { filename: "game.js" });
+
+  const res = sandbox.__pipeTest.samplePipes();
+  assert.ok(res.H > 850, `Expected tall mobile H > 850 (got ${res.H})`);
+  assert.ok(
+    Math.abs((res.pipes[0].gapY + res.pipes[0].gap / 2) - res.birdY) <= 120,
+    "First pipe gap center must stay within 120px of bird.y"
+  );
+
+  let minGapY = Infinity;
+  let maxGapY = -Infinity;
+  for (let i = 0; i < res.pipes.length; i++) {
+    minGapY = Math.min(minGapY, res.pipes[i].gapY);
+    maxGapY = Math.max(maxGapY, res.pipes[i].gapY);
+    if (i > 0) {
+      const dy = Math.abs(res.pipes[i].gapY - res.pipes[i - 1].gapY);
+      assert.ok(dy <= 175, `Step ${i - 1}->${i} deltaY (${dy.toFixed(1)}px) must be <= 175px`);
+    }
+  }
+  assert.ok(maxGapY - minGapY <= 300, `Overall vertical pipe span (${(maxGapY - minGapY).toFixed(1)}px) must be <= 300px`);
+});
+
+test("test_hidden_lobby_bird_icon_unlocks_all_skins_silently", () => {
+  const gameJs = fs.readFileSync(path.join(ROOT_DIR, "game.js"), "utf8");
+  const rogueCoreCode = fs.readFileSync(path.join(ROOT_DIR, "roguelike-core.js"), "utf8");
+  const noop = () => {};
+  const canvasListeners = {};
+  const ctxProxy = new Proxy({}, {
+    get(_t, p) {
+      if (p === "measureText") return () => ({ width: 40 });
+      if (p === "createLinearGradient" || p === "createRadialGradient") return () => ({ addColorStop: noop });
+      if (p === "canvas") return { width: 420, height: 700 };
+      return noop;
+    },
+    set() { return true; }
+  });
+  const canvas = {
+    width: 420, height: 700, style: {},
+    getContext: () => ctxProxy,
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 420, height: 700 }),
+    addEventListener: (ev, fn) => { canvasListeners[ev] = fn; }
+  };
+  const sandbox = {
+    console, Math, Date, JSON, Number, String, Boolean, Array, Object, Set, Map, RegExp, Error, TypeError, ReferenceError, parseInt, parseFloat, isNaN, isFinite,
+    setTimeout: () => 0, clearTimeout: noop, setInterval: () => 0, clearInterval: noop,
+    requestAnimationFrame: () => 0, cancelAnimationFrame: noop,
+    performance: { now: () => 1000 },
+    localStorage: { getItem: () => null, setItem: noop, removeItem: noop },
+    innerWidth: 390, innerHeight: 844, devicePixelRatio: 3,
+    navigator: { userAgent: "Mozilla/5.0 (Linux; Android 13; Mobile)", maxTouchPoints: 5 },
+    location: { protocol: "https:", hostname: "localhost" },
+    addEventListener: noop,
+    document: {
+      getElementById: () => canvas,
+      querySelector: () => null,
+      createElement: () => canvas,
+      addEventListener: noop,
+      hidden: false,
+      body: { style: {}, appendChild: noop },
+      documentElement: { style: {} }
+    },
+    AudioContext: function() {
+      return {
+        state: "suspended",
+        resume: () => Promise.resolve(),
+        createOscillator: () => ({ connect: noop, start: noop, stop: noop, frequency: { setValueAtTime: noop, exponentialRampToValueAtTime: noop } }),
+        createGain: () => ({ connect: noop, gain: { setValueAtTime: noop, exponentialRampToValueAtTime: noop } }),
+        destination: {}
+      };
+    }
+  };
+  sandbox.window = sandbox;
+  sandbox.self = sandbox;
+  vm.createContext(sandbox);
+
+  const patched = gameJs.replace(
+    /\n\s*requestAnimationFrame\(gameLoop\);\s*$/,
+    `\nwindow.__unlockTest = {
+      getInfo: () => ({
+        W, H, state,
+        ownedCount: ownedSkins.size,
+        totalCount: Object.keys(skins).length,
+        unlockBanner,
+        floatingCount: floatingTexts.length
+      })
+    };\n`
+  );
+  vm.runInContext(rogueCoreCode, sandbox, { filename: "roguelike-core.js" });
+  vm.runInContext(patched, sandbox, { filename: "game.js" });
+
+  const before = sandbox.__unlockTest.getInfo();
+  assert.equal(before.state, "menu");
+  assert.ok(before.ownedCount < before.totalCount, "Should start with fewer skins than total");
+
+  const panelX = Math.round(before.W / 2 - 210);
+  const clientX = (panelX + 210) * (420 / before.W);
+  const clientY = 524 * (700 / before.H);
+  canvasListeners.pointerdown({
+    pointerId: 1,
+    pointerType: "touch",
+    button: 0,
+    clientX,
+    clientY,
+    preventDefault: noop
+  });
+
+  const after = sandbox.__unlockTest.getInfo();
+  assert.equal(after.state, "menu", "Tapping lobby bird must remain silently on menu");
+  assert.equal(after.ownedCount, after.totalCount, "Tapping lobby bird must unlock all skins");
+  assert.equal(after.unlockBanner, null, "Hidden unlock must not show unlockBanner");
+  assert.equal(after.floatingCount, 0, "Hidden unlock must not spawn floatingTexts");
+});

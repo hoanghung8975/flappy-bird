@@ -1,7 +1,7 @@
 # Graph Report - flappy-bird  (2026-12-16)
 
 ## Corpus Check
-- 13 files · ~98,820 words
+- 13 files · ~99,877 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary

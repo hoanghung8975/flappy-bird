@@ -1,11 +1,11 @@
 # Graph Report - flappy-bird  (2026-12-16)
 
 ## Corpus Check
-- 16 files · ~105,226 words
+- 16 files · ~106,414 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 329 nodes · 730 edges · 24 communities (18 shown, 6 thin omitted)
+- 329 nodes · 731 edges · 24 communities (18 shown, 6 thin omitted)
 - Extraction: 86% EXTRACTED · 14% INFERRED · 0% AMBIGUOUS · INFERRED: 104 edges (avg confidence: 0.94)
 - Token cost: 0 input · 0 output
 
@@ -73,8 +73,8 @@ Cohesion: 0.12
 Nodes (37): addPipe(), applyRogueSurvival(), checkAchievementUnlocks(), clampBirdToPlayArea(), collectCoin(), createMeteor(), currentPipeSpeed(), devKillCurrentBoss() (+29 more)
 
 ### Community 2 - "draw"
-Cohesion: 0.08
-Nodes (35): Task 3: Isolate Map Mechanics to Classic Mode Only, draw(), drawAfterimages(), drawBackground(), drawBird(), drawBlackoutOverlay(), drawBonusTint(), drawBoss() (+27 more)
+Cohesion: 0.09
+Nodes (34): Task 3: Isolate Map Mechanics to Classic Mode Only, draw(), drawAfterimages(), drawBackground(), drawBird(), drawBlackoutOverlay(), drawBonusTint(), drawBoss() (+26 more)
 
 ### Community 3 - "Review Focus"
 Cohesion: 0.18
@@ -85,8 +85,8 @@ Cohesion: 0.15
 Nodes (27): Task 4: Fix Roguelike HUD Contrast, Input Guards, Pause Layout & Dead Code Cleanup, Task 3: Xem mô tả thẻ Combo Thần Thoại khi Draft (Hover PC + Nút bên cạnh Mobile), canFuseImmediately(), drawBonusUI(), drawBossHUD(), drawExitConfirmOverlay(), drawGameOver(), drawHUD() (+19 more)
 
 ### Community 5 - "drawBirdAt"
-Cohesion: 0.25
-Nodes (8): drawBirdAt(), drawBladeSovereign(), drawImmortalPhoenix(), drawPhoenixShowcaseCard(), drawPixelOverlord(), drawShopCard(), drawShowcaseCard(), drawSymbioteWeaver()
+Cohesion: 0.22
+Nodes (9): drawBirdAt(), drawBladeSovereign(), drawCyberPrime(), drawImmortalPhoenix(), drawPhoenixShowcaseCard(), drawPixelOverlord(), drawShopCard(), drawShowcaseCard() (+1 more)
 
 ### Community 6 - "loadBestScore"
 Cohesion: 0.22

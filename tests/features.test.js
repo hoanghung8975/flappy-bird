@@ -73,10 +73,13 @@ function createFeaturesSandbox() {
       drawShowcaseCard,
       drawBonusUI,
       emitSkinTrailParticle,
+      triggerSkinFlapSkill,
+      drawPlayerProjectiles,
       spawnPlayerAttack,
       updateActiveBonus,
       endBonus,
       collectCoin,
+      setTransformFlash: (val) => { transformFlash = val; },
       getState: () => ({
         state, selectedMode, selectedMap, bird, coins, floatingTexts,
         shieldInvuln, wallet, bonusPhase, activeBonusType,
@@ -184,16 +187,23 @@ test("test_transformers_dual_form_skin_cyberPrime", () => {
 
   for (const form of ["prime", "nemesis"]) {
     api.skinForms.cyberPrime = form;
+    api.setTransformFlash(0.8);
     api.drawBirdAt(150, 250, 1, 0, "cyberPrime");
+    api.setTransformFlash(0);
     api.drawShowcaseCard("cyberPrime", false);
     api.emitSkinTrailParticle(cp);
+    api.triggerSkinFlapSkill();
+    api.spawnPlayerAttack(false);
     api.spawnPlayerAttack(true);
+    api.drawPlayerProjectiles();
     const projs = api.getState().playerProjectiles;
     const latest = projs[projs.length - 1];
     assert.ok(latest, `cyberPrime (${form}) must fire Boss Raid projectile`);
     if (form === "nemesis") {
+      assert.equal(latest.style, "heavyFusionCannon", "Nemesis heavy attack must use heavyFusionCannon");
       assert.equal(latest.color1, "#a855f7", "Nemesis form must fire violet Dark Fusion projectile");
     } else {
+      assert.equal(latest.style, "heavyIonCannon", "Prime heavy attack must use heavyIonCannon");
       assert.equal(latest.color1, "#38bdf8", "Prime form must fire cyan Ion Cannon projectile");
     }
   }

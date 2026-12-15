@@ -2,6 +2,7 @@
   "0": "game.js",
   "1": "update",
   "2": "draw",
+  "3": "Review Focus",
   "4": "roundedRect",
   "5": "drawBirdAt",
   "6": "loadBestScore",
@@ -11,9 +12,15 @@
   "10": "startPortal",
   "11": "Flappy Bird HTML Page",
   "12": "Task 2: Wire `RogueCore` into `index.html` and `game.js`",
-  "13": "tapglide.test.js",
+  "13": "navigation.test.js",
   "14": "manifest.json",
   "15": "AGENTS.md",
   "16": "updatePortalPhase",
-  "17": "sw.js"
+  "17": "sw.js",
+  "18": "tapglide.test.js",
+  "19": "pwa.test.js",
+  "20": "ref_node_fs",
+  "21": "bossraid.test.js",
+  "22": "features.test.js",
+  "23": "maps.test.js"
 }

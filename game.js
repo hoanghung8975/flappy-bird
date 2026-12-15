@@ -644,10 +644,25 @@
         desc: "4 Kỷ Nguyên Pixel biến đổi theo thời gian",
         tier: 9,
         afterimage: "#8bac0f"
+      },
+      cyberPrime: {
+        name: "Thủ Lĩnh Cybertron",
+        price: 10000,
+        unlockScore: 0,
+        dualForm: true,
+        body1: "#dc2626",
+        body2: "#1d4ed8",
+        wing: "#94a3b8",
+        beak: "#38bdf8",
+        particle: "#38bdf8",
+        effect: "energon",
+        desc: "2 Dạng (Prime / Nemesis) — E / Chạm 2 ngón",
+        tier: 9,
+        afterimage: "#38bdf8"
       }
     };
 
-    const specialSkins = ["immortalPhoenix", "symbioteWeaver", "bladeSovereign", "pixelOverlord"];
+    const specialSkins = ["immortalPhoenix", "symbioteWeaver", "bladeSovereign", "pixelOverlord", "cyberPrime"];
 
     const skinOrder = [
       // Trang 1 (6)
@@ -663,8 +678,8 @@
       "chronosEternal", "genesisPrimordial",
       // 5 Skin Vĩnh Cửu Mới (2000 xu, tier: 8)
       "stormLeviathan", "eclipseReaper", "astralMecha", "sacredQilin", "celestialMaestro",
-      // Bệ Vinh Danh Độc Tôn & Thành Tựu (3 Skin Đặc Biệt 2 Dạng)
-      "immortalPhoenix", "symbioteWeaver", "bladeSovereign", "pixelOverlord"
+      // Bệ Vinh Danh Độc Tôn & Thành Tựu (Skin Đặc Biệt 2 Dạng)
+      "immortalPhoenix", "symbioteWeaver", "bladeSovereign", "pixelOverlord", "cyberPrime"
     ];
 
     const regularSkins = skinOrder.filter(id => !specialSkins.includes(id));
@@ -741,7 +756,8 @@
       immortalPhoenix: "solar",
       symbioteWeaver: "spider",
       bladeSovereign: "divine",
-      pixelOverlord: "8bit"
+      pixelOverlord: "8bit",
+      cyberPrime: "prime"
     };
 
     // Dạng biến hình của Phượng Hoàng Bất Tử ("solar" | "azure") - giữ tương thích ngược
@@ -763,6 +779,10 @@
       const savedPixel = localStorage.getItem("flappyPixelEra");
       if (PIXEL_ERAS.includes(savedPixel)) {
         skinForms.pixelOverlord = savedPixel;
+      }
+      const savedCyberPrime = localStorage.getItem("flappyCyberPrimeForm");
+      if (savedCyberPrime === "prime" || savedCyberPrime === "nemesis") {
+        skinForms.cyberPrime = savedCyberPrime;
       }
     } catch {
       // Mặc định.
@@ -802,6 +822,7 @@
         localStorage.setItem("flappySymbioteForm", skinForms.symbioteWeaver);
         localStorage.setItem("flappyBladeForm", skinForms.bladeSovereign);
         localStorage.setItem("flappyPixelEra", skinForms.pixelOverlord);
+        localStorage.setItem("flappyCyberPrimeForm", skinForms.cyberPrime);
       } catch {
         // Bỏ qua.
       }
@@ -1343,6 +1364,7 @@
     let nextBonusScore = BONUS_TRIGGER_SCORE;
     let bonusPhase = "none";          // "none" | "portal" | "active"
     let bonusTimer = 0;
+    let bonusCoinsEarned = 0;
     let bonusMaxDuration = BONUS_DURATION;
     let portalTimer = 0;
     let lastFormationIndex = -1;
@@ -1672,6 +1694,36 @@
             life: 24 + Math.random() * 12, maxLife: 36,
             color: pColors[i % pColors.length],
             kind: "pixel", size: 4
+          });
+        }
+      } else if (targetSkin === "cyberPrime") {
+        skinForms.cyberPrime = skinForms.cyberPrime === "prime" ? "nemesis" : "prime";
+        saveSkinForms();
+        screenShake = 8;
+        const isNemesis = skinForms.cyberPrime === "nemesis";
+        const c1 = isNemesis ? "#a855f7" : "#38bdf8";
+        const c2 = isNemesis ? "#ef4444" : "#dc2626";
+        transformFlash = 1.0;
+        transformFlashColor = c1;
+
+        particles.push({
+          x: fx, y: fy, vx: 0, vy: 0,
+          life: 20, maxLife: 20, color: c1, kind: "shockwave", size: 15
+        });
+        particles.push({
+          x: fx, y: fy, vx: 0, vy: 0,
+          life: 26, maxLife: 26, color: c2, kind: "shockwave", size: 25
+        });
+        for (let i = 0; i < 16; i++) {
+          const a = (i / 16) * Math.PI * 2;
+          const spd = 2.6 + Math.random() * 2.2;
+          particles.push({
+            x: fx, y: fy,
+            vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
+            life: 22 + Math.random() * 10, maxLife: 32,
+            color: i % 2 === 0 ? c1 : c2,
+            kind: i % 3 === 0 ? "bolt" : "spark",
+            size: i % 3 === 0 ? 6.5 : 3.5
           });
         }
       }
@@ -2359,6 +2411,7 @@
       nextBonusScore = BONUS_TRIGGER_SCORE;
       bonusPhase = "none";
       bonusTimer = 0;
+      bonusCoinsEarned = 0;
       bonusMaxDuration = BONUS_DURATION;
       portalTimer = 0;
       isJackpotPortal = false;
@@ -3593,8 +3646,11 @@
       const activeFrames = Math.max(80, duration - (startOffsetX > bird.x + 225 ? (220 / speed) : leadFrames) - 25);
       const travelDist = speed * activeFrames;
       const startX = startOffsetX;
-      const topY = 85;
-      const botY = groundY - 55;
+      const rawTopY = 85;
+      const rawBotY = groundY - 55;
+      const midBonusY = (rawTopY + rawBotY) / 2;
+      const topY = rawBotY - rawTopY > 330 ? Math.round(midBonusY - 165) : rawTopY;
+      const botY = rawBotY - rawTopY > 330 ? Math.round(midBonusY + 165) : rawBotY;
       const spanY = botY - topY;
 
       const pts = [];
@@ -3994,6 +4050,7 @@
         }
         suckedObjects = [];
         bonusPhase = "active";
+        bonusCoinsEarned = 0;
         bonusMaxDuration =
           activeBonusType === "jackpot" ? JACKPOT_DURATION :
           activeBonusType === "magnet" ? MAGNET_DURATION :
@@ -4043,6 +4100,9 @@
           });
         }
       }
+      if (bonusPhase === "active") {
+        bonusCoinsEarned += value;
+      }
       wallet += value;
       saveCollection();
       makeParticles(
@@ -4080,8 +4140,8 @@
 
       const pullRadius =
         activeBonusType === "jackpot" ? 250 :
-        activeBonusType === "magnet" ? 220 : 0;
-      const pullSpeed = activeBonusType === "jackpot" ? 9.2 : 7.8;
+        activeBonusType === "magnet" ? 220 : 68;
+      const pullSpeed = activeBonusType === "jackpot" ? 9.2 : (activeBonusType === "magnet" ? 7.8 : 5.5);
 
       for (const coin of coins) {
         if (coin.spawnProgress !== undefined && coin.spawnProgress < 1) {
@@ -4119,6 +4179,20 @@
       fishList = [];
       fishSpawnTimer = 420;
       fishWarnTimer = 0;
+      shieldInvuln = Math.max(shieldInvuln, 60);
+      if (bonusCoinsEarned > 0) {
+        spawnFirework();
+        floatingTexts.push({
+          x: bird.x + 20,
+          y: Math.max(95, bird.y - 26),
+          text: "🎉 BONUS +" + bonusCoinsEarned + " XU!",
+          color: "#fde047",
+          life: 55,
+          maxLife: 55,
+          vy: -1.1
+        });
+      }
+      bonusCoinsEarned = 0;
       makeParticles(bird.x, bird.y, "#ffd43b", "star", 16);
     }
 
@@ -4259,6 +4333,21 @@
             life: 18, maxLife: 18, color: Math.random() < 0.6 ? "#38bdf8" : "#f59e0b", kind: "pixel", size: 4.5
           });
           break;
+        case "energon": {
+          const isNemesis = skinForms.cyberPrime === "nemesis";
+          const eColor = isNemesis
+            ? (Math.random() < 0.55 ? "#a855f7" : "#ef4444")
+            : (Math.random() < 0.55 ? "#38bdf8" : "#60a5fa");
+          particles.push({
+            x: baseX - 10, y: baseY + (Math.random() - 0.5) * 8,
+            vx: -2.8 - Math.random() * 1.5, vy: (Math.random() - 0.5) * 1.3,
+            life: 18, maxLife: 18,
+            color: eColor,
+            kind: Math.random() < 0.35 ? "bolt" : "spark",
+            size: 3.8
+          });
+          break;
+        }
         case "sovereign": {
           const hue = (worldTime * 10 + Math.random() * 90) % 360;
           particles.push({
@@ -4924,6 +5013,12 @@
           color2 = "#00ffcc";
           size = isHeavy ? 26 : 12;
         }
+      } else if (equippedSkin === "cyberPrime") {
+        const isNemesis = skinForms.cyberPrime === "nemesis";
+        style = isHeavy ? "heavyNeonLaser" : "neonLaser";
+        color1 = isNemesis ? "#a855f7" : "#38bdf8";
+        color2 = isNemesis ? "#ef4444" : "#ffffff";
+        size = isHeavy ? 26 : 14;
       }
 
       playerProjectiles.push({
@@ -15537,6 +15632,102 @@
       }
     }
 
+    function drawCyberPrime(scale, rotation) {
+      const isNemesis = skinForms.cyberPrime === "nemesis";
+      const armorTop = isNemesis ? "#1e1b4b" : "#dc2626";
+      const armorBot = isNemesis ? "#581c87" : "#1d4ed8";
+      const metalTrim = isNemesis ? "#475569" : "#cbd5e1";
+      const visorCol = isNemesis ? "#ef4444" : "#38bdf8";
+      const crestCol = isNemesis ? "#6b21a8" : "#1e40af";
+      const coreCol = isNemesis ? "#a855f7" : "#38bdf8";
+      const wingFlap = Math.sin(worldTime * 0.42) * 3.5;
+
+      // Vầng sáng lõi Energon sau ngực
+      drawGlowSprite(coreCol, -2, 0, 22, 0.25);
+
+      // Cặp ống xả / cánh phản lực sau lưng
+      ctx.fillStyle = metalTrim;
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(-20, -10, 8, 5, 2);
+      ctx.roundRect(-22, -2, 10, 5, 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Thân giáp cơ khí trên (Prime đỏ / Nemesis đen-tím)
+      ctx.fillStyle = armorTop;
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-16, -2);
+      ctx.lineTo(-10, -14);
+      ctx.lineTo(10, -14);
+      ctx.lineTo(18, -3);
+      ctx.lineTo(16, 4);
+      ctx.lineTo(-16, 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Thân dưới xanh dương / tím sẫm
+      ctx.fillStyle = armorBot;
+      ctx.beginPath();
+      ctx.moveTo(-16, 3);
+      ctx.lineTo(16, 3);
+      ctx.lineTo(13, 14);
+      ctx.lineTo(-11, 14);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Khe lõi Matrix giữa ngực phát sáng
+      ctx.fillStyle = coreCol;
+      ctx.fillRect(0, -1, 10, 4);
+
+      // Mũ giáp & cặp ăng-ten Cybertron
+      ctx.fillStyle = crestCol;
+      ctx.beginPath();
+      ctx.moveTo(2, -14);
+      ctx.lineTo(-3, -22);
+      ctx.lineTo(5, -18);
+      ctx.lineTo(12, -14);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Kính chắn Energon & mỏ kim loại
+      ctx.fillStyle = metalTrim;
+      ctx.fillRect(7, -8, 10, 9);
+      ctx.fillStyle = visorCol;
+      ctx.fillRect(9, -6, 8, 4);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(11, -5, 4, 1.5);
+
+      ctx.fillStyle = metalTrim;
+      ctx.beginPath();
+      ctx.moveTo(16, -2);
+      ctx.lineTo(24, 1);
+      ctx.lineTo(16, 5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Cánh cơ khí khớp nối
+      ctx.fillStyle = metalTrim;
+      ctx.beginPath();
+      ctx.moveTo(-12, -1);
+      ctx.lineTo(-26, -8 + wingFlap);
+      ctx.lineTo(-19, 6 + wingFlap * 0.6);
+      ctx.lineTo(-4, 5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = coreCol;
+      ctx.fillRect(-16, 1 + wingFlap * 0.4, 9, 2.5);
+    }
+
     function drawBirdAt(x, y, scale = 1, rotation = 0, skinId = equippedSkin) {
       const skin = skins[skinId];
 
@@ -15563,6 +15754,11 @@
       }
       if (skinId === "pixelOverlord") {
         drawPixelOverlord(scale, rotation);
+        ctx.restore();
+        return;
+      }
+      if (skinId === "cyberPrime") {
+        drawCyberPrime(scale, rotation);
         ctx.restore();
         return;
       }
@@ -18925,13 +19121,7 @@
           ctx.fillText("⏳ SLOW-MO", W / 2, 134);
         }
         if ((mapMech || selectedMode === "tapGlide") && selectedMap === "metroStreet") {
-          ctx.textAlign = "center";
-          ctx.font = "bold 12.5px Arial";
-          const signalLabel = streetLightPhase === "green"
-            ? (selectedMode === "tapGlide" ? "🟢 ĐÈN XANH (x2 XU)" : "🟢 ĐÈN XANH (+2 ĐIỂM)")
-            : (streetLightPhase === "yellow" ? "🟡 SẮP ĐỔI ĐÈN..." : "🔴 ĐÈN ĐỎ (CHẬM NHỊP)");
-          ctx.fillStyle = streetLightPhase === "green" ? "#4ade80" : (streetLightPhase === "yellow" ? "#facc15" : "#f87171");
-          ctx.fillText(signalLabel, W / 2, 134);
+          drawStreetLightWidget();
         }
 
         if (selectedMode === "roguelike") {
@@ -19130,49 +19320,116 @@
       ctx.fillRect(0, 0, W, H);
     }
 
+    function drawStreetLightWidget() {
+      const w = 166;
+      const h = 34;
+      const x = Math.round(W / 2 - w / 2);
+      const y = 122;
+
+      ctx.save();
+      ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+      roundedRect(x, y, w, h, 10);
+      ctx.fill();
+      ctx.strokeStyle = "#475569";
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      const lamps = [
+        { key: "red", color: "#ef4444", dx: 18 },
+        { key: "yellow", color: "#facc15", dx: 36 },
+        { key: "green", color: "#22c55e", dx: 54 }
+      ];
+      const ly = y + 14;
+      for (const lamp of lamps) {
+        const isOn = streetLightPhase === lamp.key;
+        const pulse = (lamp.key === "yellow" && isOn) ? (0.45 + 0.55 * Math.abs(Math.sin(worldTime * 0.28))) : 1;
+        ctx.fillStyle = isOn ? lamp.color : "#1e293b";
+        ctx.globalAlpha = isOn ? pulse : 0.85;
+        ctx.beginPath();
+        ctx.arc(x + lamp.dx, ly, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1.0;
+        if (isOn) {
+          drawGlowSprite(lamp.color, x + lamp.dx, ly, 13, 0.52 * pulse);
+        }
+      }
+
+      const label = streetLightPhase === "green"
+        ? (selectedMode === "tapGlide" ? "x2 XU" : "+2 ĐIỂM")
+        : (streetLightPhase === "yellow" ? "ĐỔI ĐÈN" : "CHẬM NHỊP");
+      ctx.fillStyle = streetLightPhase === "green" ? "#4ade80" : (streetLightPhase === "yellow" ? "#facc15" : "#fca5a5");
+      ctx.font = "bold 11.5px Arial";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(label, x + 114, ly + 1);
+
+      const maxDur = streetLightPhase === "green" ? 420 : (streetLightPhase === "yellow" ? 72 : 330);
+      const progress = Math.max(0, Math.min(1, streetLightTimer / maxDur));
+      const barW = w - 16;
+      const barX = x + 8;
+      const barY = y + h - 7;
+      ctx.fillStyle = "rgba(30, 41, 59, 0.9)";
+      roundedRect(barX, barY, barW, 3, 1.5);
+      ctx.fill();
+      ctx.fillStyle = streetLightPhase === "green" ? "#22c55e" : (streetLightPhase === "yellow" ? "#facc15" : "#ef4444");
+      roundedRect(barX, barY, barW * progress, 3, 1.5);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
     function drawBonusUI() {
       const bonusElapsed = bonusMaxDuration - bonusTimer;
       const fadeIn = Math.min(1, Math.max(0, (bonusElapsed - 10) / 16));
       if (fadeIn <= 0) return;
 
       const info = portalTierInfo[activeBonusType];
+      const pillW = 224;
+      const pillH = 46;
+      const pillX = Math.round(W / 2 - pillW / 2);
+      const pillY = 122;
 
       ctx.save();
       ctx.globalAlpha = fadeIn;
 
-      ctx.fillStyle = "rgba(15, 20, 32, 0.82)";
-      roundedRect(W / 2 - 125, 125, 250, 78, 12);
+      ctx.fillStyle = "rgba(15, 20, 32, 0.86)";
+      roundedRect(pillX, pillY, pillW, pillH, 12);
       ctx.fill();
 
       ctx.strokeStyle = info.color;
-      ctx.lineWidth = 2.2;
-      roundedRect(W / 2 - 125, 125, 250, 78, 12);
+      ctx.lineWidth = 2;
+      roundedRect(pillX, pillY, pillW, pillH, 12);
       ctx.stroke();
 
-      ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-
+      ctx.textAlign = "left";
       ctx.fillStyle = info.color;
-      ctx.font = "bold 16px Arial";
-      ctx.fillText(info.title, W / 2, 148);
+      ctx.font = "bold 12px Arial";
+      ctx.fillText(info.title, pillX + 12, pillY + 17);
 
       const seconds = Math.ceil(Math.max(0, bonusTimer) / 60);
-      ctx.fillStyle = "#fff";
-      ctx.font = "bold 24px Arial";
-      ctx.fillText(seconds + "s", W / 2, 176);
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 14px Arial";
+      ctx.fillText(seconds + "s", pillX + pillW - 56, pillY + 17);
 
-      const barW = 206;
-      const barH = 6;
-      const barX = W / 2 - barW / 2;
-      const barY = 192;
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#fde047";
+      ctx.font = "bold 12.5px Arial";
+      ctx.fillText("+" + bonusCoinsEarned + "★", pillX + pillW - 10, pillY + 17);
+
+      const barW = pillW - 20;
+      const barH = 4;
+      const barX = pillX + 10;
+      const barY = pillY + pillH - 10;
       const progress = Math.max(0, bonusTimer / bonusMaxDuration);
 
-      ctx.fillStyle = "rgba(0,0,0,0.5)";
-      roundedRect(barX, barY, barW, barH, 3);
+      ctx.fillStyle = "rgba(0, 0, 0, 0.5)";
+      roundedRect(barX, barY, barW, barH, 2);
       ctx.fill();
 
       ctx.fillStyle = info.color;
-      roundedRect(barX, barY, barW * progress, barH, 3);
+      roundedRect(barX, barY, barW * progress, barH, 2);
       ctx.fill();
 
       ctx.restore();
@@ -19389,6 +19646,15 @@
           bgC1 = "#09090b"; bgC2 = "#18181b";
           borderC = "#00ffcc"; btn1C = "#06b6d4";
         }
+      } else if (id === "cyberPrime") {
+        const isNemesis = (skinForms.cyberPrime === "nemesis");
+        tagTitle = "★ CHIẾN BINH CYBERTRON ★";
+        formSub = isNemesis ? "Dạng 2: Hắc Đế Energon (Nemesis)" : "Dạng 1: Thủ Lĩnh Ánh Sáng (Prime)";
+        subDesc1 = isNemesis ? "Giáp Titan Tím Đen • Đại Bác Fusion" : "Mũ Ăng-ten Crôm • Pháo Ion Energon";
+        bgC1 = isNemesis ? "#1e1b4b" : "#7f1d1d";
+        bgC2 = isNemesis ? "#3b0764" : "#1e3a8a";
+        borderC = isNemesis ? "#a855f7" : "#38bdf8";
+        btn1C = isNemesis ? "#7e22ce" : "#0284c7";
       }
 
       const cardW = isPC ? 500 : 352;
@@ -20199,7 +20465,7 @@
           accent: "#4ade80",
           bullets: [
             "• Ống nước xanh chuẩn gốc, nhịp bay cân bằng.",
-            "• Ăn xu vàng trên đường bay để mở khóa 38 Skin.",
+            "• Ăn xu vàng trên đường bay để mở khóa " + skinOrder.length + " Skin.",
             "• Chạm mốc 20, 40... điểm mở Cổng Thưởng 3 tầng (mốc 100 mở Jackpot x3)."
           ]
         },

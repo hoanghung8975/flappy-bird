@@ -1,8 +1,8 @@
 {
   "game.js": {
-    "mtime": 1797363590.6295502,
-    "seen": 1797363620.330635,
-    "ast_hash": "f0d73e81fd47660cb78a5623f8e0664a",
+    "mtime": 1797365533.8576858,
+    "seen": 1797365554.6259263,
+    "ast_hash": "a23dbb704f4e3dac82047608aaf71b27",
     "semantic_hash": ""
   },
   "styles.css": {
@@ -24,9 +24,9 @@
     "semantic_hash": ""
   },
   "tests/roguelike.test.js": {
-    "mtime": 1797362032.8287034,
-    "seen": 1797362065.872923,
-    "ast_hash": "af9364d45b92bd63305c3cbe74bbe7ac",
+    "mtime": 1797365462.8373513,
+    "seen": 1797365554.6259463,
+    "ast_hash": "43a9aa6cbfae7bdbce8d8cc28c0f248d",
     "semantic_hash": ""
   },
   "docs/superpowers/plans/2026-12-16-roguelike-streamline.md": {

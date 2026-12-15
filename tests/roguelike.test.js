@@ -454,3 +454,141 @@ test("test_roguelike_balanced_draft_rates", () => {
   assert.ok(f1Share < 0.08, `Floor 1 Legendary share (${(f1Share * 100).toFixed(1)}%) should be < 8%`);
   assert.ok(f5Share < 0.22, `Floor 5 Legendary share (${(f5Share * 100).toFixed(1)}%) should be < 22%`);
 });
+
+function createGameSandbox() {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const vm = require("node:vm");
+  const noop = () => {};
+  const ctxProxy = new Proxy({}, {
+    get(_t, p) {
+      if (p === "measureText") return () => ({ width: 40 });
+      if (p === "createLinearGradient" || p === "createRadialGradient") return () => ({ addColorStop: noop });
+      if (p === "canvas") return { width: 420, height: 700 };
+      return noop;
+    },
+    set() { return true; }
+  });
+  const canvas = {
+    width: 420, height: 700, style: {},
+    getContext: () => ctxProxy,
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 420, height: 700 }),
+    addEventListener: noop
+  };
+  const sandbox = {
+    console, Math, Date, JSON, Number, String, Boolean, Array, Object, Set, Map, RegExp, Error, TypeError, ReferenceError, parseInt, parseFloat, isNaN, isFinite,
+    setTimeout: () => 0, clearTimeout: noop, setInterval: () => 0, clearInterval: noop,
+    requestAnimationFrame: () => 0, cancelAnimationFrame: noop,
+    performance: { now: () => 1000 },
+    localStorage: { getItem: () => null, setItem: noop, removeItem: noop },
+    innerWidth: 390, innerHeight: 844, devicePixelRatio: 3,
+    navigator: { userAgent: "Mozilla/5.0 (Linux; Android 13; Mobile)", maxTouchPoints: 5 },
+    location: { protocol: "https:", hostname: "localhost" },
+    addEventListener: noop,
+    document: {
+      getElementById: () => canvas,
+      querySelector: () => null,
+      createElement: () => canvas,
+      addEventListener: noop,
+      hidden: false,
+      body: { style: {}, appendChild: noop },
+      documentElement: { style: {} }
+    },
+    AudioContext: function() {
+      return {
+        state: "suspended",
+        resume: () => Promise.resolve(),
+        createOscillator: () => ({ connect: noop, start: noop, stop: noop, frequency: { setValueAtTime: noop, exponentialRampToValueAtTime: noop } }),
+        createGain: () => ({ connect: noop, gain: { setValueAtTime: noop, exponentialRampToValueAtTime: noop } }),
+        destination: {}
+      };
+    }
+  };
+  sandbox.window = sandbox;
+  sandbox.self = sandbox;
+  vm.createContext(sandbox);
+
+  const rootDir = path.join(__dirname, "..");
+  const coreCode = fs.readFileSync(path.join(rootDir, "roguelike-core.js"), "utf8");
+  const gameCode = fs.readFileSync(path.join(rootDir, "game.js"), "utf8");
+  const patchedGame = gameCode.replace(
+    /\n\s*requestAnimationFrame\(gameLoop\);\s*$/,
+    `\nwindow.__rogueTest = {
+      startGame,
+      update,
+      draw,
+      pickRogueCard,
+      launchFromReady,
+      getState: () => ({
+        state,
+        selectedMode,
+        rogueWaitingResume: typeof rogueWaitingResume !== "undefined" ? rogueWaitingResume : undefined,
+        velocity: bird.velocity,
+        shieldInvuln
+      }),
+      setupDraft: () => {
+        selectedMode = "roguelike";
+        startGame();
+        state = "rogueDraft";
+        rogueDraftCards = [RogueCore.ROGUE_CARDS.midasTouch];
+      },
+      setupVfxScene: () => {
+        selectedMode = "roguelike";
+        startGame();
+        state = "playing";
+        rogueHasShield = true;
+        roguePhaseTimer = 60;
+        rogueGoldRushTimer = 60;
+        rogueStacks = { sawbladeOrbit: 2, mirrorClone: 1 };
+        rogueGhostOrbs.push({ x: 110, y: 260, vx: -1, life: 20, maxLife: 40, radius: 7 });
+        rogueThrownBlades.push({ x: 160, y: 260, vx: 12, radius: 10, rot: 0.4 });
+        particles.push({ x: 120, y: 250, vx: 1, vy: -1, life: 15, maxLife: 20, color: "#fde047", kind: "star", size: 4 });
+        particles.push({ x: 120, y: 250, vx: 0, vy: 0, life: 12, maxLife: 24, color: "#38bdf8", kind: "shockwave", size: 22 });
+      }
+    };\n`
+  );
+  vm.runInContext(coreCode, sandbox, { filename: "roguelike-core.js" });
+  vm.runInContext(patchedGame, sandbox, { filename: "game.js" });
+  return sandbox;
+}
+
+test("test_roguelike_post_draft_waits_for_tap_to_resume", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const js = fs.readFileSync(path.join(__dirname, "..", "game.js"), "utf8");
+
+  assert.ok(js.includes("let rogueWaitingResume = false;"), "game.js must declare rogueWaitingResume");
+
+  const sandbox = createGameSandbox();
+  sandbox.__rogueTest.setupDraft();
+  sandbox.__rogueTest.pickRogueCard(0);
+
+  const afterPick = sandbox.__rogueTest.getState();
+  assert.equal(afterPick.state, "ready", "pickRogueCard must enter ready state so mobile players can tap again before falling");
+  assert.equal(afterPick.rogueWaitingResume, true, "pickRogueCard must set rogueWaitingResume = true");
+  assert.equal(afterPick.velocity, 0, "Bird velocity must be reset to 0 while waiting to resume");
+
+  sandbox.__rogueTest.update(1);
+  sandbox.__rogueTest.draw();
+  assert.equal(sandbox.__rogueTest.getState().velocity, 0, "Bird must stay hovering without falling before tap");
+
+  sandbox.__rogueTest.launchFromReady(true);
+  const afterTap = sandbox.__rogueTest.getState();
+  assert.equal(afterTap.state, "playing", "Next tap must resume playing state");
+  assert.equal(afterTap.rogueWaitingResume, false, "launchFromReady must clear rogueWaitingResume");
+  assert.ok(afterTap.velocity < 0, "Resuming tap must flap upwards");
+});
+
+test("test_roguelike_steam_vfx_glow_sprites_and_additive_blending", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const js = fs.readFileSync(path.join(__dirname, "..", "game.js"), "utf8");
+
+  assert.ok(js.includes("function getGlowSprite("), "game.js must define pre-baked offscreen glow sprite helper getGlowSprite");
+  assert.ok(js.includes("function drawGlowSprite("), "game.js must define drawGlowSprite helper");
+  assert.ok(js.includes('globalCompositeOperation = "lighter"'), "Roguelike VFX must use additive blending ('lighter') for Steam-grade bloom");
+
+  const sandbox = createGameSandbox();
+  sandbox.__rogueTest.setupVfxScene();
+  sandbox.__rogueTest.draw();
+});

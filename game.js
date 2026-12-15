@@ -1030,6 +1030,8 @@
     let rogueDraftCards = [];     // 3 thẻ đang bày để chọn khi state === "rogueDraft"
     let rogueInputLock = 0;       // Khóa click nhầm lúc mới mở bảng thẻ
     let rogueRestartLock = 0;     // Khóa phím R ngắn sau khi chọn thẻ
+    let rogueWaitingResume = false; // Đợi người chơi chạm thêm lần nữa sau khi chọn thẻ
+    let rogueResumeBaseY = 310;
     let rogueHoverCardIndex = -1; // Thẻ đang hover trên PC trong rogueDraft
     let roguePreviewMythicId = null; // Thẻ Mythic đang mở xem trước trên Mobile
     let rogueDraftInfoBounds = []; // Vùng bấm nút xem trước Combo cạnh thẻ (Mobile)
@@ -2384,6 +2386,7 @@
       rogueDraftCards = [];
       rogueInputLock = 0;
       rogueRestartLock = 0;
+      rogueWaitingResume = false;
       rogueHoverCardIndex = -1;
       roguePreviewMythicId = null;
       rogueDraftInfoBounds = [];
@@ -2482,6 +2485,11 @@
 
     function launchFromReady(isHolding = false) {
       if (state !== "ready") return;
+      if (rogueWaitingResume) {
+        rogueWaitingResume = false;
+        shieldInvuln = Math.max(shieldInvuln, 55);
+        rogueRestartLock = 30;
+      }
       state = "playing";
       if (selectedMode === "tapGlide" && isHolding) {
         isHoldingInput = true;
@@ -2558,6 +2566,7 @@
       rogueFreezeHazardTimer = 0;
       rogueThrownBlades = [];
       roguePhoenixReviveFloors = 0;
+      rogueWaitingResume = false;
       state = "menu";
       bird.x = W <= 500 ? 105 : Math.round(W * 0.22);
       bird.y = Math.round(groundY * 0.48);
@@ -2886,6 +2895,10 @@
       if (state === "ready") {
         if (hitTest(x, y, homeButton)) {
           goHome();
+          return;
+        }
+        if (rogueWaitingResume && hitTest(x, y, restartButton)) {
+          startGame(true);
           return;
         }
         launchFromReady(true);
@@ -3378,6 +3391,87 @@
         lastX = px;
       }
       spawnDistance = Math.max(0, (W + 25) - lastX);
+    }
+
+    const VFX_GLOW_CACHE = Object.create(null);
+
+    function getGlowSprite(color) {
+      if (VFX_GLOW_CACHE[color]) return VFX_GLOW_CACHE[color];
+      if (typeof document === "undefined" || typeof document.createElement !== "function") return null;
+      try {
+        const size = 64;
+        const c = document.createElement("canvas");
+        c.width = size;
+        c.height = size;
+        const gctx = c.getContext && c.getContext("2d");
+        if (!gctx || typeof gctx.createRadialGradient !== "function") return null;
+        const half = size / 2;
+        const grad = gctx.createRadialGradient(half, half, 0, half, half, half);
+        grad.addColorStop(0, "#ffffff");
+        grad.addColorStop(0.28, color);
+        grad.addColorStop(1, "rgba(0, 0, 0, 0)");
+        gctx.fillStyle = grad;
+        gctx.fillRect(0, 0, size, size);
+        VFX_GLOW_CACHE[color] = c;
+        return c;
+      } catch {
+        return null;
+      }
+    }
+
+    function drawGlowSprite(color, x, y, radius, alpha = 0.45) {
+      if (alpha <= 0 || radius <= 0) return;
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+      const sprite = getGlowSprite(color);
+      if (sprite && typeof ctx.drawImage === "function") {
+        ctx.drawImage(sprite, x - radius, y - radius, radius * 2, radius * 2);
+      } else {
+        const grad = ctx.createRadialGradient(x, y, 0, x, y, radius);
+        grad.addColorStop(0, "#ffffff");
+        grad.addColorStop(0.3, color);
+        grad.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function drawEnergyShuriken(x, y, radius, rot, color) {
+      drawGlowSprite(color, x, y, radius * 1.65, 0.35);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rot);
+      ctx.globalCompositeOperation = "lighter";
+      ctx.globalAlpha = 0.86;
+
+      const grad = ctx.createRadialGradient(0, 0, 1, 0, 0, radius);
+      grad.addColorStop(0, "#ffffff");
+      grad.addColorStop(0.55, color);
+      grad.addColorStop(1, "rgba(14, 165, 233, 0.25)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      for (let i = 0; i < 4; i++) {
+        const a = (i * Math.PI) / 2;
+        const tipX = Math.cos(a) * radius;
+        const tipY = Math.sin(a) * radius;
+        const midX = Math.cos(a + 0.55) * (radius * 0.42);
+        const midY = Math.sin(a + 0.55) * (radius * 0.42);
+        const innerX = Math.cos(a + 1.1) * (radius * 0.28);
+        const innerY = Math.sin(a + 1.1) * (radius * 0.28);
+        if (i === 0) ctx.moveTo(tipX, tipY);
+        else ctx.lineTo(tipX, tipY);
+        ctx.quadraticCurveTo(midX, midY, innerX, innerY);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "#e0f2fe";
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.restore();
     }
 
     function makeParticles(x, y, color, kind, count = 8) {
@@ -10822,9 +10916,12 @@
       }
 
       if (state === "ready") {
-        bird.y = 310 + Math.sin(worldTime * 0.08) * 7;
+        const readyBaseY = rogueWaitingResume ? rogueResumeBaseY : 310;
+        bird.y = readyBaseY + Math.sin(worldTime * 0.08) * 7;
         bird.rotation = 0;
-        groundOffset = (groundOffset + 1.2 * dt) % 48;
+        if (!rogueWaitingResume) {
+          groundOffset = (groundOffset + 1.2 * dt) % 48;
+        }
         return;
       }
 
@@ -16892,15 +16989,34 @@
         ctx.restore();
       }
       if (state === "playing" && selectedMode === "roguelike" && rogueHasShield) {
+        const shieldR = bird.radius * bScale + 10 + Math.sin(worldTime * 0.1) * 1.5;
+        drawGlowSprite("#38bdf8", bird.x - 2, bird.y, shieldR + 10, 0.24);
         ctx.save();
-        ctx.strokeStyle = "#38bdf8";
-        ctx.lineWidth = 2.4;
+        ctx.globalCompositeOperation = "lighter";
+        ctx.lineCap = "round";
+        const rotA = worldTime * 0.04;
+        // Hai cung năng lượng xoay ngược chiều, chừa khe trước mũi để giữ tầm nhìn rõ
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.65)";
+        ctx.lineWidth = 2.0;
         ctx.beginPath();
-        ctx.arc(bird.x, bird.y, bird.radius * bScale + 9 + Math.sin(worldTime * 0.1) * 2, 0, Math.PI * 2);
+        ctx.arc(bird.x, bird.y, shieldR, 0.35 + rotA, Math.PI * 1.65 + rotA);
+        ctx.stroke();
+
+        ctx.strokeStyle = "rgba(224, 242, 254, 0.55)";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(bird.x, bird.y, shieldR - 3, Math.PI * 0.4 - rotA, Math.PI * 1.6 - rotA);
         ctx.stroke();
         ctx.restore();
       }
       if (state === "playing" && selectedMode === "roguelike" && roguePhaseTimer > 0) {
+        drawGlowSprite("#a855f7", bird.x - 6, bird.y, bird.radius * bScale + 14, 0.28);
+        for (let g = 3; g >= 1; g--) {
+          ctx.save();
+          ctx.globalAlpha = 0.16 - g * 0.035;
+          drawBirdAt(bird.x - g * 10, bird.y, bScale * 0.94, bird.rotation, equippedSkin);
+          ctx.restore();
+        }
         ctx.save();
         ctx.globalAlpha = 0.48;
       }
@@ -16908,12 +17024,12 @@
       if (state === "playing" && selectedMode === "roguelike" && roguePhaseTimer > 0) {
         ctx.restore();
 
-        // Chỉ báo Xuyên Không trên đầu chim
+        // Chỉ báo Xuyên Không gọn trên đầu chim
         const isExpiring = roguePhaseTimer < 36;
         ctx.save();
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.font = "bold 11px Arial";
+        ctx.font = "bold 10.5px Arial";
         ctx.lineWidth = 2.5;
         ctx.strokeStyle = "#0f172a";
         const textY = bird.y - bird.radius - 20;
@@ -16922,58 +17038,49 @@
         ctx.fillStyle = isExpiring ? "#fb7185" : "#e9d5ff";
         ctx.fillText(textStr, bird.x, textY);
 
-        // Thanh tiến độ mini 36x4px
         const barW = 36;
         const barH = 4;
         const barX = bird.x - barW / 2;
         const barY = bird.y - bird.radius - 12;
-        ctx.fillStyle = "rgba(15, 23, 42, 0.75)";
-        ctx.fillRect(barX, barY, barW, barH);
+        ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
+        roundedRect(barX, barY, barW, barH, 2);
+        ctx.fill();
 
         const fillW = Math.max(0, Math.min(barW, barW * (roguePhaseTimer / Math.max(1, roguePhaseMaxTimer))));
         if (fillW > 0) {
           ctx.fillStyle = isExpiring
             ? (Math.floor(worldTime * 0.5) % 2 === 0 ? "#f43f5e" : "#ffffff")
             : "#c084fc";
-          ctx.fillRect(barX, barY, fillW, barH);
+          roundedRect(barX, barY, fillW, barH, 2);
+          ctx.fill();
         }
         ctx.restore();
       }
 
-      // Luân Đao Hộ Thể xoay quanh chim
+      // Luân Đao Hộ Thể năng lượng + vệt quỹ đạo sáng (không che tầm nhìn)
       if (state === "playing" && selectedMode === "roguelike" && getRogueLv("sawbladeOrbit") > 0) {
         const bladeCount = getRogueLv("sawbladeOrbit") >= 2 ? 2 : 1;
         const orbitRadius = getRogueLv("mythicBladeStorm") > 0 ? 51 : 34;
         for (let b = 0; b < bladeCount; b++) {
           const angle = worldTime * 0.1 + b * Math.PI;
+          ctx.save();
+          ctx.globalCompositeOperation = "lighter";
+          ctx.lineCap = "round";
+          for (let seg = 0; seg < 6; seg++) {
+            const a1 = angle - (seg + 1) * 0.14;
+            const a2 = angle - seg * 0.14;
+            const fade = (1 - seg / 6) * 0.36;
+            ctx.strokeStyle = "rgba(56, 189, 248, " + fade.toFixed(3) + ")";
+            ctx.lineWidth = (1 - seg / 6) * 4.5 + 1;
+            ctx.beginPath();
+            ctx.arc(bird.x, bird.y, orbitRadius, a1, a2);
+            ctx.stroke();
+          }
+          ctx.restore();
+
           const bx = bird.x + Math.cos(angle) * orbitRadius;
           const by = bird.y + Math.sin(angle) * orbitRadius;
-          ctx.save();
-          ctx.translate(bx, by);
-          ctx.rotate(worldTime * 0.25);
-          const bladeR = 9;
-          const teeth = 8;
-          ctx.fillStyle = "#38bdf8";
-          ctx.strokeStyle = "#ffffff";
-          ctx.lineWidth = 1.5;
-          ctx.beginPath();
-          for (let t = 0; t < teeth; t++) {
-            const a1 = (t / teeth) * Math.PI * 2;
-            const a2 = ((t + 0.5) / teeth) * Math.PI * 2;
-            const r1 = bladeR;
-            const r2 = bladeR - 3.5;
-            if (t === 0) ctx.moveTo(Math.cos(a1) * r1, Math.sin(a1) * r1);
-            else ctx.lineTo(Math.cos(a1) * r1, Math.sin(a1) * r1);
-            ctx.lineTo(Math.cos(a2) * r2, Math.sin(a2) * r2);
-          }
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
-          ctx.fillStyle = "#0284c7";
-          ctx.beginPath();
-          ctx.arc(0, 0, 2.5, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
+          drawEnergyShuriken(bx, by, 9, worldTime * 0.25, "#38bdf8");
         }
       }
 
@@ -16998,18 +17105,29 @@
         ctx.restore();
       }
 
-      // Hào quang Cơn Lốc Hoàng Kim (mythicGoldstorm)
+      // Hào quang Cơn Lốc Hoàng Kim (mythicGoldstorm) — vệt tốc độ kéo về sau, mở rộng tầm nhìn phía trước
       if (state === "playing" && selectedMode === "roguelike" && rogueGoldRushTimer > 0) {
+        drawGlowSprite("#fde047", bird.x - 8, bird.y, bird.radius * bScale + 18, 0.34);
         ctx.save();
-        ctx.strokeStyle = "#fde047";
-        ctx.lineWidth = 3.0;
+        ctx.globalCompositeOperation = "lighter";
+        ctx.lineCap = "round";
+        for (let r = -1; r <= 1; r++) {
+          const ry = bird.y + r * 8 + Math.sin(worldTime * 0.3 + r) * 2.5;
+          const rLen = 44 - Math.abs(r) * 10;
+          const rGrad = ctx.createLinearGradient(bird.x - rLen, ry, bird.x - 4, ry);
+          rGrad.addColorStop(0, "rgba(253, 224, 71, 0)");
+          rGrad.addColorStop(1, r === 0 ? "rgba(255, 255, 255, 0.65)" : "rgba(253, 224, 71, 0.48)");
+          ctx.strokeStyle = rGrad;
+          ctx.lineWidth = r === 0 ? 3.2 : 2.0;
+          ctx.beginPath();
+          ctx.moveTo(bird.x - rLen, ry);
+          ctx.lineTo(bird.x - 4, ry);
+          ctx.stroke();
+        }
+        ctx.strokeStyle = "rgba(253, 224, 71, 0.45)";
+        ctx.lineWidth = 1.6;
         ctx.beginPath();
-        ctx.arc(bird.x, bird.y, bird.radius * bScale + 16 + Math.sin(worldTime * 0.35) * 4, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.strokeStyle = "#ffffff";
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.arc(bird.x, bird.y, bird.radius * bScale + 11, 0, Math.PI * 2);
+        ctx.arc(bird.x + 2, bird.y, bird.radius * bScale + 10, -0.7, 0.7);
         ctx.stroke();
         ctx.restore();
       }
@@ -17018,20 +17136,23 @@
       if (state === "playing" && selectedMode === "roguelike") {
         if (getRogueLv("mythicShadowLegion") > 0) {
           if (rogueCloneAlive) {
+            drawGlowSprite("#38bdf8", bird.x - 14, rogueCloneY, 18, 0.2);
             ctx.save();
-            ctx.globalAlpha = 0.45;
+            ctx.globalAlpha = 0.38;
             drawBirdAt(bird.x - 14, rogueCloneY, bScale * 0.85, bird.rotation, equippedSkin);
             ctx.restore();
           }
           if (rogueClone2Alive) {
+            drawGlowSprite("#a855f7", bird.x - 14, rogueClone2Y, 18, 0.2);
             ctx.save();
-            ctx.globalAlpha = 0.45;
+            ctx.globalAlpha = 0.38;
             drawBirdAt(bird.x - 14, rogueClone2Y, bScale * 0.85, bird.rotation, equippedSkin);
             ctx.restore();
           }
         } else if (getRogueLv("mirrorClone") > 0 && rogueCloneAlive) {
+          drawGlowSprite("#38bdf8", bird.x - 14, rogueCloneY, 18, 0.2);
           ctx.save();
-          ctx.globalAlpha = 0.45;
+          ctx.globalAlpha = 0.38;
           drawBirdAt(bird.x - 14, rogueCloneY, bScale * 0.85, bird.rotation, equippedSkin);
           ctx.restore();
         }
@@ -17239,9 +17360,17 @@
           ctx.lineWidth = particle.lineWidth || 2.5;
           ctx.strokeRect(particle.x - particle.size, particle.y - particle.size, particle.size * 2, particle.size * 2);
         } else if (particle.kind === "shockwave" || particle.kind === "implosion") {
-          ctx.lineWidth = 3;
+          ctx.globalCompositeOperation = "lighter";
+          ctx.globalAlpha = alpha * 0.52;
+          ctx.lineWidth = 2.4;
           ctx.beginPath();
           ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.strokeStyle = "#ffffff";
+          ctx.globalAlpha = alpha * 0.35;
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.arc(particle.x, particle.y, Math.max(2, particle.size * 0.84), 0, Math.PI * 2);
           ctx.stroke();
         } else if (particle.kind === "timeRing") {
           ctx.lineWidth = 2.5;
@@ -17381,25 +17510,31 @@
           ctx.lineTo(particle.x - 14, particle.y);
           ctx.stroke();
         } else if (particle.kind === "wisp") {
+          drawGlowSprite(particle.color || "#38bdf8", particle.x, particle.y, Math.max(8, particle.size * 2.4), alpha * 0.62);
+          ctx.globalCompositeOperation = "lighter";
+          ctx.fillStyle = "#ffffff";
           ctx.beginPath();
-          ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+          ctx.arc(particle.x, particle.y, Math.max(1.5, particle.size * 0.55), 0, Math.PI * 2);
           ctx.fill();
         } else if (
           particle.kind === "star" ||
           particle.kind === "spark" ||
           particle.kind === "royal"
         ) {
+          drawGlowSprite(particle.color || "#fde047", particle.x, particle.y, Math.max(8, particle.size * 2.6), alpha * 0.4);
+          ctx.globalCompositeOperation = "lighter";
+          ctx.fillStyle = "#ffffff";
           ctx.translate(particle.x, particle.y);
           ctx.rotate(worldTime * 0.05);
           ctx.beginPath();
-          ctx.moveTo(0, -particle.size * 1.5);
-          ctx.lineTo(particle.size * 0.4, -particle.size * 0.4);
-          ctx.lineTo(particle.size * 1.5, 0);
-          ctx.lineTo(particle.size * 0.4, particle.size * 0.4);
-          ctx.lineTo(0, particle.size * 1.5);
-          ctx.lineTo(-particle.size * 0.4, particle.size * 0.4);
-          ctx.lineTo(-particle.size * 1.5, 0);
-          ctx.lineTo(-particle.size * 0.4, -particle.size * 0.4);
+          ctx.moveTo(0, -particle.size * 1.45);
+          ctx.lineTo(particle.size * 0.36, -particle.size * 0.36);
+          ctx.lineTo(particle.size * 1.45, 0);
+          ctx.lineTo(particle.size * 0.36, particle.size * 0.36);
+          ctx.lineTo(0, particle.size * 1.45);
+          ctx.lineTo(-particle.size * 0.36, particle.size * 0.36);
+          ctx.lineTo(-particle.size * 1.45, 0);
+          ctx.lineTo(-particle.size * 0.36, -particle.size * 0.36);
           ctx.closePath();
           ctx.fill();
         } else {
@@ -17992,7 +18127,12 @@
         }
       }
 
-      state = "playing";
+      state = "ready";
+      rogueWaitingResume = true;
+      bird.velocity = 0;
+      bird.rotation = 0;
+      rogueResumeBaseY = Math.max(120, Math.min(groundY - 120, bird.y));
+      bird.y = rogueResumeBaseY;
       shieldInvuln = 55;
       rogueRestartLock = 30;
       rogueHoverCardIndex = -1;
@@ -19570,10 +19710,14 @@
       ctx.save();
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.font = "bold 13px 'Segoe UI', Arial, sans-serif";
+      ctx.font = "bold 12.5px 'Segoe UI', Arial, sans-serif";
+      ctx.lineJoin = "round";
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "rgba(15, 23, 42, 0.85)";
       for (const ft of floatingTexts) {
-        const alpha = Math.max(0, Math.min(1, ft.life / ft.maxLife));
+        const alpha = Math.max(0, Math.min(0.92, ft.life / ft.maxLife));
         ctx.globalAlpha = alpha;
+        ctx.strokeText(ft.text, ft.x, ft.y);
         ctx.fillStyle = ft.color;
         ctx.fillText(ft.text, ft.x, ft.y);
       }
@@ -19849,6 +19993,37 @@
     }
 
     function drawReadyOverlay() {
+      if (rogueWaitingResume) {
+        drawHUD();
+        const isPC = W >= 620;
+        const pillW = Math.min(isPC ? 360 : 316, W - 28);
+        const pillH = 62;
+        const pillX = Math.round((W - pillW) / 2);
+        const pillY = Math.min(groundY - 76, H - 140);
+        const pulse = 0.72 + Math.sin(worldTime * 0.14) * 0.28;
+
+        ctx.save();
+        ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+        roundedRect(pillX, pillY, pillW, pillH, 16);
+        ctx.fill();
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = "#fde047";
+        ctx.font = "bold 14px Arial";
+        ctx.fillText("TẦNG " + rogueFloor + " SẴN SÀNG", W / 2, pillY + 21);
+
+        ctx.globalAlpha = pulse;
+        ctx.fillStyle = "#e2e8f0";
+        ctx.font = "bold 13px Arial";
+        ctx.fillText(isPC ? "Chạm / Space để bay tiếp" : "Chạm màn hình để bay tiếp", W / 2, pillY + 43);
+        ctx.restore();
+        return;
+      }
+
       drawHudButton(16, "⌂");
 
       const data = getBriefingData();
@@ -19999,50 +20174,45 @@
         }
 
         if (selectedMode === "roguelike") {
-          // Vẽ Cầu Linh Hồn (ghostTrail)
+          // Vẽ Cầu Linh Hồn (ghostTrail) với glow mềm và vệt đuôi ngắn
           for (const orb of rogueGhostOrbs) {
             const alpha = Math.max(0, Math.min(1, orb.life / orb.maxLife));
+            drawGlowSprite("#67e8f9", orb.x, orb.y, orb.radius * 2.1, alpha * 0.48);
             ctx.save();
-            ctx.fillStyle = "rgba(165, 243, 252, " + (alpha * 0.55).toFixed(3) + ")";
+            ctx.globalCompositeOperation = "lighter";
+            ctx.lineCap = "round";
+            ctx.strokeStyle = "rgba(165, 243, 252, " + (alpha * 0.45).toFixed(3) + ")";
+            ctx.lineWidth = Math.max(1.5, orb.radius * 0.55);
             ctx.beginPath();
-            ctx.arc(orb.x, orb.y, orb.radius, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.strokeStyle = "rgba(255, 255, 255, " + (alpha * 0.85).toFixed(3) + ")";
-            ctx.lineWidth = 1.5;
-            ctx.beginPath();
-            ctx.arc(orb.x, orb.y, orb.radius - 2, 0, Math.PI * 2);
+            ctx.moveTo(orb.x, orb.y);
+            ctx.lineTo(orb.x - 10, orb.y);
             ctx.stroke();
+
+            ctx.fillStyle = "rgba(255, 255, 255, " + (alpha * 0.85).toFixed(3) + ")";
+            ctx.beginPath();
+            ctx.arc(orb.x, orb.y, Math.max(2, orb.radius * 0.42), 0, Math.PI * 2);
+            ctx.fill();
             ctx.restore();
           }
 
-          // Vẽ Lưỡi Cưa Phóng (mythicBladeStorm)
+          // Vẽ Lưỡi Đao Phóng (mythicBladeStorm) + vệt xé gió
           for (const blade of rogueThrownBlades) {
-            ctx.save();
-            ctx.translate(blade.x, blade.y);
-            ctx.rotate(blade.rot || 0);
             const bR = blade.radius || 10;
-            const teeth = 8;
-            ctx.fillStyle = "#38bdf8";
-            ctx.strokeStyle = "#ffffff";
-            ctx.lineWidth = 1.5;
+            ctx.save();
+            ctx.globalCompositeOperation = "lighter";
+            ctx.lineCap = "round";
+            const tGrad = ctx.createLinearGradient(blade.x - 28, blade.y, blade.x, blade.y);
+            tGrad.addColorStop(0, "rgba(56, 189, 248, 0)");
+            tGrad.addColorStop(1, "rgba(224, 242, 254, 0.72)");
+            ctx.strokeStyle = tGrad;
+            ctx.lineWidth = bR * 0.55;
             ctx.beginPath();
-            for (let t = 0; t < teeth; t++) {
-              const a1 = (t / teeth) * Math.PI * 2;
-              const a2 = ((t + 0.5) / teeth) * Math.PI * 2;
-              const r1 = bR;
-              const r2 = bR - 3.5;
-              if (t === 0) ctx.moveTo(Math.cos(a1) * r1, Math.sin(a1) * r1);
-              else ctx.lineTo(Math.cos(a1) * r1, Math.sin(a1) * r1);
-              ctx.lineTo(Math.cos(a2) * r2, Math.sin(a2) * r2);
-            }
-            ctx.closePath();
-            ctx.fill();
+            ctx.moveTo(blade.x - 28, blade.y);
+            ctx.lineTo(blade.x, blade.y);
             ctx.stroke();
-            ctx.fillStyle = "#0284c7";
-            ctx.beginPath();
-            ctx.arc(0, 0, 2.5, 0, Math.PI * 2);
-            ctx.fill();
             ctx.restore();
+
+            drawEnergyShuriken(blade.x, blade.y, bR, blade.rot || 0, "#38bdf8");
           }
         }
 

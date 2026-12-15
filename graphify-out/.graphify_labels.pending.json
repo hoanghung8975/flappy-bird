@@ -6,7 +6,7 @@
   "4": "roundedRect",
   "5": "drawBirdAt",
   "6": "loadBestScore",
-  "7": "startGame",
+  "7": "Review Focus",
   "8": "spawnSkinDeathEffect",
   "9": "_h",
   "10": "startPortal",
@@ -14,7 +14,6 @@
   "12": "Task 2: Wire `RogueCore` into `index.html` and `game.js`",
   "13": "tapglide.test.js",
   "14": "manifest.json",
-  "15": "buildBonusFormation",
-  "16": "drawPortalWall",
+  "15": "AGENTS.md",
   "17": "sw.js"
 }

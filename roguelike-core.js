@@ -57,7 +57,7 @@
       tier: "common",
       maxStack: 2,
       icon: "🎲",
-      desc: "+15% tỷ lệ bốc thẻ Hiếm/Huyền Thoại mỗi cấp và 25% cơ hội biến xu thành Xu Vàng x3."
+      desc: "+10% tỷ lệ bốc thẻ Hiếm/Huyền Thoại mỗi cấp và 25% cơ hội biến xu thành Xu Vàng x3."
     },
 
     // 5 Rare
@@ -326,16 +326,16 @@
       }
     }
 
-    var wCommon = 0.65, wRare = 0.30, wLegendary = 0.05;
+    var wCommon = 0.72, wRare = 0.25, wLegendary = 0.03;
     if (floor >= 5) {
-      wCommon = 0.30; wRare = 0.45; wLegendary = 0.25;
+      wCommon = 0.42; wRare = 0.44; wLegendary = 0.14;
     } else if (floor >= 3) {
-      wCommon = 0.45; wRare = 0.40; wLegendary = 0.15;
+      wCommon = 0.56; wRare = 0.36; wLegendary = 0.08;
     }
 
     var diceStacks = getCardLevel(stacks, mergedStacks, "luckyDice");
     if (diceStacks > 0) {
-      var boost = 1 + 0.15 * diceStacks;
+      var boost = 1 + 0.10 * diceStacks;
       wRare *= boost;
       wLegendary *= boost;
       var totalW = wCommon + wRare + wLegendary;
@@ -360,7 +360,7 @@
           }
         }
         if (partnerName) {
-          baseW *= 1.35;
+          baseW *= 1.12;
         }
         return { card: c, weight: baseW, partnerName: partnerName };
       });
@@ -384,6 +384,13 @@
 
       var idx = pool.findIndex(function (c) { return c.id === chosen.id; });
       if (idx !== -1) pool.splice(idx, 1);
+
+      if (chosen.tier === "legendary") {
+        var nonLeg = pool.filter(function (c) { return c.tier !== "legendary"; });
+        if (nonLeg.length > 0) {
+          pool = nonLeg;
+        }
+      }
     }
 
     while (picked.length < 3) {

@@ -319,15 +319,18 @@ test("test_pc_viewport_scaling", () => {
   const css = fs.readFileSync(path.join(__dirname, "..", "styles.css"), "utf8");
   const js = fs.readFileSync(path.join(__dirname, "..", "game.js"), "utf8");
 
-  assert.ok(css.includes("calc(100vw - 12px)") && css.includes("calc(100vh - 12px)"), "styles.css should allow responsive full-viewport scaling");
+  assert.ok(css.includes("100dvh"), "styles.css must use 100dvh for Android edge-to-edge full screen");
+  assert.ok(css.includes("border: none;") && css.includes("border-radius: 0;"), "styles.css must remove frame border and radius");
   assert.ok(!css.includes("width: auto;"), "styles.css must not lock canvas width to auto");
+
+  assert.ok(js.includes("let H = 700;"), "H must be mutable so portrait Android screens can fill full height");
 
   const resizeStart = js.indexOf("function resizeCanvas(");
   const resizeEnd = js.indexOf("\n    window.addEventListener(\"resize\"", resizeStart);
   const resizeBody = js.slice(resizeStart, resizeEnd);
+  assert.ok(resizeBody.includes("groundY = H - groundHeight;"), "resizeCanvas must update groundY dynamically");
   assert.ok(resizeBody.includes("cssScale"), "resizeCanvas must compute cssScale");
   assert.ok(resizeBody.includes("cssScale * (window.devicePixelRatio || 1)"), "canvasRenderScale must multiply cssScale by devicePixelRatio");
-  assert.ok(!resizeBody.includes("Math.max(480,"), "resizeCanvas must not clamp height >= 480 and break short viewports");
   assert.ok(resizeBody.includes("canvas.style.width"), "resizeCanvas must set explicit canvas.style.width");
   assert.ok(resizeBody.includes("canvasRenderScale"), "resizeCanvas must update canvasRenderScale");
 
@@ -415,4 +418,39 @@ test("test_rogue_fusion_preview_pc_and_mobile", () => {
   const escIdx = js.indexOf('if (event.code === "Escape")');
   const escBlock = js.slice(escIdx, escIdx + 320);
   assert.ok(escBlock.includes("roguePreviewMythicId"), "Escape must close fusion preview modal before goHome");
+});
+
+test("test_roguelike_balanced_draft_rates", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const coreSrc = fs.readFileSync(path.join(__dirname, "..", "roguelike-core.js"), "utf8");
+
+  assert.ok(coreSrc.includes("baseW *= 1.12;"), "Combo partner weight boost must be toned down to 1.12x");
+  assert.ok(coreSrc.includes("0.10 * diceStacks"), "luckyDice bonus must be toned down to 10% per stack");
+
+  let seed = 42;
+  const seededRng = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+
+  let f1Leg = 0;
+  let f5Leg = 0;
+  const N = 500;
+  for (let i = 0; i < N; i++) {
+    const d1 = RogueCore.rollDraftCards({}, {}, 1, [], seededRng);
+    const leg1 = d1.filter(c => c.tier === "legendary").length;
+    assert.ok(leg1 <= 1, "Floor 1 draft must offer at most 1 Legendary card");
+    f1Leg += leg1;
+
+    const d5 = RogueCore.rollDraftCards({}, {}, 5, [], seededRng);
+    const leg5 = d5.filter(c => c.tier === "legendary").length;
+    assert.ok(leg5 <= 1, "Floor 5 draft must offer at most 1 Legendary card");
+    f5Leg += leg5;
+  }
+
+  const f1Share = f1Leg / (N * 3);
+  const f5Share = f5Leg / (N * 3);
+  assert.ok(f1Share < 0.08, `Floor 1 Legendary share (${(f1Share * 100).toFixed(1)}%) should be < 8%`);
+  assert.ok(f5Share < 0.22, `Floor 5 Legendary share (${(f5Share * 100).toFixed(1)}%) should be < 22%`);
 });

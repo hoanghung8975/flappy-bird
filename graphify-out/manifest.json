@@ -1,14 +1,14 @@
 {
   "game.js": {
-    "mtime": 1797359403.8475654,
-    "seen": 1797359420.6903317,
-    "ast_hash": "aee26818584aa35c558785b6d725e574",
+    "mtime": 1797362010.3918018,
+    "seen": 1797362065.8729045,
+    "ast_hash": "af1ace516d27295891d3f0b83584deb7",
     "semantic_hash": ""
   },
   "styles.css": {
-    "mtime": 1797357962.1340082,
-    "seen": 1797358289.2800214,
-    "ast_hash": "fa741c375b3845426def642d29669327",
+    "mtime": 1797361947.840543,
+    "seen": 1797362065.872917,
+    "ast_hash": "0bc291f53005cea1b57fc91f22d9f572",
     "semantic_hash": ""
   },
   "index.html": {
@@ -18,15 +18,15 @@
     "semantic_hash": ""
   },
   "roguelike-core.js": {
-    "mtime": 1797356451.8036227,
-    "seen": 1797357269.298896,
-    "ast_hash": "4c37c01b095129a9d1f5f771410206fb",
+    "mtime": 1797362046.8199868,
+    "seen": 1797362065.872915,
+    "ast_hash": "ae543f9b2975afca7e0fa596a636beaf",
     "semantic_hash": ""
   },
   "tests/roguelike.test.js": {
-    "mtime": 1797358260.1250257,
-    "seen": 1797358289.2800238,
-    "ast_hash": "816858a3c88279274bdf3d97760e798c",
+    "mtime": 1797362032.8287034,
+    "seen": 1797362065.872923,
+    "ast_hash": "af9364d45b92bd63305c3cbe74bbe7ac",
     "semantic_hash": ""
   },
   "docs/superpowers/plans/2026-12-16-roguelike-streamline.md": {
@@ -42,9 +42,9 @@
     "semantic_hash": ""
   },
   "tests/tapglide.test.js": {
-    "mtime": 1797359392.9742916,
-    "seen": 1797359420.6903474,
-    "ast_hash": "53760e9dce382d6bd7f44b38e519a4ef",
+    "mtime": 1797362018.602351,
+    "seen": 1797362065.872924,
+    "ast_hash": "10a83631a4da265707584e35192c6e64",
     "semantic_hash": ""
   },
   "docs/superpowers/plans/2026-12-16-tapglide-optimization.md": {
@@ -81,6 +81,12 @@
     "mtime": 1797360402.886654,
     "seen": 1797360429.9502115,
     "ast_hash": "f301ca031c8d6ef5e766088becd022c1",
+    "semantic_hash": ""
+  },
+  "AGENTS.md": {
+    "mtime": 1797361230.911065,
+    "seen": 1797362065.8729258,
+    "ast_hash": "91379ec5860f4f92ad2152fbb7797f8c",
     "semantic_hash": ""
   }
 }

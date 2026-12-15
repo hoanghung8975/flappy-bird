@@ -2,7 +2,7 @@
     const ctx = canvas.getContext("2d");
 
     let W = 420;
-    const H = 700;
+    let H = 700;
     const groundHeight = 70;
     let groundY = H - groundHeight;
     const pipeWidth = 72;
@@ -996,6 +996,21 @@
     let tunnelRings = [];
     let gusts = [];
     let tunnelsCleared = 0;
+    let tunnelShield = false;
+    let tunnelBoostTimer = 0;
+    let tunnelGlitchTimer = 0;
+    let tunnelGlitchCooldown = 660;
+    let tunnelSlowTimer = 0;
+    const TAP_GLIDE_MAP_TWISTS = {
+      default: "Cổ điển chuẩn mực: cân bằng tốc độ & nhịp vỗ giữ.",
+      hell: "Địa Ngục: Hầm trôi nhẹ lên xuống • Vòng thưởng x2 xu.",
+      heaven: "Thiên Đường: Có sẵn 1 Khiên Hầm • Lướt nhẹ hơn 15%.",
+      abyssalSea: "Đáy Đại Dương: Hải lưu đổi tốc ±14% • Hút Vòng tầm gần.",
+      spaceStation: "Trạm Không Gian: Vòng Vàng Siêu Tốc 1.35x & bất tử.",
+      cyberCity: "Cyberpunk: Nhiễu Glitch sáng laser Neon & x2 xu.",
+      mysticForest: "Rừng Ma Thuật: Hầm co bóp nhẹ • Hoàn Hảo +3 xu.",
+      clockworkRealm: "Thời Không: Hoàn Hảo Hầm bật Slow-Mo 2.2s."
+    };
     const TUNNEL_SETTINGS = {
       easy:   { gap: 145, maxDeltaY: 120, gustForce: 0.24, minLen: 240, maxLen: 360, nextGapMin: 250, nextGapMax: 300 },
       normal: { gap: 125, maxDeltaY: 140, gustForce: 0.30, minLen: 250, maxLen: 380, nextGapMin: 240, nextGapMax: 295 },
@@ -1218,26 +1233,29 @@
 
     let canvasRenderScale = 1;
 
-    // ---- Mở rộng Dynamic Widescreen Viewport ----
+    // ---- Mở rộng Dynamic Full-Screen Viewport (Android & PC tràn viền) ----
     function resizeCanvas() {
-      const aspect = window.innerWidth / window.innerHeight;
+      const vw = Math.max(1, window.innerWidth);
+      const vh = Math.max(1, window.innerHeight);
+      const aspect = vw / vh;
       if (aspect > 0.85) {
-        W = Math.round(Math.min(1244, Math.max(720, H * aspect)));
+        H = 700;
+        W = Math.round(Math.min(1320, Math.max(720, H * aspect)));
       } else {
         W = 420;
+        H = Math.round(Math.max(700, Math.min(960, W / aspect)));
       }
+      groundY = H - groundHeight;
 
-      const maxW = Math.max(120, window.innerWidth - 20);
-      const maxH = Math.max(180, window.innerHeight - 20);
-      const cssScale = Math.min(maxW / W, maxH / H);
+      const cssScale = Math.min(vw / W, vh / H);
       canvasRenderScale = Math.min(Math.max(1, cssScale * (window.devicePixelRatio || 1)), 2);
       canvas.width = Math.round(W * canvasRenderScale);
       canvas.height = Math.round(H * canvasRenderScale);
       canvas.style.width = `${Math.round(W * cssScale)}px`;
       canvas.style.height = `${Math.round(H * cssScale)}px`;
       canvas.style.aspectRatio = `${W} / ${H}`;
-      canvas.style.maxWidth = "calc(100vw - 12px)";
-      canvas.style.maxHeight = "calc(100vh - 12px)";
+      canvas.style.maxWidth = "100vw";
+      canvas.style.maxHeight = "100dvh";
 
       bird.x = isMobileBoss() ? 74 : (W <= 500 ? 105 : Math.round(W * 0.22));
 
@@ -1345,6 +1363,15 @@
         });
       }
 
+      if (selectedMode === "tapGlide") {
+        if (selectedMap === "abyssalSea") {
+          speed *= 1 + Math.sin(worldTime * 0.025) * 0.14;
+        }
+        if (selectedMap === "spaceStation" && tunnelBoostTimer > 0) {
+          speed *= 1.35;
+        }
+      }
+
       if (window.RogueCore.isMapMechanicActive(selectedMode)) {
         if (selectedMap === "abyssalSea") {
           // Hải lưu tăng giảm tốc độ nhịp nhàng
@@ -1371,6 +1398,15 @@
       let gravityMult = 1.0;
       let flapMult = 1.0;
       let fallMult = 1.0;
+
+      if (selectedMode === "tapGlide") {
+        if (selectedMap === "abyssalSea") {
+          speed *= 1 + Math.sin(worldTime * 0.025) * 0.14;
+        }
+        if (selectedMap === "spaceStation" && tunnelBoostTimer > 0) {
+          speed *= 1.35;
+        }
+      }
 
       if (window.RogueCore.isMapMechanicActive(selectedMode)) {
         if (selectedMap === "heaven") {
@@ -2230,16 +2266,29 @@
       const spawnX = customX !== undefined ? customX : W + 50;
       const nextGap = Math.round(cfg.nextGapMin + Math.random() * (cfg.nextGapMax - cfg.nextGapMin));
       const numRings = tLen > 320 ? 3 : 2;
+      const isMoving = selectedMap === "hell" && !isFirst && Math.random() < 0.45;
+      const isBreathing = selectedMap === "mysticForest" && !isFirst && Math.random() < 0.45;
+      const hasBoostRing = selectedMap === "spaceStation" && !isFirst && Math.random() < 0.40;
 
       const tunnel = {
         x: spawnX,
         length: tLen,
         gapY: gapY,
+        baseGapY: gapY,
         gap: cfg.gap,
+        baseGap: cfg.gap,
+        centerY: gapY + cfg.gap / 2,
         nextGap: nextGap,
         scored: false,
         totalRings: numRings,
-        collectedRings: 0
+        collectedRings: 0,
+        isMoving,
+        moveAmp: isMoving ? 18 : 0,
+        moveSpeed: isMoving ? 0.028 : 0,
+        movePhase: Math.random() * Math.PI * 2,
+        isBreathing,
+        breathPhase: Math.random() * Math.PI * 2,
+        isClosingNearMin: false
       };
       tunnels.push(tunnel);
 
@@ -2250,8 +2299,10 @@
         tunnelRings.push({
           x: ringX,
           y: ringY,
+          offsetY: 0,
           radius: 12,
           tunnel: tunnel,
+          isBoost: hasBoostRing && i === numRings - 1,
           collected: false
         });
       }
@@ -2301,7 +2352,7 @@
 
     function startGame(skipBriefing = false) {
       bird.x = isMobileBoss() ? 74 : (W <= 500 ? 105 : Math.round(W * 0.22));
-      bird.y = 310;
+      bird.y = Math.round(groundY * 0.48);
       bird.velocity = 0;
       bird.rotation = 0;
       isPaused = false;
@@ -2393,6 +2444,11 @@
       tunnelRings = [];
       gusts = [];
       tunnelsCleared = 0;
+      tunnelShield = (selectedMode === "tapGlide" && selectedMap === "heaven");
+      tunnelBoostTimer = 0;
+      tunnelGlitchTimer = 0;
+      tunnelGlitchCooldown = 660;
+      tunnelSlowTimer = 0;
       if (selectedMode === "tapGlide") {
         seedInitialTunnels();
       }
@@ -2465,6 +2521,11 @@
       tunnelRings = [];
       gusts = [];
       tunnelsCleared = 0;
+      tunnelShield = false;
+      tunnelBoostTimer = 0;
+      tunnelGlitchTimer = 0;
+      tunnelGlitchCooldown = 660;
+      tunnelSlowTimer = 0;
       isHoldingInput = false;
       holdDuration = 0;
 
@@ -2502,7 +2563,7 @@
       roguePhoenixReviveFloors = 0;
       state = "menu";
       bird.x = W <= 500 ? 105 : Math.round(W * 0.22);
-      bird.y = 310;
+      bird.y = Math.round(groundY * 0.48);
       bird.velocity = 0;
       isPaused = false;
       heavenShield = false;
@@ -6080,6 +6141,19 @@
 
     function updateTapGlide(dt, physics, speed) {
       const cfg = TUNNEL_SETTINGS[selectedLevel] || TUNNEL_SETTINGS.normal;
+      if (tunnelBoostTimer > 0) tunnelBoostTimer = Math.max(0, tunnelBoostTimer - dt);
+      if (tunnelSlowTimer > 0) tunnelSlowTimer = Math.max(0, tunnelSlowTimer - dt);
+      if (selectedMap === "cyberCity") {
+        tunnelGlitchCooldown -= dt;
+        if (tunnelGlitchCooldown <= 0) {
+          tunnelGlitchTimer = 108; // 1.8s glitch neon
+          tunnelGlitchCooldown = 600 + Math.random() * 180;
+          floatingTexts.push({ x: bird.x, y: bird.y - 28, text: "⚡ GLITCH NEON x2 XU!", color: "#06b6d4", life: 42, maxLife: 42, vy: -1.0 });
+        }
+        if (tunnelGlitchTimer > 0) tunnelGlitchTimer = Math.max(0, tunnelGlitchTimer - dt);
+      }
+
+      const moveDt = (selectedMap === "clockworkRealm" && tunnelSlowTimer > 0) ? dt * 0.65 : dt;
       const lastTunnel = tunnels[tunnels.length - 1];
       const needSpawn = !lastTunnel || (lastTunnel.x + lastTunnel.length + lastTunnel.nextGap <= W + 50);
 
@@ -6089,13 +6163,29 @@
 
       const laserPad = 2.5;
       for (const tunnel of tunnels) {
-        tunnel.x -= speed * dt;
+        tunnel.x -= speed * moveDt;
+
+        if (tunnel.isMoving) {
+          const minGapY = 85;
+          const maxGapY = groundY - tunnel.gap - 85;
+          tunnel.gapY = Math.max(minGapY, Math.min(maxGapY, tunnel.baseGapY + Math.sin(worldTime * tunnel.moveSpeed + tunnel.movePhase) * tunnel.moveAmp));
+        }
+
+        if (tunnel.isBreathing) {
+          const offset = Math.sin(worldTime * 0.045 + tunnel.breathPhase) * 16;
+          tunnel.gap = tunnel.baseGap + offset;
+          tunnel.gapY = tunnel.centerY - tunnel.gap / 2;
+          tunnel.isClosingNearMin = (offset < -8);
+        }
 
         if (bird.x + bird.radius > tunnel.x + 2 && bird.x - bird.radius < tunnel.x + tunnel.length - 2) {
           const hitsCeiling = bird.y - bird.radius + laserPad < tunnel.gapY;
           const hitsFloor = bird.y + bird.radius - laserPad > tunnel.gapY + tunnel.gap;
 
           if (hitsCeiling || hitsFloor) {
+            if (shieldInvuln > 0) {
+              continue;
+            }
             if (devMode) {
               if (hitsCeiling) {
                 bird.y = tunnel.gapY + bird.radius - laserPad;
@@ -6105,6 +6195,14 @@
                 bird.y = tunnel.gapY + tunnel.gap - bird.radius + laserPad;
                 if (bird.velocity > 0) bird.velocity = 0;
               }
+            } else if (tunnelShield) {
+              tunnelShield = false;
+              shieldInvuln = 48;
+              bird.y = tunnel.gapY + tunnel.gap / 2;
+              bird.velocity = 0;
+              screenShake = 6;
+              makeParticles(bird.x, bird.y, "#fff3b0", "royal", 20);
+              floatingTexts.push({ x: bird.x, y: bird.y - 24, text: "🛡 KHIÊN HẦM!", color: "#fde047", life: 45, maxLife: 45, vy: -1.0 });
             } else {
               endGame();
               return;
@@ -6123,22 +6221,50 @@
       tunnels = tunnels.filter(t => t.x + t.length > -80);
 
       for (const ring of tunnelRings) {
-        ring.x -= speed * dt;
+        ring.x -= speed * moveDt;
+        if (ring.tunnel && (ring.tunnel.isMoving || ring.tunnel.isBreathing)) {
+          ring.y = ring.tunnel.gapY + ring.tunnel.gap / 2;
+        }
         if (!ring.collected) {
+          if (selectedMap === "abyssalSea") {
+            const dxPull = bird.x - ring.x;
+            const dyPull = bird.y - ring.y;
+            const pullDist = Math.hypot(dxPull, dyPull);
+            if (pullDist < 58 && pullDist > 1) {
+              ring.x += (dxPull / pullDist) * 4.2 * moveDt;
+              ring.y += (dyPull / pullDist) * 4.2 * moveDt;
+            }
+          }
+
           const dist = Math.hypot(bird.x - ring.x, bird.y - ring.y);
           if (dist < bird.radius + ring.radius) {
             ring.collected = true;
             const prevScore = score;
-            score += 2;
-            wallet += 1;
-            floatingTexts.push({ x: ring.x, y: ring.y - 14, text: "+2Đ +1 XU", color: "#22d3ee", life: 36, maxLife: 36, vy: -0.9 });
+            const coinGain = (selectedMap === "hell" || (selectedMap === "cyberCity" && tunnelGlitchTimer > 0)) ? 2 : 1;
+            let scoreGain = 2;
+            if (ring.isBoost) {
+              scoreGain += 2;
+              tunnelBoostTimer = 60;
+              shieldInvuln = Math.max(shieldInvuln, 36);
+              makeParticles(ring.x, ring.y, "#fde047", "royal", 14);
+              floatingTexts.push({ x: ring.x, y: ring.y - 16, text: "🚀 SIÊU TỐC +4Đ +" + coinGain + " XU", color: "#fde047", life: 40, maxLife: 40, vy: -1.0 });
+            } else {
+              floatingTexts.push({ x: ring.x, y: ring.y - 14, text: "+2Đ +" + coinGain + " XU", color: coinGain > 1 ? "#fbbf24" : "#22d3ee", life: 36, maxLife: 36, vy: -0.9 });
+            }
+            score += scoreGain;
+            wallet += coinGain;
             if (ring.tunnel) {
               ring.tunnel.collectedRings = (ring.tunnel.collectedRings || 0) + 1;
               if (ring.tunnel.totalRings > 0 && ring.tunnel.collectedRings === ring.tunnel.totalRings) {
+                const perfectCoins = selectedMap === "mysticForest" ? 3 : 2;
                 score += 3;
-                wallet += 2;
+                wallet += perfectCoins;
                 makeParticles(ring.x, ring.y, "#fde047", "royal", 16);
-                floatingTexts.push({ x: bird.x, y: bird.y - 46, text: "⚡ HOÀN HẢO! +3Đ +2 XU", color: "#fde047", life: 52, maxLife: 52, vy: -1.1 });
+                floatingTexts.push({ x: bird.x, y: bird.y - 46, text: "⚡ HOÀN HẢO! +3Đ +" + perfectCoins + " XU", color: "#fde047", life: 52, maxLife: 52, vy: -1.1 });
+                if (selectedMap === "clockworkRealm") {
+                  tunnelSlowTimer = 132;
+                  floatingTexts.push({ x: bird.x, y: bird.y - 68, text: "⏳ SLOW-MO 2.2s!", color: "#38bdf8", life: 48, maxLife: 48, vy: -1.0 });
+                }
               }
             }
             saveCollection();
@@ -6151,12 +6277,12 @@
       tunnelRings = tunnelRings.filter(r => !r.collected && r.x > -80);
 
       for (const gust of gusts) {
-        gust.x -= speed * dt;
+        gust.x -= speed * moveDt;
         if (bird.x > gust.x && bird.x < gust.x + gust.width) {
           if (gust.dir === "up") {
-            bird.velocity -= cfg.gustForce * dt;
+            bird.velocity -= cfg.gustForce * moveDt;
           } else {
-            bird.velocity += cfg.gustForce * dt;
+            bird.velocity += cfg.gustForce * moveDt;
           }
           bird.velocity = Math.max(-physics.maxFallSpeed * 0.85, Math.min(physics.maxFallSpeed * 0.85, bird.velocity));
         }
@@ -10353,14 +10479,18 @@
         ctx.fillRect(t.x, t.gapY - 14, t.length, 14);
 
         const pulse = Math.sin(worldTime * 0.3) * 1.5;
-        ctx.strokeStyle = "rgba(239, 68, 68, 0.4)";
+        const isGlitchNeon = (selectedMap === "cyberCity" && tunnelGlitchTimer > 0);
+        const isWarnBreath = (t.isBreathing && t.isClosingNearMin);
+        const laserGlow = isWarnBreath ? "rgba(249, 115, 22, 0.55)" : (isGlitchNeon ? "rgba(6, 182, 212, 0.55)" : "rgba(239, 68, 68, 0.4)");
+        const laserCore = isWarnBreath ? "#f97316" : (isGlitchNeon ? "#06b6d4" : "#ef4444");
+        ctx.strokeStyle = laserGlow;
         ctx.lineWidth = 8 + pulse;
         ctx.beginPath();
         ctx.moveTo(t.x, t.gapY);
         ctx.lineTo(t.x + t.length, t.gapY);
         ctx.stroke();
 
-        ctx.strokeStyle = "#ef4444";
+        ctx.strokeStyle = laserCore;
         ctx.lineWidth = 3.5;
         ctx.stroke();
 
@@ -10375,14 +10505,14 @@
         ctx.fillStyle = "#334155";
         ctx.fillRect(t.x, bottomY, t.length, 14);
 
-        ctx.strokeStyle = "rgba(239, 68, 68, 0.4)";
+        ctx.strokeStyle = laserGlow;
         ctx.lineWidth = 8 + pulse;
         ctx.beginPath();
         ctx.moveTo(t.x, bottomY);
         ctx.lineTo(t.x + t.length, bottomY);
         ctx.stroke();
 
-        ctx.strokeStyle = "#ef4444";
+        ctx.strokeStyle = laserCore;
         ctx.lineWidth = 3.5;
         ctx.stroke();
 
@@ -10416,13 +10546,13 @@
         ctx.save();
         ctx.translate(ring.x, ring.y);
 
-        ctx.strokeStyle = "rgba(6, 182, 212, 0.45)";
+        ctx.strokeStyle = ring.isBoost ? "rgba(250, 204, 21, 0.55)" : "rgba(6, 182, 212, 0.45)";
         ctx.lineWidth = 6;
         ctx.beginPath();
         ctx.arc(0, 0, ring.radius + 3, 0, Math.PI * 2);
         ctx.stroke();
 
-        ctx.strokeStyle = "#22d3ee";
+        ctx.strokeStyle = ring.isBoost ? "#fde047" : "#22d3ee";
         ctx.lineWidth = 2.5;
         ctx.beginPath();
         ctx.arc(0, 0, ring.radius, 0, Math.PI * 2);
@@ -10791,7 +10921,7 @@
       }
 
       if (state === "menu" || state === "shop") {
-        bird.y = 310 + Math.sin(worldTime * 0.07) * 8;
+        bird.y = Math.round(groundY * 0.48) + Math.sin(worldTime * 0.07) * 8;
         if (state === "menu") {
           bird.x += 1.6 * dt;
           if (bird.x > W + 40) bird.x = -40;
@@ -10823,7 +10953,8 @@
 
       // ---- Chơi bình thường / Boss Raid / Vượt Hầm ----
       const isSlowMo = selectedMap === "clockworkRealm" && slowMoTimer > 0 && window.RogueCore.isMapMechanicActive(selectedMode);
-      const simDt = isSlowMo ? dt * 0.55 : dt;
+      const isTapSlow = selectedMode === "tapGlide" && selectedMap === "clockworkRealm" && tunnelSlowTimer > 0;
+      const simDt = isSlowMo ? dt * 0.55 : (isTapSlow ? dt * 0.65 : dt);
       groundOffset = (groundOffset + speed * simDt) % 48;
 
       // Cập nhật trạng thái nhấn giữ & vật lý bay / lướt (tapGlide)
@@ -10847,8 +10978,9 @@
             bird.velocity *= Math.pow(0.68, simDt);
             if (bird.velocity > -0.15) bird.velocity = 0;
           } else {
-            // 2. Trọng lực siêu nhẹ & giới hạn rơi chậm giúp lướt xuyên hầm dài ổn định
-            bird.velocity += physics.gravity * 0.10 * simDt;
+            // 2. Trọng lực siêu nhẹ & giới hạn rơi chậm giúp lướt xuyên hầm dài ổn định (Thiên Đường nhẹ hơn 15%)
+            const glideGravScale = (selectedMap === "heaven" ? 0.085 : 0.10);
+            bird.velocity += physics.gravity * glideGravScale * simDt;
             bird.velocity = Math.min(bird.velocity, 0.38);
           }
         }
@@ -16534,7 +16666,7 @@
 
       const mapMech = window.RogueCore.isMapMechanicActive(selectedMode);
 
-      if (state === "playing" && mapMech && heavenShield) {
+      if (state === "playing" && ((mapMech && heavenShield) || (selectedMode === "tapGlide" && tunnelShield))) {
         ctx.save();
         ctx.strokeStyle = "rgba(255, 245, 157, 0.85)";
         ctx.lineWidth = 3;
@@ -18259,12 +18391,20 @@
 
         // Chỉ vẽ modeLabel khi KHÔNG PHẢI roguelike để tránh đè chữ lên HUD Tầng
         if (selectedMode !== "roguelike") {
-          const modeLabel = selectedMode === "tapGlide" ? "VƯỢT HẦM • " + getLevel().name : getMap().name + " • " + getLevel().name;
+          const modeLabel = selectedMode === "tapGlide" ? "VƯỢT HẦM • " + getMap().name + " (" + getLevel().name + ")" : getMap().name + " • " + getLevel().name;
           ctx.fillText(modeLabel, 18, 84);
           if (selectedMode === "tapGlide") {
             ctx.fillStyle = darkBg ? "#22d3ee" : "#0369a1";
             ctx.font = "bold 11.5px Arial";
             ctx.fillText("HẦM " + tunnelsCleared, 18, 102);
+            if (tunnelBoostTimer > 0 || tunnelSlowTimer > 0 || tunnelGlitchTimer > 0 || tunnelShield) {
+              ctx.textAlign = "center";
+              ctx.font = "bold 12.5px Arial";
+              ctx.fillStyle = tunnelBoostTimer > 0 ? "#fde047" : (tunnelSlowTimer > 0 ? "#38bdf8" : (tunnelGlitchTimer > 0 ? "#06b6d4" : "#fff3b0"));
+              const statusTxt = tunnelBoostTimer > 0 ? "🚀 SIÊU TỐC HẦM" : (tunnelSlowTimer > 0 ? "⏳ SLOW-MO" : (tunnelGlitchTimer > 0 ? "⚡ GLITCH NEON x2 XU" : "🛡 KHIÊN HẦM"));
+              ctx.fillText(statusTxt, W / 2, 134);
+              ctx.textAlign = "left";
+            }
             ctx.fillStyle = darkBg ? "#e2e8f0" : "#14354a";
             ctx.font = "bold 12px Arial";
           }
@@ -18689,7 +18829,7 @@
       const footerHint =
         skins[equippedSkin]?.dualForm
           ? "Nhấn E hoặc chạm 2 ngón để biến hình!"
-          : (selectedMode === "bossRaid" ? "Né đòn và ăn Ngọc Xung Kích để diệt Boss!" : (selectedMode === "tapGlide" ? "Nhấn nhanh để vỗ cánh, nhấn giữ để lướt!" : curMap.hint));
+          : (selectedMode === "bossRaid" ? "Né đòn và ăn Ngọc Xung Kích để diệt Boss!" : (selectedMode === "tapGlide" ? TAP_GLIDE_MAP_TWISTS[selectedMap] : curMap.hint));
       ctx.fillText(footerHint, W / 2, 588);
     }
 
@@ -19521,12 +19661,12 @@
 
       if (selectedMode === "tapGlide") {
         return {
-          title: "CHẾ ĐỘ VƯỢT HẦM",
+          title: "CHẾ ĐỘ VƯỢT HẦM • " + getMap().name.toUpperCase(),
           accent: "#22d3ee",
           bullets: [
-            "👆 Nhấn nhanh vỗ cánh chỉnh độ cao; nhấn GIỮ (>0.1s) để lướt phẳng cực êm.",
-            "⚡ Ăn hết Vòng Năng Lượng trong 1 hầm thưởng Hoàn Hảo (+3Đ, +2 xu).",
-            "🌀 Tận dụng luồng gió giữa các hầm; tốc độ tăng dần theo số hầm vượt qua."
+            "👆 Nhấn nhanh chỉnh độ cao; nhấn GIỮ (>0.1s) để lướt phẳng cực êm.",
+            "✨ Bản đồ này: " + (TAP_GLIDE_MAP_TWISTS[selectedMap] || TAP_GLIDE_MAP_TWISTS.default),
+            "⚡ Ăn hết Vòng trong 1 hầm thưởng Hoàn Hảo (+3Đ, +2/+3 xu)."
           ]
         };
       }
@@ -19761,6 +19901,10 @@
         drawShockGems();
         drawShieldOrbs();
       } else if (selectedMode === "tapGlide") {
+        if (selectedMap === "cyberCity" && tunnelGlitchTimer > 0) {
+          ctx.fillStyle = "rgba(5, 8, 22, 0.58)";
+          ctx.fillRect(0, 0, W, groundY);
+        }
         drawGusts();
         drawTunnels();
       } else {

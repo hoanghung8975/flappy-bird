@@ -35,7 +35,7 @@ test("test_tapglide_physics_and_speed_scaling", () => {
 
   const updateBody = getFnBody(js, "update");
   assert.ok(updateBody.includes("holdDuration >= GLIDE_HOLD_FRAMES"), "update() must use GLIDE_HOLD_FRAMES");
-  assert.ok(updateBody.includes("physics.gravity * 0.10"), "Glide gravity must be reduced to 0.10x");
+  assert.ok(updateBody.includes("physics.gravity * glideGravScale"), "update() must multiply gravity by glideGravScale (0.10 / 0.085 on heaven)");
   assert.ok(updateBody.includes("Math.min(bird.velocity, 0.38)"), "Glide max fall speed must be capped at 0.38");
 
   const drawBirdBody = getFnBody(js, "drawBird");
@@ -80,7 +80,7 @@ test("test_tapglide_hitbox_and_perfect_tunnel", () => {
   assert.ok(tapBody.includes("tunnelsCleared++;"), "updateTapGlide must increment tunnelsCleared on tunnel pass");
   assert.ok(tapBody.includes("syncHighScores(prevScore);"), "updateTapGlide must use syncHighScores helper");
   assert.ok(!tapBody.includes("saveAllTimeBest()"), "updateTapGlide must not duplicate saveAllTimeBest logic");
-  assert.ok(tapBody.includes("+2Đ +1 XU"), "Collecting a tunnel ring must show floating score text");
+  assert.ok(tapBody.includes('"+2Đ +" + coinGain + " XU"'), "Collecting a tunnel ring must show floating score text");
   assert.ok(tapBody.includes("ring.tunnel.collectedRings") && tapBody.includes("HOÀN HẢO"), "Collecting all rings in a tunnel must trigger Perfect Tunnel bonus");
 });
 
@@ -106,4 +106,50 @@ test("test_tapglide_visuals_hud_and_briefing", () => {
 
   const briefBody = getFnBody(js, "getBriefingData");
   assert.ok(briefBody.includes(">0.1s") && briefBody.includes("Hoàn Hảo"), "getBriefingData tapGlide must mention >0.1s glide and Perfect Tunnel");
+});
+
+test("test_tapglide_per_map_mechanics", () => {
+  const js = fs.readFileSync(GAME_JS_PATH, "utf8");
+
+  assert.ok(js.includes("TAP_GLIDE_MAP_TWISTS"), "Must define TAP_GLIDE_MAP_TWISTS for all maps");
+  for (const mapId of [
+    "default", "hell", "heaven", "abyssalSea",
+    "spaceStation", "cyberCity", "mysticForest", "clockworkRealm"
+  ]) {
+    assert.ok(
+      js.slice(js.indexOf("TAP_GLIDE_MAP_TWISTS"), js.indexOf("TAP_GLIDE_MAP_TWISTS") + 900).includes(`${mapId}:`),
+      `TAP_GLIDE_MAP_TWISTS must configure ${mapId}`
+    );
+  }
+
+  for (const stateVar of ["tunnelShield", "tunnelBoostTimer", "tunnelGlitchTimer", "tunnelSlowTimer"]) {
+    assert.ok(js.includes(`let ${stateVar}`), `Must declare ${stateVar}`);
+    assert.ok(getFnBody(js, "startGame").includes(stateVar), `startGame must initialize/reset ${stateVar}`);
+    assert.ok(getFnBody(js, "goHome").includes(stateVar), `goHome must reset ${stateVar}`);
+  }
+
+  const spawnBody = getFnBody(js, "spawnTunnel");
+  assert.ok(spawnBody.includes('selectedMap === "hell"'), "spawnTunnel must support hell moving tunnels");
+  assert.ok(spawnBody.includes('selectedMap === "mysticForest"'), "spawnTunnel must support mysticForest breathing tunnels");
+  assert.ok(spawnBody.includes('selectedMap === "spaceStation"') && spawnBody.includes("isBoost"), "spawnTunnel must spawn spaceStation boost rings");
+
+  const speedBody = getFnBody(js, "currentPipeSpeed");
+  assert.ok(speedBody.includes("tunnelBoostTimer > 0"), "currentPipeSpeed must boost speed when tunnelBoostTimer > 0");
+  assert.ok(speedBody.includes('if (selectedMode === "tapGlide")') && speedBody.includes('if (selectedMap === "abyssalSea")'), "currentPipeSpeed must apply abyssalSea wave speed in tapGlide");
+
+  const tapBody = getFnBody(js, "updateTapGlide");
+  assert.ok(tapBody.includes("tunnel.isMoving"), "updateTapGlide must animate hell moving tunnels");
+  assert.ok(tapBody.includes("tunnel.isBreathing"), "updateTapGlide must animate mysticForest breathing tunnels");
+  assert.ok(tapBody.includes("if (tunnelShield)"), "updateTapGlide must protect once with heaven tunnelShield");
+  assert.ok(tapBody.includes('selectedMap === "abyssalSea"'), "updateTapGlide must magnet-pull rings in abyssalSea");
+  assert.ok(tapBody.includes("ring.isBoost"), "updateTapGlide must trigger boost on spaceStation boost rings");
+  assert.ok(tapBody.includes("tunnelGlitchTimer"), "updateTapGlide must manage cyberCity glitch timer");
+  assert.ok(tapBody.includes("tunnelSlowTimer = 132"), "updateTapGlide must trigger clockworkRealm slow-mo on Perfect Tunnel");
+
+  const updateBody = getFnBody(js, "update");
+  assert.ok(updateBody.includes("tunnelSlowTimer > 0"), "update() must slow time during clockworkRealm tunnelSlowTimer");
+  assert.ok(updateBody.includes('selectedMap === "heaven" ? 0.085 : 0.10'), "update() must reduce glide gravity on heaven");
+
+  assert.ok(getFnBody(js, "getBriefingData").includes("TAP_GLIDE_MAP_TWISTS"), "Briefing must include map-specific Tap-Glide twist");
+  assert.ok(getFnBody(js, "drawMenu").includes("TAP_GLIDE_MAP_TWISTS"), "Menu footer must show map-specific Tap-Glide twist");
 });

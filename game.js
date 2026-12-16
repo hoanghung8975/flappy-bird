@@ -896,7 +896,7 @@
     let selectedMode = "classic";
     try {
       const savedMode = localStorage.getItem("flappySelectedMode");
-      if (savedMode === "classic" || savedMode === "bossRaid" || savedMode === "tapGlide" || savedMode === "roguelike") {
+      if (savedMode === "classic" || savedMode === "bossRaid" || savedMode === "tapGlide" || savedMode === "roguelike" || savedMode === "diveBounce") {
         selectedMode = savedMode;
       }
     } catch {
@@ -953,6 +953,9 @@
       }
       if (selectedMode === "roguelike") {
         return "flappyBest-rogue-" + selectedLevel;
+      }
+      if (selectedMode === "diveBounce") {
+        return "flappyBest-dive-" + selectedLevel;
       }
       return selectedMap === "default"
         ? "flappyBest-" + selectedLevel
@@ -1044,6 +1047,39 @@
       normal: { gap: 125, maxDeltaY: 140, gustForce: 0.30, minLen: 250, maxLen: 380, nextGapMin: 240, nextGapMax: 295 },
       hard:   { gap: 108, maxDeltaY: 155, gustForce: 0.36, minLen: 260, maxLen: 400, nextGapMin: 235, nextGapMax: 285 }
     };
+
+    // ---- Chế độ Bổ Nhào Bật Nảy 1 Chạm (diveBounce) ----
+    const DIVE_GRAVITY = 0.28;
+    const DIVE_BOUNCE_SETTINGS = {
+      easy:   { padWidth: 112, gapMin: 58, gapMax: 92,  maxDeltaY: 56, slamSpeed: 11.2, speedBase: 2.35, speedGain: 0.012, maxSpeedBonus: 0.90, hazardChance: 0.16 },
+      normal: { padWidth: 94,  gapMin: 68, gapMax: 110, maxDeltaY: 72, slamSpeed: 11.8, speedBase: 2.65, speedGain: 0.015, maxSpeedBonus: 1.15, hazardChance: 0.28 },
+      hard:   { padWidth: 78,  gapMin: 76, gapMax: 122, maxDeltaY: 88, slamSpeed: 12.4, speedBase: 2.95, speedGain: 0.018, maxSpeedBonus: 1.35, hazardChance: 0.38 }
+    };
+    let bouncePads = [];
+    let bounceHazards = [];
+    let bounceCoins = [];
+    let bounceCombo = 0;
+    let diveBestCombo = 0;
+    let diveSlamActive = false;
+    let diveCooldown = 0;
+    let diveAirShield = 0;
+    let padsCleared = 0;
+    let divePadCount = 0;
+
+    function getModeButtonRects(panelX) {
+      const w = 67;
+      const h = 44;
+      const y = 186;
+      const gap = 4;
+      const startX = panelX + 34;
+      return [
+        { key: "classic",    x: startX + (w + gap) * 0, y, w, h, label: "CỔ ĐIỂN",   sub: "Ống nước" },
+        { key: "bossRaid",   x: startX + (w + gap) * 1, y, w, h, label: "SĂN BOSS",  sub: "Đòn skin" },
+        { key: "tapGlide",   x: startX + (w + gap) * 2, y, w, h, label: "VƯỢT HẦM",  sub: "Nhấn-giữ" },
+        { key: "roguelike",  x: startX + (w + gap) * 3, y, w, h, label: "ROGUELIKE", sub: "Thẻ bài" },
+        { key: "diveBounce", x: startX + (w + gap) * 4, y, w, h, label: "BẬT NẢY",   sub: "1 chạm" }
+      ];
+    }
 
     // ---- Chế độ Roguelike (roguelike) ----
     const {
@@ -1415,6 +1451,11 @@
           if (streetLightPhase === "green") speed *= 1.15;
           else if (streetLightPhase === "red") speed *= 0.82;
         }
+      }
+
+      if (selectedMode === "diveBounce") {
+        const cfg = DIVE_BOUNCE_SETTINGS[selectedLevel] || DIVE_BOUNCE_SETTINGS.normal;
+        speed = cfg.speedBase + Math.min(padsCleared * cfg.speedGain, cfg.maxSpeedBonus);
       }
 
       if (window.RogueCore.isMapMechanicActive(selectedMode)) {
@@ -2556,6 +2597,19 @@
       if (selectedMode === "tapGlide") {
         seedInitialTunnels();
       }
+      bouncePads = [];
+      bounceHazards = [];
+      bounceCoins = [];
+      bounceCombo = 0;
+      diveBestCombo = 0;
+      diveSlamActive = false;
+      diveCooldown = 0;
+      diveAirShield = 0;
+      padsCleared = 0;
+      divePadCount = 0;
+      if (selectedMode === "diveBounce") {
+        seedInitialBouncePads();
+      }
 
       warpGates = [];
       blackoutCooldown = 900;
@@ -2587,7 +2641,13 @@
         state = "ready";
       } else {
         state = "playing";
-        flap();
+        if (selectedMode === "diveBounce") {
+          bird.velocity = -5.6;
+          diveSlamActive = false;
+          diveCooldown = 6;
+        } else {
+          flap();
+        }
       }
     }
 
@@ -2599,6 +2659,12 @@
         rogueRestartLock = 30;
       }
       state = "playing";
+      if (selectedMode === "diveBounce") {
+        bird.velocity = -5.6;
+        diveSlamActive = false;
+        diveCooldown = 6;
+        return;
+      }
       if (selectedMode === "tapGlide" && isHolding) {
         isHoldingInput = true;
         holdDuration = 0;
@@ -2641,6 +2707,16 @@
       tunnelSlowTimer = 0;
       isHoldingInput = false;
       holdDuration = 0;
+      bouncePads = [];
+      bounceHazards = [];
+      bounceCoins = [];
+      bounceCombo = 0;
+      diveBestCombo = 0;
+      diveSlamActive = false;
+      diveCooldown = 0;
+      diveAirShield = 0;
+      padsCleared = 0;
+      divePadCount = 0;
 
       rogueFloor = 1;
       roguePipesCleared = 0;
@@ -2846,13 +2922,12 @@
       if (state === "menu") {
         const panelX = Math.round(W / 2 - 210);
 
-        // Chọn Chế độ chơi: CỔ ĐIỂN | SĂN BOSS | VƯỢT HẦM | ROGUELIKE
-        if (y >= 186 && y <= 230) {
-          if (x >= panelX + 38 && x < panelX + 120) selectMode("classic");
-          else if (x >= panelX + 125 && x < panelX + 207) selectMode("bossRaid");
-          else if (x >= panelX + 212 && x < panelX + 294) selectMode("tapGlide");
-          else if (x >= panelX + 299 && x <= panelX + 381) selectMode("roguelike");
-          return;
+        // Chọn Chế độ chơi: 5 Mode
+        for (const btn of getModeButtonRects(panelX)) {
+          if (hitTest(x, y, btn)) {
+            selectMode(btn.key);
+            return;
+          }
         }
 
         // Thanh chọn 5 Bản đồ: ◀ [Thẻ Map] ▶
@@ -3100,6 +3175,8 @@
             holdDuration = 0;
             flap();
           }
+        } else if (selectedMode === "diveBounce") {
+          triggerDiveSlam();
         } else {
           flap();
         }
@@ -3322,6 +3399,8 @@
               holdDuration = 0;
               flap();
             }
+          } else if (selectedMode === "diveBounce") {
+            triggerDiveSlam();
           } else {
             flap();
           }
@@ -6665,6 +6744,279 @@
         }
       }
       gusts = gusts.filter(g => g.x + g.width > -80);
+    }
+
+    function triggerDiveSlam() {
+      if (state !== "playing" || selectedMode !== "diveBounce") return;
+      if (diveSlamActive || diveCooldown > 0) return;
+      const cfg = DIVE_BOUNCE_SETTINGS[selectedLevel] || DIVE_BOUNCE_SETTINGS.normal;
+      diveSlamActive = true;
+      diveCooldown = 10;
+      bird.velocity = Math.max(bird.velocity, cfg.slamSpeed);
+      bird.rotation = 0.72;
+      flapPulse = 1;
+      for (let i = 0; i < 6; i++) {
+        particles.push({
+          x: bird.x + (Math.random() - 0.5) * 18,
+          y: bird.y - 10 - Math.random() * 14,
+          vx: (Math.random() - 0.5) * 1.2,
+          vy: -2.2 - Math.random() * 1.8,
+          life: 14 + Math.random() * 6,
+          maxLife: 20,
+          color: "#38bdf8",
+          kind: "windStreak",
+          size: 2.2
+        });
+      }
+    }
+
+    function spawnBouncePad(customX, isFirst = false) {
+      const cfg = DIVE_BOUNCE_SETTINGS[selectedLevel] || DIVE_BOUNCE_SETTINGS.normal;
+      const minPadY = Math.max(185, groundY - 255);
+      const maxPadY = groundY - 72;
+      const clampY = (val) => Math.max(minPadY, Math.min(maxPadY, Math.round(val)));
+
+      if (isFirst) {
+        const y0 = clampY(bird.y + 72);
+        const w0 = cfg.padWidth + 130;
+        divePadCount++;
+        bouncePads.push({
+          x: customX !== undefined ? customX : bird.x - 16,
+          y: y0,
+          baseY: y0,
+          w: w0,
+          h: 16,
+          type: "normal",
+          compress: 0,
+          scored: false,
+          shattered: false,
+          phase: 0
+        });
+        return;
+      }
+
+      const lastPad = bouncePads[bouncePads.length - 1];
+      const gapX = cfg.gapMin + Math.random() * (cfg.gapMax - cfg.gapMin);
+      const padX = Math.round((lastPad ? lastPad.x + lastPad.w : bird.x + 80) + gapX);
+      const refY = lastPad ? lastPad.baseY : Math.round((minPadY + maxPadY) * 0.5);
+      const dy = (Math.random() * 2 - 1) * cfg.maxDeltaY;
+      const baseY = clampY(refY + dy);
+
+      divePadCount++;
+      let type = "normal";
+      const roll = Math.random();
+      if (divePadCount >= 2 && roll < 0.22) {
+        type = "treasure";
+      } else if (selectedLevel !== "easy" && divePadCount >= 4 && roll < 0.42) {
+        type = "moving";
+      }
+
+      const pad = {
+        x: padX,
+        y: baseY,
+        baseY,
+        w: cfg.padWidth,
+        h: 16,
+        type,
+        compress: 0,
+        scored: false,
+        shattered: false,
+        phase: Math.random() * Math.PI * 2,
+        moveAmp: type === "moving" ? 18 : 0,
+        moveSpeed: 0.045
+      };
+      bouncePads.push(pad);
+
+      // Xu vòng cung nằm trên quỹ đạo nảy giữa 2 đệm
+      if (lastPad) {
+        const arcCount = 2 + (Math.random() < 0.45 ? 1 : 0);
+        const startX = lastPad.x + lastPad.w * 0.72;
+        const endX = pad.x + pad.w * 0.28;
+        for (let c = 0; c < arcCount; c++) {
+          const t = (c + 1) / (arcCount + 1);
+          const cx = Math.round(startX + (endX - startX) * t);
+          const arcLift = Math.sin(t * Math.PI) * 95;
+          const cy = Math.max(70, Math.round(lastPad.baseY * (1 - t) + baseY * t - 55 - arcLift));
+          bounceCoins.push({
+            x: cx,
+            y: cy,
+            radius: 11,
+            collected: false,
+            phase: c * 0.9 + Math.random() * 0.8
+          });
+        }
+
+        // Chướng ngại pha lê nổi giữa khoảng trống (có thể phá khi đang Super Bounce / Air Shield)
+        if (divePadCount >= 3 && Math.random() < cfg.hazardChance) {
+          const hx = Math.round((lastPad.x + lastPad.w + pad.x) * 0.5);
+          const minMid = Math.min(lastPad.baseY, baseY);
+          const hy = Math.max(82, minMid - 86 - Math.round(Math.random() * 34));
+          bounceHazards.push({
+            x: hx,
+            y: hy,
+            radius: 14,
+            broken: false,
+            phase: Math.random() * Math.PI * 2
+          });
+        }
+      }
+    }
+
+    function seedInitialBouncePads() {
+      bouncePads = [];
+      bounceHazards = [];
+      bounceCoins = [];
+      bounceCombo = 0;
+      diveBestCombo = 0;
+      diveSlamActive = false;
+      diveCooldown = 0;
+      diveAirShield = 0;
+      padsCleared = 0;
+      divePadCount = 0;
+      spawnBouncePad(bird.x - 16, true);
+      if (bouncePads[0]) {
+        bird.y = bouncePads[0].y - 72;
+      }
+      while (true) {
+        const last = bouncePads[bouncePads.length - 1];
+        if (!last || last.x + last.w >= W + 220) break;
+        spawnBouncePad();
+      }
+    }
+
+    function updateDiveBounce(dt, physics, speed) {
+      if (diveCooldown > 0) diveCooldown = Math.max(0, diveCooldown - dt);
+      if (diveAirShield > 0) diveAirShield = Math.max(0, diveAirShield - dt);
+
+      const lastPad = bouncePads[bouncePads.length - 1];
+      if (!lastPad || lastPad.x + lastPad.w < W + 160) {
+        spawnBouncePad();
+      }
+
+      const prevBottom = bird.y - bird.velocity * dt + bird.radius;
+      const currBottom = bird.y + bird.radius;
+      const minPadY = Math.max(185, groundY - 255);
+      const maxPadY = groundY - 72;
+
+      let landed = false;
+      for (const pad of bouncePads) {
+        pad.x -= speed * dt;
+        if (pad.type === "moving" && !pad.shattered) {
+          pad.y = Math.max(minPadY, Math.min(maxPadY, pad.baseY + Math.sin(worldTime * pad.moveSpeed + pad.phase) * pad.moveAmp));
+        }
+        if (pad.compress > 0) {
+          pad.compress = Math.max(0, pad.compress - 0.08 * dt);
+        }
+
+        if (landed || pad.shattered || bird.velocity < 0) continue;
+
+        const withinX = bird.x + bird.radius * 0.6 >= pad.x && bird.x - bird.radius * 0.6 <= pad.x + pad.w;
+        const crossedTop = prevBottom <= pad.y + pad.h && currBottom >= pad.y;
+        if (withinX && crossedTop) {
+          landed = true;
+          const wasSlam = diveSlamActive;
+          diveSlamActive = false;
+          diveCooldown = 6;
+          bird.y = pad.y - bird.radius;
+          pad.compress = 1.0;
+
+          const center = pad.x + pad.w * 0.5;
+          const isSweetSpot = Math.abs(bird.x - center) <= pad.w * 0.26;
+          const prevScore = score;
+          if (!pad.scored) {
+            pad.scored = true;
+            padsCleared++;
+          }
+
+          if (pad.type === "treasure" && wasSlam) {
+            pad.shattered = true;
+            bounceCombo++;
+            diveBestCombo = Math.max(diveBestCombo, bounceCombo);
+            diveAirShield = 45;
+            score += 2;
+            wallet += 3;
+            bird.velocity = -10.8;
+            screenShake = 8;
+            hitStopTimer = 2;
+            saveCollection();
+            makeParticles(center, pad.y, "#fde047", "royal", 18);
+            particles.push({ x: center, y: pad.y, vx: 0, vy: 0, life: 20, maxLife: 20, color: "#fde047", kind: "shockwave", size: 22 });
+            floatingTexts.push({ x: center, y: pad.y - 24, text: "💎 KHO BÁU +3 XU!", color: "#fde047", life: 46, maxLife: 46, vy: -1.1 });
+          } else if (wasSlam && isSweetSpot) {
+            bounceCombo++;
+            diveBestCombo = Math.max(diveBestCombo, bounceCombo);
+            diveAirShield = 45;
+            const bonusPts = 1 + Math.min(3, bounceCombo);
+            const bonusCoins = bounceCombo >= 3 ? 2 : 1;
+            score += bonusPts;
+            wallet += bonusCoins;
+            bird.velocity = -11.0;
+            screenShake = 7;
+            hitStopTimer = 2;
+            saveCollection();
+            makeParticles(center, pad.y, "#38bdf8", "star", 14);
+            makeParticles(center, pad.y, "#fde047", "spark", 10);
+            particles.push({ x: center, y: pad.y, vx: 0, vy: 0, life: 18, maxLife: 18, color: "#38bdf8", kind: "shockwave", size: 20 });
+            floatingTexts.push({ x: center, y: pad.y - 24, text: "⚡ SUPER x" + bounceCombo + " +" + bonusPts + "Đ", color: "#38bdf8", life: 44, maxLife: 44, vy: -1.1 });
+          } else if (wasSlam) {
+            bounceCombo = 0;
+            score += 1;
+            bird.velocity = -9.6;
+            screenShake = 4;
+            makeParticles(bird.x, pad.y, "#bae6fd", "spark", 8);
+            floatingTexts.push({ x: bird.x, y: pad.y - 18, text: "+1Đ", color: "#e0f2fe", life: 30, maxLife: 30, vy: -0.9 });
+          } else {
+            bounceCombo = 0;
+            score += 1;
+            bird.velocity = -7.6;
+            makeParticles(bird.x, pad.y, "#ffffff", "spark", 5);
+          }
+
+          syncHighScores(prevScore);
+        }
+      }
+
+      // Ăn xu vòng cung
+      for (const coin of bounceCoins) {
+        coin.x -= speed * dt;
+        if (!coin.collected && Math.hypot(bird.x - coin.x, bird.y - coin.y) < bird.radius + coin.radius + 4) {
+          coin.collected = true;
+          wallet += 1;
+          saveCollection();
+          makeParticles(coin.x, coin.y, "#fde047", "star", 8);
+          floatingTexts.push({ x: coin.x, y: coin.y - 12, text: "+1 XU", color: "#fde047", life: 30, maxLife: 30, vy: -0.9 });
+        }
+      }
+
+      // Va chạm chướng ngại pha lê trên không
+      for (const haz of bounceHazards) {
+        haz.x -= speed * dt;
+        if (haz.broken) continue;
+        if (Math.hypot(bird.x - haz.x, bird.y - haz.y) < bird.radius + haz.radius - 2) {
+          if (diveAirShield > 0) {
+            haz.broken = true;
+            const prevScore = score;
+            score += 2;
+            syncHighScores(prevScore);
+            screenShake = 6;
+            makeParticles(haz.x, haz.y, "#38bdf8", "royal", 14);
+            floatingTexts.push({ x: haz.x, y: haz.y - 18, text: "💥 PHÁ +2Đ", color: "#38bdf8", life: 38, maxLife: 38, vy: -1.0 });
+          } else if (!devMode) {
+            endGame();
+            return;
+          }
+        }
+      }
+
+      // Rơi xuống vực dưới groundY
+      if (!devMode && bird.y + bird.radius >= groundY) {
+        endGame();
+        return;
+      }
+
+      bouncePads = bouncePads.filter(p => !p.shattered && p.x + p.w > -100);
+      bounceCoins = bounceCoins.filter(c => !c.collected && c.x > -80);
+      bounceHazards = bounceHazards.filter(h => !h.broken && h.x > -80);
     }
 
     function drawBoss() {
@@ -11067,6 +11419,110 @@
       }
     }
 
+    function drawDiveBounce() {
+      // 1. Vẽ Xu vòng cung
+      for (const coin of bounceCoins) {
+        if (coin.collected || coin.x < -40 || coin.x > W + 40) continue;
+        const bob = Math.sin(worldTime * 0.1 + coin.phase) * 2.5;
+        drawGlowSprite("#fde047", coin.x, coin.y + bob, 16, 0.35);
+        ctx.save();
+        ctx.translate(coin.x, coin.y + bob);
+        const grad = ctx.createRadialGradient(-3, -3, 1, 0, 0, coin.radius);
+        grad.addColorStop(0, "#fffbeb");
+        grad.addColorStop(0.55, "#facc15");
+        grad.addColorStop(1, "#d97706");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(0, 0, coin.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#fef08a";
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        ctx.fillStyle = "#92400e";
+        ctx.font = "bold 10px Arial";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("★", 0, 0.5);
+        ctx.restore();
+      }
+
+      // 2. Vẽ Chướng Ngại Pha Lê trên không
+      for (const haz of bounceHazards) {
+        if (haz.broken || haz.x < -50 || haz.x > W + 50) continue;
+        drawGlowSprite("#f97316", haz.x, haz.y, haz.radius * 1.9, 0.36);
+        ctx.save();
+        ctx.translate(haz.x, haz.y);
+        ctx.rotate(worldTime * 0.04 + haz.phase);
+        const r = haz.radius;
+        ctx.fillStyle = "#ef4444";
+        ctx.strokeStyle = "#fed7aa";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let i = 0; i < 6; i++) {
+          const ang = (i * Math.PI) / 3;
+          const rad = i % 2 === 0 ? r + 3 : r - 3;
+          const px = Math.cos(ang) * rad;
+          const py = Math.sin(ang) * rad;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 3. Vẽ Đệm Bật Nảy (Normal / Treasure / Moving + Sweet-Spot phát sáng)
+      for (const pad of bouncePads) {
+        if (pad.shattered || pad.x + pad.w < -40 || pad.x > W + 40) continue;
+        const pressOffset = (pad.compress || 0) * 6;
+        const py = pad.y + pressOffset;
+        const center = pad.x + pad.w * 0.5;
+        const sweetW = pad.w * 0.52;
+        const sweetX = center - sweetW * 0.5;
+
+        ctx.save();
+        // Lò xo đỡ bên dưới
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.7)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(center - 12, py + pad.h);
+        ctx.lineTo(center + 10, py + pad.h + 6);
+        ctx.lineTo(center - 10, py + pad.h + 12);
+        ctx.stroke();
+
+        // Thân đệm
+        const isTreasure = pad.type === "treasure";
+        const isMoving = pad.type === "moving";
+        ctx.fillStyle = isTreasure ? "#b45309" : (isMoving ? "#0f766e" : "#1e3a5f");
+        roundedRect(pad.x, py, pad.w, pad.h, 8);
+        ctx.fill();
+
+        ctx.strokeStyle = isTreasure ? "#fde047" : (isMoving ? "#2dd4bf" : "#38bdf8");
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Vùng tâm Sweet-Spot phát sáng
+        drawGlowSprite(isTreasure ? "#fde047" : "#38bdf8", center, py + 4, sweetW * 0.55, 0.34);
+        ctx.fillStyle = isTreasure ? "#fde047" : "#38bdf8";
+        roundedRect(sweetX, py + 1.5, sweetW, 5.5, 3);
+        ctx.fill();
+
+        // Vết nứt / viên ngọc trên Đệm Kho Báu
+        if (isTreasure) {
+          ctx.strokeStyle = "#fef9c3";
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(center - 10, py + 3);
+          ctx.lineTo(center - 2, py + 10);
+          ctx.lineTo(center + 5, py + 6);
+          ctx.lineTo(center + 11, py + 13);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+
     function drawBossHUD() {
       if (!boss) return;
 
@@ -11458,6 +11914,13 @@
             size: 1.5 + Math.random() * 0.8
           });
         }
+      } else if (selectedMode === "diveBounce") {
+        bird.velocity += DIVE_GRAVITY * simDt;
+        const maxFall = diveSlamActive ? 14.5 : 7.4;
+        bird.velocity = Math.min(bird.velocity, maxFall);
+        bird.rotation = diveSlamActive
+          ? 0.72
+          : Math.min(0.85, Math.max(-0.55, bird.velocity * 0.085));
       } else {
         // Vật lý rơi bình thường khi không lướt
         bird.velocity += physics.gravity * simDt;
@@ -11469,6 +11932,10 @@
       }
 
       bird.y += bird.velocity * simDt;
+      if (selectedMode === "diveBounce" && bird.y < 24) {
+        bird.y = 24;
+        bird.velocity = Math.max(bird.velocity, 0.5);
+      }
       if (devMode) {
         clampBirdToPlayArea();
       }
@@ -11477,6 +11944,8 @@
         updateBossRaid(dt, physics, speed);
       } else if (selectedMode === "tapGlide") {
         updateTapGlide(dt, physics, speed);
+      } else if (selectedMode === "diveBounce") {
+        updateDiveBounce(dt, physics, speed);
       } else {
         // Classic & Roguelike mode: pipes, coins, updrafts, meteors, fish schools
         const effRadius = getEffectiveBirdRadius();
@@ -17789,6 +18258,34 @@
         ctx.restore();
       }
 
+      if (state === "playing" && selectedMode === "diveBounce") {
+        if (diveSlamActive) {
+          drawGlowSprite("#38bdf8", bird.x, bird.y, bird.radius + 18, 0.42);
+          ctx.save();
+          ctx.globalCompositeOperation = "lighter";
+          ctx.strokeStyle = "rgba(125, 211, 252, 0.85)";
+          ctx.lineWidth = 2.6;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(bird.x - 8, bird.y - 30);
+          ctx.lineTo(bird.x - 4, bird.y - 8);
+          ctx.moveTo(bird.x + 8, bird.y - 30);
+          ctx.lineTo(bird.x + 4, bird.y - 8);
+          ctx.stroke();
+          ctx.restore();
+        }
+        if (diveAirShield > 0) {
+          drawGlowSprite("#fde047", bird.x, bird.y, bird.radius + 20, 0.35);
+          ctx.save();
+          ctx.strokeStyle = "#fde047";
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.arc(bird.x, bird.y, bird.radius + 8, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
       const isShrunk = (state === "playing" && mapMech && shrinkTimer > 0);
       const bScale = getEffectiveBirdRadius() / bird.radius;
       if (isShrunk) {
@@ -19436,7 +19933,11 @@
 
         // Chỉ vẽ modeLabel khi KHÔNG PHẢI roguelike để tránh đè chữ lên HUD Tầng
         if (selectedMode !== "roguelike") {
-          const modeLabel = selectedMode === "tapGlide" ? "VƯỢT HẦM • " + getMap().name + " (" + getLevel().name + ")" : getMap().name + " • " + getLevel().name;
+          const modeLabel = selectedMode === "tapGlide"
+            ? "VƯỢT HẦM • " + getMap().name + " (" + getLevel().name + ")"
+            : selectedMode === "diveBounce"
+            ? "BẬT NẢY • " + getMap().name + " (" + getLevel().name + ")"
+            : getMap().name + " • " + getLevel().name;
           ctx.fillText(modeLabel, 18, 84);
           if (selectedMode === "tapGlide") {
             ctx.fillStyle = darkBg ? "#22d3ee" : "#0369a1";
@@ -19448,6 +19949,19 @@
               ctx.fillStyle = tunnelBoostTimer > 0 ? "#fde047" : (tunnelSlowTimer > 0 ? "#38bdf8" : (tunnelGlitchTimer > 0 ? "#06b6d4" : "#fff3b0"));
               const statusTxt = tunnelBoostTimer > 0 ? "🚀 SIÊU TỐC HẦM" : (tunnelSlowTimer > 0 ? "⏳ SLOW-MO" : (tunnelGlitchTimer > 0 ? "⚡ GLITCH NEON x2 XU" : "🛡 KHIÊN HẦM"));
               ctx.fillText(statusTxt, W / 2, 134);
+              ctx.textAlign = "left";
+            }
+            ctx.fillStyle = darkBg ? "#e2e8f0" : "#14354a";
+            ctx.font = "bold 12px Arial";
+          } else if (selectedMode === "diveBounce") {
+            ctx.fillStyle = darkBg ? "#38bdf8" : "#0369a1";
+            ctx.font = "bold 11.5px Arial";
+            ctx.fillText("ĐỆM " + padsCleared, 18, 102);
+            if (bounceCombo >= 1) {
+              ctx.textAlign = "center";
+              ctx.font = "bold 13px Arial";
+              ctx.fillStyle = diveAirShield > 0 ? "#fde047" : "#38bdf8";
+              ctx.fillText(diveAirShield > 0 ? "🔥 COMBO x" + bounceCombo + " • XUNG LỰC" : "🔥 COMBO x" + bounceCombo, W / 2, 134);
               ctx.textAlign = "left";
             }
             ctx.fillStyle = darkBg ? "#e2e8f0" : "#14354a";
@@ -19811,24 +20325,19 @@
 
       drawWallet(panelX + 154, 124);
 
-      // ---- Chọn Chế độ chơi (3 Mode) ----
+      // ---- Chọn Chế độ chơi (5 Mode) ----
       ctx.textAlign = "center";
       ctx.textBaseline = "alphabetic";
       ctx.font = "13px Arial";
       ctx.fillStyle = "#e8f7ff";
       ctx.fillText("Chế độ chơi", W / 2, 178);
 
-      const modeButtons = [
-        { key: "classic", x: panelX + 38, label: "CỔ ĐIỂN", sub: "Ống nước" },
-        { key: "bossRaid", x: panelX + 125, label: "SĂN BOSS", sub: "Đòn skin" },
-        { key: "tapGlide", x: panelX + 212, label: "VƯỢT HẦM", sub: "Nhấn-giữ" },
-        { key: "roguelike", x: panelX + 299, label: "ROGUELIKE", sub: "Thẻ nâng cấp" }
-      ];
+      const modeButtons = getModeButtonRects(panelX);
 
       for (const btn of modeButtons) {
         const isSel = selectedMode === btn.key;
         ctx.fillStyle = isSel ? "#38bdf8" : "#24435c";
-        roundedRect(btn.x, 186, 82, 44, 8);
+        roundedRect(btn.x, btn.y, btn.w, btn.h, 8);
         ctx.fill();
 
         ctx.strokeStyle = isSel ? "#e0f2fe" : "#567994";
@@ -19836,12 +20345,12 @@
         ctx.stroke();
 
         ctx.fillStyle = isSel ? "#082f49" : "#fff";
-        ctx.font = "bold 11px Arial";
-        ctx.fillText(btn.label, btn.x + 41, 204);
+        ctx.font = "bold 10px Arial";
+        ctx.fillText(btn.label, btn.x + btn.w / 2, btn.y + 18);
 
-        ctx.font = "9.5px Arial";
+        ctx.font = "9px Arial";
         ctx.fillStyle = isSel ? "#0c4a6e" : "#bae6fd";
-        ctx.fillText(btn.sub, btn.x + 41, 222);
+        ctx.fillText(btn.sub, btn.x + btn.w / 2, btn.y + 36);
       }
 
       // ---- Chọn Bản đồ (5 Map với nút ◀ ▶) ----
@@ -19887,9 +20396,9 @@
       ctx.fillText("Cấp độ", W / 2, 324);
 
       const levelButtons = [
-        { key: "easy", x: panelX + 40, label: "DỄ", sub: selectedMode === "bossRaid" ? "Boss chậm" : (selectedMode === "tapGlide" ? "Hầm rộng" : "Khe rộng") },
+        { key: "easy", x: panelX + 40, label: "DỄ", sub: selectedMode === "bossRaid" ? "Boss chậm" : (selectedMode === "tapGlide" ? "Hầm rộng" : (selectedMode === "diveBounce" ? "Đệm rộng" : "Khe rộng")) },
         { key: "normal", x: panelX + 157, label: "VỪA", sub: "Cân bằng" },
-        { key: "hard", x: panelX + 274, label: "KHÓ", sub: selectedMode === "bossRaid" ? "Boss nhanh" : (selectedMode === "tapGlide" ? "Hầm hẹp" : "Thử thách") }
+        { key: "hard", x: panelX + 274, label: "KHÓ", sub: selectedMode === "bossRaid" ? "Boss nhanh" : (selectedMode === "tapGlide" ? "Hầm hẹp" : (selectedMode === "diveBounce" ? "Đệm hẹp" : "Thử thách")) }
       ];
 
       for (const button of levelButtons) {
@@ -19932,7 +20441,7 @@
       ctx.textBaseline = "alphabetic";
       ctx.fillStyle = "#ffe58a";
       ctx.font = "13px Arial";
-      const modeRecordName = selectedMode === "bossRaid" ? "Boss hạ" : (selectedMode === "tapGlide" ? "Điểm cao" : (selectedMode === "roguelike" ? "Điểm cao" : "Kỷ lục"));
+      const modeRecordName = selectedMode === "bossRaid" ? "Boss hạ" : (selectedMode === "tapGlide" ? "Điểm cao" : (selectedMode === "roguelike" || selectedMode === "diveBounce" ? "Điểm cao" : "Kỷ lục"));
       ctx.fillText(
         "Skin: " + skins[equippedSkin].name + "  •  " + modeRecordName + ": " + bestScore,
         W / 2,
@@ -19944,7 +20453,7 @@
       const footerHint =
         skins[equippedSkin]?.dualForm
           ? "Nhấn E hoặc chạm 2 ngón để biến hình!"
-          : (selectedMode === "bossRaid" ? "Né đòn và ăn Ngọc Xung Kích để diệt Boss!" : (selectedMode === "tapGlide" ? TAP_GLIDE_MAP_TWISTS[selectedMap] : curMap.hint));
+          : (selectedMode === "bossRaid" ? "Né đòn và ăn Ngọc Xung Kích để diệt Boss!" : (selectedMode === "tapGlide" ? TAP_GLIDE_MAP_TWISTS[selectedMap] : (selectedMode === "diveBounce" ? "1 chạm bổ nhào trúng tâm đệm để Super Bounce & phá kho báu!" : curMap.hint)));
       ctx.fillText(footerHint, W / 2, 588);
     }
 
@@ -20309,8 +20818,9 @@
       const modeOverSub =
         selectedMode === "bossRaid" ? "Săn Boss  •  " + getLevel().name :
         (selectedMode === "tapGlide" ? "Vượt Hầm  •  " + getLevel().name :
+        (selectedMode === "diveBounce" ? "Bật Nảy  •  " + getLevel().name :
         (selectedMode === "roguelike" ? "Roguelike • " + getLevel().name :
-        getMap().name + "  •  " + getLevel().name));
+        getMap().name + "  •  " + getLevel().name)));
       ctx.fillText(modeOverSub, W / 2, 352);
 
       drawWallet(panelX + 154, 365);
@@ -20820,6 +21330,18 @@
         };
       }
 
+      if (selectedMode === "diveBounce") {
+        return {
+          title: "CHẾ ĐỘ BẬT NẢY (1 CHẠM)",
+          accent: "#38bdf8",
+          bullets: [
+            "👇 1 chạm để Bổ Nhào cắm xuống đệm đàn hồi giúp bật vọt thật cao.",
+            "⚡ Đáp trúng vùng tâm sáng để kích hoạt SUPER BOUNCE & Xung Lực phá chướng ngại.",
+            "💎 Bổ nhào vỡ Đệm Kho Báu ăn +3 xu & gom dãy xu vàng trên không!"
+          ]
+        };
+      }
+
       const mapBriefings = {
         default: {
           title: "MẶC ĐỊNH",
@@ -21096,6 +21618,8 @@
         }
         drawGusts();
         drawTunnels();
+      } else if (selectedMode === "diveBounce") {
+        drawDiveBounce();
       } else {
         for (const pipe of pipes) {
           drawPipe(pipe);

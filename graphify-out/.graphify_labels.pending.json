@@ -3,7 +3,7 @@
   "1": "update",
   "2": "draw",
   "3": "divebounce.test.js",
-  "4": "roundedRect",
+  "4": "drawRogueDraft",
   "5": "dualforms.test.js",
   "6": "loadBestScore",
   "7": "handlePointer",
@@ -15,7 +15,7 @@
   "13": "navigation.test.js",
   "14": "manifest.json",
   "15": "AGENTS.md",
-  "16": "updatePortalPhase",
+  "16": "buildBonusFormation",
   "17": "sw.js",
   "18": "tapglide.test.js",
   "19": "pwa.test.js",
@@ -24,8 +24,10 @@
   "22": "features.test.js",
   "23": "maps.test.js",
   "24": "handlePointer",
-  "25": "drawGlowSprite",
+  "25": "roundedRect",
   "26": "vfx.test.js",
-  "27": "drawBird",
-  "28": "drawParticles"
+  "27": "drawBirdRibbonTrail",
+  "28": "drawParticles",
+  "29": "drawDiveUpgradeControls",
+  "30": "drawDiveUpgradeModal"
 }

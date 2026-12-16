@@ -9,11 +9,21 @@ const ROOT_DIR = path.join(__dirname, "..");
 function createDualFormsSandbox() {
   const noop = () => {};
   const store = {};
+  const metrics = { pathOps: 0, gradientCount: 0 };
+  const PATH_METHODS = new Set(["moveTo", "lineTo", "bezierCurveTo", "quadraticCurveTo", "arc", "ellipse", "fillRect", "strokeRect"]);
   const ctxProxy = new Proxy({}, {
     get(_t, p) {
       if (p === "measureText") return () => ({ width: 40 });
-      if (p === "createLinearGradient" || p === "createRadialGradient") return () => ({ addColorStop: noop });
+      if (p === "createLinearGradient" || p === "createRadialGradient") {
+        return () => {
+          metrics.gradientCount++;
+          return { addColorStop: noop };
+        };
+      }
       if (p === "canvas") return { width: 420, height: 844 };
+      if (PATH_METHODS.has(p)) {
+        return () => { metrics.pathOps++; };
+      }
       return noop;
     },
     set() { return true; }
@@ -102,6 +112,11 @@ function createDualFormsSandbox() {
   );
   vm.runInContext(coreCode, sandbox, { filename: "roguelike-core.js" });
   vm.runInContext(patched, sandbox, { filename: "game.js" });
+  sandbox.__dualTest.resetMetrics = () => {
+    metrics.pathOps = 0;
+    metrics.gradientCount = 0;
+  };
+  sandbox.__dualTest.getMetrics = () => ({ ...metrics });
   return sandbox.__dualTest;
 }
 
@@ -169,7 +184,11 @@ test("test_five_new_dual_form_skins_complete_lifecycle", () => {
       api.skinForms[spec.id] = form;
       api.clearLists();
       api.setTransformFlash(0.7);
+      api.resetMetrics();
       api.drawBirdAt(150, 260, 1, 0, spec.id);
+      const drawMetrics = api.getMetrics();
+      assert.ok(drawMetrics.pathOps >= 20, `${spec.id} (${form}) must render AAA multi-layer geometry (pathOps=${drawMetrics.pathOps} >= 20)`);
+      assert.ok(drawMetrics.gradientCount >= 1, `${spec.id} (${form}) must use multi-stop gradients (gradientCount=${drawMetrics.gradientCount} >= 1)`);
       api.setTransformFlash(0);
       api.drawBird();
       api.drawShowcaseCard(spec.id, false);

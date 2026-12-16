@@ -3,8 +3,8 @@
   "1": "update",
   "2": "draw",
   "3": "divebounce.test.js",
-  "4": "drawRogueDraft",
-  "5": "drawBirdAt",
+  "4": "roundedRect",
+  "5": "dualforms.test.js",
   "6": "loadBestScore",
   "7": "handlePointer",
   "8": "spawnSkinDeathEffect",
@@ -15,13 +15,13 @@
   "13": "navigation.test.js",
   "14": "manifest.json",
   "15": "AGENTS.md",
-  "16": "buildBonusFormation",
+  "16": "updatePortalPhase",
   "17": "sw.js",
   "18": "tapglide.test.js",
   "19": "pwa.test.js",
-  "20": "ref_node_assert",
+  "20": "ref_node_fs",
   "21": "bossraid.test.js",
   "22": "features.test.js",
   "23": "maps.test.js",
-  "24": "ref_node_fs"
+  "24": "toggleDualForm"
 }

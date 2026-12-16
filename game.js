@@ -659,10 +659,88 @@
         desc: "2 Dạng (Prime / Nemesis) — E / Chạm 2 ngón",
         tier: 9,
         afterimage: "#38bdf8"
+      },
+      kitsuneSpirit: {
+        name: "Cửu Vĩ Hồ Ly",
+        price: 10000,
+        unlockScore: 0,
+        dualForm: true,
+        body1: "#f8fafc",
+        body2: "#38bdf8",
+        wing: "#bae6fd",
+        beak: "#fbbf24",
+        particle: "#38bdf8",
+        effect: "kitsuneAura",
+        desc: "2 Dạng (Bạch Hồ / Xích Hồ) — E / Chạm 2 ngón",
+        tier: 9,
+        afterimage: "#38bdf8"
+      },
+      celestialFallen: {
+        name: "Thiên Sứ & Ác Quỷ",
+        price: 10000,
+        unlockScore: 0,
+        dualForm: true,
+        body1: "#fefce8",
+        body2: "#fde047",
+        wing: "#ffffff",
+        beak: "#f59e0b",
+        particle: "#fde047",
+        effect: "angelDemon",
+        desc: "2 Dạng (Thiên Sứ / Ma Vương) — E / Chạm 2 ngón",
+        tier: 9,
+        afterimage: "#fde047"
+      },
+      twinDragon: {
+        name: "Song Long Thái Cực",
+        price: 10000,
+        unlockScore: 0,
+        dualForm: true,
+        body1: "#10b981",
+        body2: "#047857",
+        wing: "#34d399",
+        beak: "#fde047",
+        particle: "#10b981",
+        effect: "twinDragon",
+        desc: "2 Dạng (Thanh Long / Hắc Long) — E / Chạm 2 ngón",
+        tier: 9,
+        afterimage: "#10b981"
+      },
+      shinobiShogun: {
+        name: "Ảnh Nhẫn & Quỷ Võ",
+        price: 10000,
+        unlockScore: 0,
+        dualForm: true,
+        body1: "#1e293b",
+        body2: "#38bdf8",
+        wing: "#94a3b8",
+        beak: "#e2e8f0",
+        particle: "#38bdf8",
+        effect: "shinobiOni",
+        desc: "2 Dạng (Bạch Nhẫn / Xích Quỷ) — E / Chạm 2 ngón",
+        tier: 9,
+        afterimage: "#38bdf8"
+      },
+      anubisHorus: {
+        name: "Thần Quyền Ai Cập",
+        price: 10000,
+        unlockScore: 0,
+        dualForm: true,
+        body1: "#fbbf24",
+        body2: "#1d4ed8",
+        wing: "#fde047",
+        beak: "#ffffff",
+        particle: "#fbbf24",
+        effect: "egyptDivine",
+        desc: "2 Dạng (Horus / Anubis) — E / Chạm 2 ngón",
+        tier: 9,
+        afterimage: "#fbbf24"
       }
     };
 
-    const specialSkins = ["immortalPhoenix", "symbioteWeaver", "bladeSovereign", "pixelOverlord", "cyberPrime"];
+    const specialSkins = [
+      "immortalPhoenix", "symbioteWeaver", "bladeSovereign", "pixelOverlord", "cyberPrime",
+      "kitsuneSpirit", "celestialFallen", "twinDragon", "shinobiShogun", "anubisHorus"
+    ];
 
     const skinOrder = [
       // Trang 1 (6)
@@ -679,7 +757,8 @@
       // 5 Skin Vĩnh Cửu Mới (2000 xu, tier: 8)
       "stormLeviathan", "eclipseReaper", "astralMecha", "sacredQilin", "celestialMaestro",
       // Bệ Vinh Danh Độc Tôn & Thành Tựu (Skin Đặc Biệt 2 Dạng)
-      "immortalPhoenix", "symbioteWeaver", "bladeSovereign", "pixelOverlord", "cyberPrime"
+      "immortalPhoenix", "symbioteWeaver", "bladeSovereign", "pixelOverlord", "cyberPrime",
+      "kitsuneSpirit", "celestialFallen", "twinDragon", "shinobiShogun", "anubisHorus"
     ];
 
     const regularSkins = skinOrder.filter(id => !specialSkins.includes(id));
@@ -757,7 +836,12 @@
       symbioteWeaver: "spider",
       bladeSovereign: "divine",
       pixelOverlord: "8bit",
-      cyberPrime: "prime"
+      cyberPrime: "prime",
+      kitsuneSpirit: "celestial",
+      celestialFallen: "angel",
+      twinDragon: "jade",
+      shinobiShogun: "shinobi",
+      anubisHorus: "horus"
     };
 
     // Dạng biến hình của Phượng Hoàng Bất Tử ("solar" | "azure") - giữ tương thích ngược
@@ -783,6 +867,26 @@
       const savedCyberPrime = localStorage.getItem("flappyCyberPrimeForm");
       if (savedCyberPrime === "prime" || savedCyberPrime === "nemesis") {
         skinForms.cyberPrime = savedCyberPrime;
+      }
+      const savedKitsune = localStorage.getItem("flappyKitsuneForm");
+      if (savedKitsune === "celestial" || savedKitsune === "crimson") {
+        skinForms.kitsuneSpirit = savedKitsune;
+      }
+      const savedCelestialFallen = localStorage.getItem("flappyCelestialFallenForm");
+      if (savedCelestialFallen === "angel" || savedCelestialFallen === "demon") {
+        skinForms.celestialFallen = savedCelestialFallen;
+      }
+      const savedTwinDragon = localStorage.getItem("flappyTwinDragonForm");
+      if (savedTwinDragon === "jade" || savedTwinDragon === "obsidian") {
+        skinForms.twinDragon = savedTwinDragon;
+      }
+      const savedShinobi = localStorage.getItem("flappyShinobiForm");
+      if (savedShinobi === "shinobi" || savedShinobi === "oni") {
+        skinForms.shinobiShogun = savedShinobi;
+      }
+      const savedAnubisHorus = localStorage.getItem("flappyAnubisHorusForm");
+      if (savedAnubisHorus === "horus" || savedAnubisHorus === "anubis") {
+        skinForms.anubisHorus = savedAnubisHorus;
       }
     } catch {
       // Mặc định.
@@ -823,6 +927,11 @@
         localStorage.setItem("flappyBladeForm", skinForms.bladeSovereign);
         localStorage.setItem("flappyPixelEra", skinForms.pixelOverlord);
         localStorage.setItem("flappyCyberPrimeForm", skinForms.cyberPrime);
+        localStorage.setItem("flappyKitsuneForm", skinForms.kitsuneSpirit);
+        localStorage.setItem("flappyCelestialFallenForm", skinForms.celestialFallen);
+        localStorage.setItem("flappyTwinDragonForm", skinForms.twinDragon);
+        localStorage.setItem("flappyShinobiForm", skinForms.shinobiShogun);
+        localStorage.setItem("flappyAnubisHorusForm", skinForms.anubisHorus);
       } catch {
         // Bỏ qua.
       }
@@ -1740,40 +1849,131 @@
       } else if (targetSkin === "cyberPrime") {
         skinForms.cyberPrime = skinForms.cyberPrime === "prime" ? "nemesis" : "prime";
         saveSkinForms();
-        screenShake = 10;
+        screenShake = 12;
         const isNemesis = skinForms.cyberPrime === "nemesis";
         const c1 = isNemesis ? "#a855f7" : "#38bdf8";
-        const c2 = isNemesis ? "#ef4444" : "#dc2626";
+        const c2 = isNemesis ? "#ef4444" : "#f59e0b";
         transformFlash = 1.0;
         transformFlashColor = c1;
 
-        particles.push({
-          x: fx, y: fy, vx: 0, vy: 0,
-          life: 20, maxLife: 20, color: c1, kind: "shockwave", size: 16
-        });
-        particles.push({
-          x: fx, y: fy, vx: 0, vy: 0,
-          life: 26, maxLife: 26, color: c2, kind: "shockwave", size: 28
-        });
-        for (let i = 0; i < 18; i++) {
-          const a = (i / 18) * Math.PI * 2;
-          const spd = 2.6 + Math.random() * 2.6;
+        for (const [r, col, life] of [[18, c1, 22], [30, c2, 28], [40, "#ffffff", 18]]) {
+          particles.push({ x: fx, y: fy, vx: 0, vy: 0, life, maxLife: life, color: col, kind: "shockwave", size: r });
+        }
+        for (let i = 0; i < 28; i++) {
+          const a = (i / 28) * Math.PI * 2;
+          const spd = 2.8 + Math.random() * 3.2;
           particles.push({
             x: fx, y: fy,
             vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
-            life: 22 + Math.random() * 12, maxLife: 34,
-            color: i % 3 === 0 ? "#cbd5e1" : (i % 2 === 0 ? c1 : c2),
-            kind: i % 3 === 0 ? "debris" : (i % 2 === 0 ? "bolt" : "spark"),
-            rotSpeed: 0.25,
-            size: i % 3 === 0 ? 3.5 : (i % 2 === 0 ? 7.5 : 3.2)
+            life: 24 + Math.random() * 14, maxLife: 38,
+            color: i % 4 === 0 ? "#ffffff" : (i % 3 === 0 ? "#cbd5e1" : (i % 2 === 0 ? c1 : c2)),
+            kind: i % 4 === 0 ? "bolt" : (i % 3 === 0 ? "debris" : (i % 2 === 0 ? "vaporStreak" : "spark")),
+            rotSpeed: 0.28,
+            length: 16,
+            size: i % 4 === 0 ? 8.5 : (i % 3 === 0 ? 4.0 : 3.4)
           });
         }
         floatingTexts.push({
-          x: fx, y: fy - 28,
-          text: isNemesis ? "⚡ DARK NEMESIS!" : "⚡ AUTOBOT PRIME!",
+          x: fx, y: fy - 30,
+          text: isNemesis ? "⚡ DARK NEMESIS PRIME!" : "⚡ MATRIX AUTOBOT PRIME!",
           color: c1,
-          life: 44, maxLife: 44, vy: -1.1
+          life: 48, maxLife: 48, vy: -1.2
         });
+      } else if (targetSkin === "kitsuneSpirit") {
+        skinForms.kitsuneSpirit = skinForms.kitsuneSpirit === "celestial" ? "crimson" : "celestial";
+        saveSkinForms();
+        screenShake = 9;
+        const isCrimson = skinForms.kitsuneSpirit === "crimson";
+        const c1 = isCrimson ? "#ef4444" : "#38bdf8";
+        const c2 = isCrimson ? "#f97316" : "#fef08a";
+        transformFlash = 1.0;
+        transformFlashColor = c1;
+        particles.push({ x: fx, y: fy, vx: 0, vy: 0, life: 22, maxLife: 22, color: c1, kind: "shockwave", size: 22 });
+        particles.push({ x: fx, y: fy, vx: 0, vy: 0, life: 28, maxLife: 28, color: c2, kind: "shockwave", size: 32 });
+        for (let i = 0; i < 20; i++) {
+          const a = (i / 20) * Math.PI * 2;
+          particles.push({
+            x: fx, y: fy, vx: Math.cos(a) * (2.5 + Math.random() * 2.4), vy: Math.sin(a) * (2.5 + Math.random() * 2.4),
+            life: 24 + Math.random() * 10, maxLife: 34, color: i % 2 === 0 ? c1 : c2, kind: i % 3 === 0 ? "star" : "ember", size: 4
+          });
+        }
+        floatingTexts.push({ x: fx, y: fy - 28, text: isCrimson ? "🦊 XÍCH HỒ HUYẾT NGUYỆT!" : "🦊 BẠCH HỒ TIÊN CẢNH!", color: c1, life: 44, maxLife: 44, vy: -1.1 });
+      } else if (targetSkin === "celestialFallen") {
+        skinForms.celestialFallen = skinForms.celestialFallen === "angel" ? "demon" : "angel";
+        saveSkinForms();
+        screenShake = 10;
+        const isDemon = skinForms.celestialFallen === "demon";
+        const c1 = isDemon ? "#dc2626" : "#fde047";
+        const c2 = isDemon ? "#f97316" : "#ffffff";
+        transformFlash = 1.0;
+        transformFlashColor = c1;
+        particles.push({ x: fx, y: fy, vx: 0, vy: 0, life: 22, maxLife: 22, color: c1, kind: "shockwave", size: 24 });
+        particles.push({ x: fx, y: fy, vx: 0, vy: 0, life: 28, maxLife: 28, color: c2, kind: "shockwave", size: 34 });
+        for (let i = 0; i < 20; i++) {
+          const a = (i / 20) * Math.PI * 2;
+          particles.push({
+            x: fx, y: fy, vx: Math.cos(a) * (2.8 + Math.random() * 2.5), vy: Math.sin(a) * (2.8 + Math.random() * 2.5),
+            life: 24 + Math.random() * 10, maxLife: 34, color: i % 2 === 0 ? c1 : c2, kind: i % 2 === 0 ? "royal" : "feather", size: 4
+          });
+        }
+        floatingTexts.push({ x: fx, y: fy - 28, text: isDemon ? "😈 MA VƯƠNG ĐỊA NGỤC!" : "😇 THÁNH NỮ THIÊN GIỚI!", color: c1, life: 44, maxLife: 44, vy: -1.1 });
+      } else if (targetSkin === "twinDragon") {
+        skinForms.twinDragon = skinForms.twinDragon === "jade" ? "obsidian" : "jade";
+        saveSkinForms();
+        screenShake = 10;
+        const isObs = skinForms.twinDragon === "obsidian";
+        const c1 = isObs ? "#a855f7" : "#10b981";
+        const c2 = isObs ? "#f43f5e" : "#fde047";
+        transformFlash = 1.0;
+        transformFlashColor = c1;
+        particles.push({ x: fx, y: fy, vx: 0, vy: 0, life: 22, maxLife: 22, color: c1, kind: "shockwave", size: 22 });
+        particles.push({ x: fx, y: fy, vx: 0, vy: 0, life: 28, maxLife: 28, color: c2, kind: "shockwave", size: 32 });
+        for (let i = 0; i < 22; i++) {
+          const a = (i / 22) * Math.PI * 2;
+          particles.push({
+            x: fx, y: fy, vx: Math.cos(a) * (3 + Math.random() * 2.4), vy: Math.sin(a) * (3 + Math.random() * 2.4),
+            life: 24 + Math.random() * 10, maxLife: 34, color: i % 2 === 0 ? c1 : c2, kind: i % 3 === 0 ? "bolt" : "star", size: 4.5
+          });
+        }
+        floatingTexts.push({ x: fx, y: fy - 28, text: isObs ? "🐉 HẮC LONG HỦY DIỆT!" : "🐉 THANH LONG NGỌC ĐẾ!", color: c1, life: 44, maxLife: 44, vy: -1.1 });
+      } else if (targetSkin === "shinobiShogun") {
+        skinForms.shinobiShogun = skinForms.shinobiShogun === "shinobi" ? "oni" : "shinobi";
+        saveSkinForms();
+        screenShake = 10;
+        const isOni = skinForms.shinobiShogun === "oni";
+        const c1 = isOni ? "#ef4444" : "#38bdf8";
+        const c2 = isOni ? "#fbbf24" : "#e2e8f0";
+        transformFlash = 1.0;
+        transformFlashColor = c1;
+        particles.push({ x: fx, y: fy, vx: 0, vy: 0, life: 22, maxLife: 22, color: c1, kind: "shockwave", size: 22 });
+        particles.push({ x: fx, y: fy, vx: 0, vy: 0, life: 28, maxLife: 28, color: c2, kind: "shockwave", size: 30 });
+        for (let i = 0; i < 20; i++) {
+          const a = (i / 20) * Math.PI * 2;
+          particles.push({
+            x: fx, y: fy, vx: Math.cos(a) * (3.2 + Math.random() * 2.4), vy: Math.sin(a) * (3.2 + Math.random() * 2.4),
+            life: 22 + Math.random() * 10, maxLife: 32, color: i % 2 === 0 ? c1 : c2, kind: i % 2 === 0 ? "slash" : "spark", size: 6
+          });
+        }
+        floatingTexts.push({ x: fx, y: fy - 28, text: isOni ? "👹 XÍCH QUỶ TƯỚNG QUÂN!" : "🥷 BẠCH NHẪN SƯ!", color: c1, life: 44, maxLife: 44, vy: -1.1 });
+      } else if (targetSkin === "anubisHorus") {
+        skinForms.anubisHorus = skinForms.anubisHorus === "horus" ? "anubis" : "horus";
+        saveSkinForms();
+        screenShake = 10;
+        const isAnubis = skinForms.anubisHorus === "anubis";
+        const c1 = isAnubis ? "#8b5cf6" : "#fbbf24";
+        const c2 = isAnubis ? "#2dd4bf" : "#ffffff";
+        transformFlash = 1.0;
+        transformFlashColor = c1;
+        particles.push({ x: fx, y: fy, vx: 0, vy: 0, life: 22, maxLife: 22, color: c1, kind: "shockwave", size: 22 });
+        particles.push({ x: fx, y: fy, vx: 0, vy: 0, life: 28, maxLife: 28, color: c2, kind: "shockwave", size: 32 });
+        for (let i = 0; i < 20; i++) {
+          const a = (i / 20) * Math.PI * 2;
+          particles.push({
+            x: fx, y: fy, vx: Math.cos(a) * (2.6 + Math.random() * 2.5), vy: Math.sin(a) * (2.6 + Math.random() * 2.5),
+            life: 24 + Math.random() * 10, maxLife: 34, color: i % 2 === 0 ? c1 : c2, kind: i % 2 === 0 ? "royal" : "star", size: 4.5
+          });
+        }
+        floatingTexts.push({ x: fx, y: fy - 28, text: isAnubis ? "🐺 ANUBIS THẦN CHẾT!" : "🦅 HORUS MẶT TRỜI!", color: c1, life: 44, maxLife: 44, vy: -1.1 });
       }
     }
 
@@ -2215,21 +2415,85 @@
       } else if (id === "cyberPrime") {
         const isNemesis = skinForms.cyberPrime === "nemesis";
         const jetCol = isNemesis ? "#a855f7" : "#38bdf8";
-        const subCol = isNemesis ? "#ef4444" : "#f97316";
+        const subCol = isNemesis ? "#ef4444" : "#f59e0b";
         particles.push({
           x: bird.x - 10, y: bird.y, vx: -1.0, vy: 0,
-          life: 16, maxLife: 16, color: jetCol, kind: "shockwave", size: 14
+          life: 18, maxLife: 18, color: jetCol, kind: "shockwave", size: 18
         });
-        for (let i = 0; i < 10; i++) {
-          const stack = i % 2 === 0 ? -7 : 5;
+        particles.push({
+          x: bird.x - 6, y: bird.y, vx: -0.6, vy: 0,
+          life: 22, maxLife: 22, color: subCol, kind: "shockwave", size: 26
+        });
+        for (let i = 0; i < 16; i++) {
+          const stack = i % 2 === 0 ? -8 : 6;
           particles.push({
-            x: bird.x - 14, y: bird.y + stack + (Math.random() - 0.5) * 4,
-            vx: -3.6 - Math.random() * 2.2, vy: (Math.random() - 0.5) * 1.4,
-            life: 16 + Math.random() * 8, maxLife: 24,
+            x: bird.x - 14, y: bird.y + stack + (Math.random() - 0.5) * 6,
+            vx: -4.0 - Math.random() * 2.6, vy: (Math.random() - 0.5) * 1.8,
+            life: 18 + Math.random() * 10, maxLife: 28,
             color: i % 3 === 0 ? "#ffffff" : (i % 2 === 0 ? jetCol : subCol),
-            kind: i % 4 === 0 ? "bolt" : "vaporStreak",
-            length: 14 + Math.random() * 12,
-            size: i % 4 === 0 ? 6.5 : 2.2
+            kind: i % 3 === 0 ? "bolt" : (i % 2 === 0 ? "vaporStreak" : "spark"),
+            length: 18 + Math.random() * 12,
+            size: i % 3 === 0 ? 7.5 : 2.8
+          });
+        }
+      } else if (id === "kitsuneSpirit") {
+        const isCrimson = skinForms.kitsuneSpirit === "crimson";
+        const c1 = isCrimson ? "#ef4444" : "#38bdf8";
+        const c2 = isCrimson ? "#f97316" : "#fef08a";
+        particles.push({ x: bird.x - 8, y: bird.y, vx: -0.8, vy: 0, life: 18, maxLife: 18, color: c1, kind: "shockwave", size: 16 });
+        for (let i = 0; i < 10; i++) {
+          particles.push({
+            x: bird.x - 14, y: bird.y + (Math.random() - 0.5) * 16,
+            vx: -3.2 - Math.random() * 1.8, vy: (Math.random() - 0.5) * 1.4,
+            life: 20 + Math.random() * 8, maxLife: 28, color: i % 2 === 0 ? c1 : c2, kind: i % 3 === 0 ? "star" : "ember", size: 3.4
+          });
+        }
+      } else if (id === "celestialFallen") {
+        const isDemon = skinForms.celestialFallen === "demon";
+        const c1 = isDemon ? "#dc2626" : "#fde047";
+        const c2 = isDemon ? "#f97316" : "#ffffff";
+        particles.push({ x: bird.x - 6, y: bird.y, vx: -0.6, vy: 0, life: 18, maxLife: 18, color: c1, kind: "shockwave", size: 17 });
+        for (let i = 0; i < 10; i++) {
+          particles.push({
+            x: bird.x - 10, y: bird.y + (Math.random() - 0.5) * 18,
+            vx: -3.0 - Math.random() * 1.8, vy: (Math.random() - 0.5) * 1.6,
+            life: 22 + Math.random() * 8, maxLife: 30, color: i % 2 === 0 ? c1 : c2, kind: isDemon ? "ember" : "feather", size: 3.6
+          });
+        }
+      } else if (id === "twinDragon") {
+        const isObs = skinForms.twinDragon === "obsidian";
+        const c1 = isObs ? "#a855f7" : "#10b981";
+        const c2 = isObs ? "#f43f5e" : "#fde047";
+        particles.push({ x: bird.x - 8, y: bird.y, vx: -0.9, vy: 0, life: 18, maxLife: 18, color: c1, kind: "shockwave", size: 18 });
+        for (let i = 0; i < 10; i++) {
+          particles.push({
+            x: bird.x - 12, y: bird.y + Math.sin(i) * 8,
+            vx: -3.5 - Math.random() * 1.8, vy: (Math.random() - 0.5) * 1.5,
+            life: 20 + Math.random() * 8, maxLife: 28, color: i % 2 === 0 ? c1 : c2, kind: i % 3 === 0 ? "bolt" : "star", size: 4.5
+          });
+        }
+      } else if (id === "shinobiShogun") {
+        const isOni = skinForms.shinobiShogun === "oni";
+        const c1 = isOni ? "#ef4444" : "#38bdf8";
+        const c2 = isOni ? "#fbbf24" : "#e2e8f0";
+        particles.push({ x: bird.x - 6, y: bird.y, vx: -1.0, vy: 0, life: 16, maxLife: 16, color: c1, kind: "shockwave", size: 16 });
+        for (let i = 0; i < 10; i++) {
+          particles.push({
+            x: bird.x - 12, y: bird.y + (Math.random() - 0.5) * 14,
+            vx: -3.8 - Math.random() * 1.8, vy: (Math.random() - 0.5) * 1.4,
+            life: 18 + Math.random() * 8, maxLife: 26, color: i % 2 === 0 ? c1 : c2, kind: i % 2 === 0 ? "slash" : "windStreak", size: 5.5
+          });
+        }
+      } else if (id === "anubisHorus") {
+        const isAnubis = skinForms.anubisHorus === "anubis";
+        const c1 = isAnubis ? "#8b5cf6" : "#fbbf24";
+        const c2 = isAnubis ? "#2dd4bf" : "#ffffff";
+        particles.push({ x: bird.x - 8, y: bird.y, vx: -0.8, vy: 0, life: 18, maxLife: 18, color: c1, kind: "shockwave", size: 18 });
+        for (let i = 0; i < 10; i++) {
+          particles.push({
+            x: bird.x - 12, y: bird.y + (Math.random() - 0.5) * 16,
+            vx: -3.2 - Math.random() * 1.8, vy: (Math.random() - 0.5) * 1.5,
+            life: 20 + Math.random() * 8, maxLife: 28, color: i % 2 === 0 ? c1 : c2, kind: "royal", size: 3.8
           });
         }
       }
@@ -4442,19 +4706,87 @@
         case "energon": {
           const isNemesis = skinForms.cyberPrime === "nemesis";
           const eColor = isNemesis
-            ? (Math.random() < 0.55 ? "#a855f7" : "#ef4444")
-            : (Math.random() < 0.55 ? "#38bdf8" : "#60a5fa");
-          for (const exhaustY of [-6, 4]) {
+            ? (Math.random() < 0.5 ? "#a855f7" : "#ef4444")
+            : (Math.random() < 0.5 ? "#38bdf8" : "#f59e0b");
+          for (const exhaustY of [-7, 5]) {
             particles.push({
-              x: baseX - 14, y: bird.y + exhaustY,
-              vx: -3.2 - Math.random() * 1.6, vy: (Math.random() - 0.5) * 0.6,
-              life: 15, maxLife: 15,
+              x: baseX - 15, y: bird.y + exhaustY,
+              vx: -3.8 - Math.random() * 1.8, vy: (Math.random() - 0.5) * 0.7,
+              life: 18, maxLife: 18,
               color: eColor,
-              kind: Math.random() < 0.28 ? "bolt" : "vaporStreak",
-              length: 14,
-              size: Math.random() < 0.28 ? 5.5 : 2.0
+              kind: Math.random() < 0.4 ? "bolt" : "vaporStreak",
+              length: 18,
+              size: Math.random() < 0.4 ? 7.0 : 2.6
             });
           }
+          particles.push({
+            x: baseX - 6, y: bird.y + (Math.random() - 0.5) * 18,
+            vx: -2.2, vy: (Math.random() - 0.5) * 0.8,
+            life: 16, maxLife: 16,
+            color: isNemesis ? "#f43f5e" : "#e0f2fe",
+            kind: "spark",
+            size: 2.8
+          });
+          break;
+        }
+        case "kitsuneAura": {
+          const isCrimson = skinForms.kitsuneSpirit === "crimson";
+          const col = isCrimson
+            ? (Math.random() < 0.55 ? "#ef4444" : "#f97316")
+            : (Math.random() < 0.55 ? "#38bdf8" : "#fef08a");
+          particles.push({
+            x: baseX - 14, y: bird.y + (Math.random() - 0.5) * 18,
+            vx: -2.6 - Math.random() * 1.4, vy: (Math.random() - 0.5) * 1.2,
+            life: 24, maxLife: 24, color: col, kind: Math.random() < 0.5 ? "ember" : "star", size: 3.4
+          });
+          break;
+        }
+        case "angelDemon": {
+          const isDemon = skinForms.celestialFallen === "demon";
+          const col = isDemon
+            ? (Math.random() < 0.6 ? "#dc2626" : "#f97316")
+            : (Math.random() < 0.6 ? "#fde047" : "#ffffff");
+          particles.push({
+            x: baseX - 10, y: bird.y + (Math.random() - 0.5) * 20,
+            vx: -2.4 - Math.random() * 1.2, vy: isDemon ? -0.6 - Math.random() : 0.4 + Math.random() * 0.6,
+            life: 26, maxLife: 26, color: col, kind: isDemon ? "ember" : "feather", size: 3.6
+          });
+          break;
+        }
+        case "twinDragon": {
+          const isObs = skinForms.twinDragon === "obsidian";
+          const col = isObs
+            ? (Math.random() < 0.5 ? "#a855f7" : "#f43f5e")
+            : (Math.random() < 0.5 ? "#10b981" : "#fde047");
+          particles.push({
+            x: baseX - 12, y: bird.y + Math.sin(worldTime * 0.25) * 8,
+            vx: -2.8 - Math.random() * 1.4, vy: (Math.random() - 0.5) * 1.0,
+            life: 22, maxLife: 22, color: col, kind: Math.random() < 0.4 ? "bolt" : "star", size: 4.0
+          });
+          break;
+        }
+        case "shinobiOni": {
+          const isOni = skinForms.shinobiShogun === "oni";
+          const col = isOni
+            ? (Math.random() < 0.6 ? "#ef4444" : "#fbbf24")
+            : (Math.random() < 0.6 ? "#38bdf8" : "#e2e8f0");
+          particles.push({
+            x: baseX - 12, y: bird.y + (Math.random() - 0.5) * 16,
+            vx: -3.2 - Math.random() * 1.6, vy: (Math.random() - 0.5) * 1.0,
+            life: 18, maxLife: 18, color: col, kind: Math.random() < 0.4 ? "slash" : "windStreak", length: 14, size: 4.5
+          });
+          break;
+        }
+        case "egyptDivine": {
+          const isAnubis = skinForms.anubisHorus === "anubis";
+          const col = isAnubis
+            ? (Math.random() < 0.55 ? "#8b5cf6" : "#2dd4bf")
+            : (Math.random() < 0.55 ? "#fbbf24" : "#ffffff");
+          particles.push({
+            x: baseX - 12, y: bird.y + (Math.random() - 0.5) * 18,
+            vx: -2.5 - Math.random() * 1.3, vy: (Math.random() - 0.5) * 1.1,
+            life: 24, maxLife: 24, color: col, kind: "royal", size: 3.6
+          });
           break;
         }
         case "sovereign": {
@@ -5128,7 +5460,47 @@
           ? (isHeavy ? "heavyFusionCannon" : "fusionCannon")
           : (isHeavy ? "heavyIonCannon" : "ionCannon");
         color1 = isNemesis ? "#a855f7" : "#38bdf8";
-        color2 = isNemesis ? "#ef4444" : "#ffffff";
+        color2 = isNemesis ? "#ef4444" : "#f59e0b";
+        size = isHeavy ? 28 : 15;
+      } else if (equippedSkin === "kitsuneSpirit") {
+        const isCrimson = skinForms.kitsuneSpirit === "crimson";
+        style = isCrimson
+          ? (isHeavy ? "heavyCrimsonFoxfire" : "crimsonFoxfire")
+          : (isHeavy ? "heavyCelestialFoxfire" : "celestialFoxfire");
+        color1 = isCrimson ? "#ef4444" : "#38bdf8";
+        color2 = isCrimson ? "#f97316" : "#fef08a";
+        size = isHeavy ? 26 : 14;
+      } else if (equippedSkin === "celestialFallen") {
+        const isDemon = skinForms.celestialFallen === "demon";
+        style = isDemon
+          ? (isHeavy ? "heavyDemonCrescent" : "demonCrescent")
+          : (isHeavy ? "heavyAngelLance" : "angelLance");
+        color1 = isDemon ? "#dc2626" : "#fde047";
+        color2 = isDemon ? "#f97316" : "#ffffff";
+        size = isHeavy ? 26 : 14;
+      } else if (equippedSkin === "twinDragon") {
+        const isObs = skinForms.twinDragon === "obsidian";
+        style = isObs
+          ? (isHeavy ? "heavyObsidianDragonFang" : "obsidianDragonFang")
+          : (isHeavy ? "heavyJadeDragonOrb" : "jadeDragonOrb");
+        color1 = isObs ? "#a855f7" : "#10b981";
+        color2 = isObs ? "#f43f5e" : "#fde047";
+        size = isHeavy ? 26 : 14;
+      } else if (equippedSkin === "shinobiShogun") {
+        const isOni = skinForms.shinobiShogun === "oni";
+        style = isOni
+          ? (isHeavy ? "heavyOniBloodSlash" : "oniBloodSlash")
+          : (isHeavy ? "heavyRasenShuriken" : "rasenShuriken");
+        color1 = isOni ? "#ef4444" : "#38bdf8";
+        color2 = isOni ? "#fbbf24" : "#ffffff";
+        size = isHeavy ? 26 : 14;
+      } else if (equippedSkin === "anubisHorus") {
+        const isAnubis = skinForms.anubisHorus === "anubis";
+        style = isAnubis
+          ? (isHeavy ? "heavyAnubisSoulFang" : "anubisSoulFang")
+          : (isHeavy ? "heavyHorusSolarEye" : "horusSolarEye");
+        color1 = isAnubis ? "#8b5cf6" : "#fbbf24";
+        color2 = isAnubis ? "#2dd4bf" : "#ffffff";
         size = isHeavy ? 26 : 14;
       }
 
@@ -5206,6 +5578,38 @@
           playerProjectiles.push(
             { x: startX - 10, y: startY - 22, vx: vx * 0.96, vy: 0, dmg: 0, isCompanion: true, style: "pixel16bit", color1, color2, size: 12, radius: 8, trail: [], age: 0 },
             { x: startX - 10, y: startY + 22, vx: vx * 0.96, vy: 0, dmg: 0, isCompanion: true, style: "pixel16bit", color1, color2, size: 12, radius: 8, trail: [], age: 0 }
+          );
+        } else if (style === "heavyIonCannon") {
+          playerProjectiles.splice(
+            playerProjectiles.length - 1,
+            0,
+            { x: startX - 12, y: startY - 24, vx: vx * 1.02, vy: 0, dmg: 0, isCompanion: true, style: "ionCannon", color1: "#38bdf8", color2: "#f59e0b", size: 14, radius: 10, trail: [], age: 0 },
+            { x: startX - 12, y: startY + 24, vx: vx * 1.02, vy: 0, dmg: 0, isCompanion: true, style: "ionCannon", color1: "#38bdf8", color2: "#f59e0b", size: 14, radius: 10, trail: [], age: 0 }
+          );
+        } else if (style === "heavyFusionCannon") {
+          playerProjectiles.splice(
+            playerProjectiles.length - 1,
+            0,
+            { x: startX - 12, y: startY - 24, vx: vx * 0.98, vy: 0, dmg: 0, isCompanion: true, style: "fusionCannon", color1: "#a855f7", color2: "#ef4444", size: 14, radius: 10, trail: [], age: 0 },
+            { x: startX - 12, y: startY + 24, vx: vx * 0.98, vy: 0, dmg: 0, isCompanion: true, style: "fusionCannon", color1: "#a855f7", color2: "#ef4444", size: 14, radius: 10, trail: [], age: 0 }
+          );
+        } else if (style === "heavyCelestialFoxfire" || style === "heavyCrimsonFoxfire") {
+          const baseStyle = style === "heavyCrimsonFoxfire" ? "crimsonFoxfire" : "celestialFoxfire";
+          playerProjectiles.push(
+            { x: startX - 14, y: startY - 22, vx, vy: 0, dmg: 0, isCompanion: true, style: baseStyle, color1, color2, size: 12, radius: 8, trail: [], age: 0 },
+            { x: startX - 14, y: startY + 22, vx, vy: 0, dmg: 0, isCompanion: true, style: baseStyle, color1, color2, size: 12, radius: 8, trail: [], age: 0 }
+          );
+        } else if (style === "heavyAngelLance" || style === "heavyDemonCrescent") {
+          const baseStyle = style === "heavyDemonCrescent" ? "demonCrescent" : "angelLance";
+          playerProjectiles.push(
+            { x: startX - 14, y: startY - 24, vx, vy: 0, dmg: 0, isCompanion: true, style: baseStyle, color1, color2, size: 12, radius: 8, trail: [], age: 0 },
+            { x: startX - 14, y: startY + 24, vx, vy: 0, dmg: 0, isCompanion: true, style: baseStyle, color1, color2, size: 12, radius: 8, trail: [], age: 0 }
+          );
+        } else if (style === "heavyObsidianDragonFang" || style === "heavyJadeDragonOrb") {
+          const baseStyle = style === "heavyObsidianDragonFang" ? "obsidianDragonFang" : "jadeDragonOrb";
+          playerProjectiles.push(
+            { x: startX - 14, y: startY - 22, vx, vy: 0, dmg: 0, isCompanion: true, style: baseStyle, color1, color2, size: 12, radius: 8, trail: [], age: 0 },
+            { x: startX - 14, y: startY + 22, vx, vy: 0, dmg: 0, isCompanion: true, style: baseStyle, color1, color2, size: 12, radius: 8, trail: [], age: 0 }
           );
         }
       }
@@ -5505,6 +5909,40 @@
           x: bx + 4, y: by, vx: 0, vy: 0,
           life: 24, maxLife: 24, color: "#00ffcc", kind: "pixelShockwave", size: 22
         });
+      } else if (style.includes("ioncannon")) {
+        makeParticles(bx, by, "#38bdf8", "bolt", 10);
+        makeParticles(bx, by, "#f59e0b", "spark", 12);
+        particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 22, maxLife: 22, color: "#38bdf8", kind: "shockwave", size: proj.isHeavy ? 30 : 16 });
+        if (proj.isHeavy) {
+          particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 26, maxLife: 26, color: "#f59e0b", kind: "shockwave", size: 42 });
+        }
+      } else if (style.includes("fusioncannon")) {
+        makeParticles(bx, by, "#a855f7", "bolt", 10);
+        makeParticles(bx, by, "#ef4444", "debris", 10);
+        particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 22, maxLife: 22, color: "#a855f7", kind: "shockwave", size: proj.isHeavy ? 32 : 16 });
+        if (proj.isHeavy) {
+          particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 26, maxLife: 26, color: "#ef4444", kind: "shockwave", size: 44 });
+        }
+      } else if (style.includes("foxfire")) {
+        makeParticles(bx, by, proj.color1, "ember", 12);
+        makeParticles(bx, by, proj.color2, "star", 8);
+        particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 20, maxLife: 20, color: proj.color1, kind: "shockwave", size: proj.isHeavy ? 28 : 14 });
+      } else if (style.includes("angellance") || style.includes("demoncrescent")) {
+        makeParticles(bx, by, proj.color1, "royal", 12);
+        makeParticles(bx, by, proj.color2, "slash", 6);
+        particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 22, maxLife: 22, color: proj.color1, kind: "shockwave", size: proj.isHeavy ? 28 : 15 });
+      } else if (style.includes("dragonorb") || style.includes("dragonfang")) {
+        makeParticles(bx, by, proj.color1, "bolt", 8);
+        makeParticles(bx, by, proj.color2, "star", 10);
+        particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 22, maxLife: 22, color: proj.color1, kind: "shockwave", size: proj.isHeavy ? 30 : 15 });
+      } else if (style.includes("rasenshuriken") || style.includes("onibloodslash")) {
+        makeParticles(bx, by, proj.color1, "slash", 8);
+        makeParticles(bx, by, proj.color2, "spark", 12);
+        particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 20, maxLife: 20, color: proj.color1, kind: "shockwave", size: proj.isHeavy ? 28 : 15 });
+      } else if (style.includes("horussolareye") || style.includes("anubissoulfang")) {
+        makeParticles(bx, by, proj.color1, "royal", 12);
+        makeParticles(bx, by, proj.color2, "star", 10);
+        particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 22, maxLife: 22, color: proj.color1, kind: "shockwave", size: proj.isHeavy ? 30 : 16 });
       } else {
         makeParticles(bx, by, proj.color1 || "#ffd700", "star", 10);
         makeParticles(bx, by, proj.color2 || "#ffffff", "spark", 8);
@@ -9457,50 +9895,231 @@
         const age = p.age || 0;
 
         if (style.includes("ioncannon")) {
-          // Pháo Ion Matrix (Prime): chùm tia xanh lam có vòng năng lượng xoáy
-          drawGlowSprite("#38bdf8", 0, 0, size * 1.9, 0.55);
+          drawGlowSprite("#38bdf8", 0, 0, size * (isH ? 2.4 : 1.9), 0.62);
           ctx.globalCompositeOperation = "lighter";
-          const beamGrad = ctx.createLinearGradient(-size * 1.6, 0, size * 1.4, 0);
-          beamGrad.addColorStop(0, "rgba(56, 189, 248, 0)");
-          beamGrad.addColorStop(0.55, "#38bdf8");
-          beamGrad.addColorStop(1, "#ffffff");
-          ctx.fillStyle = beamGrad;
-          ctx.beginPath();
-          ctx.ellipse(0, 0, size * 1.45, size * 0.42, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = "#e0f2fe";
-          ctx.lineWidth = isH ? 2.4 : 1.6;
-          for (const rx of [-size * 0.6, 0, size * 0.55]) {
+          if (isH) {
+            const mGrad = ctx.createLinearGradient(-size * 1.8, 0, size * 1.5, 0);
+            mGrad.addColorStop(0, "rgba(56, 189, 248, 0)");
+            mGrad.addColorStop(0.5, "#38bdf8");
+            mGrad.addColorStop(1, "#f59e0b");
+            ctx.fillStyle = mGrad;
             ctx.beginPath();
-            ctx.ellipse(rx, 0, size * 0.18, size * (isH ? 0.62 : 0.48), 0, 0, Math.PI * 2);
+            ctx.ellipse(0, 0, size * 1.6, size * 0.55, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = "#f59e0b";
+            ctx.strokeStyle = "#ffffff";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(size * 0.3, -size * 0.95);
+            ctx.quadraticCurveTo(size * 1.35, 0, size * 0.3, size * 0.95);
+            ctx.lineTo(size * 0.55, 0);
+            ctx.closePath();
+            ctx.fill();
             ctx.stroke();
+            ctx.fillStyle = "#ffffff";
+            ctx.beginPath();
+            ctx.arc(0, 0, size * 0.34, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            for (const oy of [-size * 0.38, size * 0.38]) {
+              const bGrad = ctx.createLinearGradient(-size * 1.2, oy, size * 1.1, oy);
+              bGrad.addColorStop(0, "rgba(56, 189, 248, 0)");
+              bGrad.addColorStop(0.6, "#38bdf8");
+              bGrad.addColorStop(1, "#ffffff");
+              ctx.fillStyle = bGrad;
+              ctx.beginPath();
+              ctx.ellipse(0, oy, size * 1.15, size * 0.22, 0, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.strokeStyle = "#bae6fd";
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, size * 0.22, size * 0.65, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        } else if (style.includes("fusioncannon")) {
+          drawGlowSprite("#a855f7", 0, 0, size * (isH ? 2.5 : 2.1), 0.65);
+          ctx.globalCompositeOperation = "lighter";
+          if (isH) {
+            ctx.fillStyle = "#9333ea";
+            ctx.strokeStyle = "#ef4444";
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(size * 1.4, 0);
+            ctx.quadraticCurveTo(size * 0.2, -size * 1.25, -size * 0.95, -size * 0.95);
+            ctx.quadraticCurveTo(-size * 0.1, 0, -size * 0.95, size * 0.95);
+            ctx.quadraticCurveTo(size * 0.2, size * 1.25, size * 1.4, 0);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = "#ffffff";
+            ctx.beginPath();
+            ctx.arc(0, 0, size * 0.35, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            ctx.rotate(age * 0.24);
+            ctx.strokeStyle = "#ef4444";
+            ctx.lineWidth = 2.0;
+            for (let s = 0; s < 6; s++) {
+              const ang = (s * Math.PI) / 3;
+              ctx.beginPath();
+              ctx.moveTo(Math.cos(ang) * (size * 0.3), Math.sin(ang) * (size * 0.3));
+              ctx.lineTo(Math.cos(ang) * (size * 1.15), Math.sin(ang) * (size * 1.15));
+              ctx.stroke();
+            }
+            const orbGrad = ctx.createRadialGradient(0, 0, 1, 0, 0, size * 0.85);
+            orbGrad.addColorStop(0, "#ffffff");
+            orbGrad.addColorStop(0.42, "#ef4444");
+            orbGrad.addColorStop(0.8, "#9333ea");
+            orbGrad.addColorStop(1, "rgba(88, 28, 135, 0)");
+            ctx.fillStyle = orbGrad;
+            ctx.beginPath();
+            ctx.arc(0, 0, size * 0.88, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (style.includes("foxfire")) {
+          const isCrim = style.includes("crimson");
+          drawGlowSprite(c1, 0, 0, size * 2.1, 0.58);
+          ctx.globalCompositeOperation = "lighter";
+          ctx.rotate(age * (isCrim ? -0.18 : 0.16));
+          const flamePts = isH ? 5 : 3;
+          for (let f = 0; f < flamePts; f++) {
+            const ang = (f * Math.PI * 2) / flamePts;
+            ctx.save();
+            ctx.rotate(ang);
+            ctx.fillStyle = f % 2 === 0 ? c1 : c2;
+            ctx.beginPath();
+            ctx.moveTo(size * 0.9, 0);
+            ctx.quadraticCurveTo(size * 0.2, -size * 0.48, -size * 0.4, 0);
+            ctx.quadraticCurveTo(size * 0.2, size * 0.48, size * 0.9, 0);
+            ctx.fill();
+            ctx.restore();
           }
           ctx.fillStyle = "#ffffff";
           ctx.beginPath();
-          ctx.arc(size * 0.65, 0, size * 0.28, 0, Math.PI * 2);
+          ctx.arc(0, 0, size * 0.28, 0, Math.PI * 2);
           ctx.fill();
-        } else if (style.includes("fusioncannon")) {
-          // Đại Bác Fusion Tím (Nemesis): lõi plasma Dark Energon + tia điện tím đỏ
-          drawGlowSprite("#a855f7", 0, 0, size * 2.1, 0.6);
+        } else if (style.includes("angellance")) {
+          drawGlowSprite("#fde047", 0, 0, size * 2.0, 0.55);
           ctx.globalCompositeOperation = "lighter";
-          ctx.rotate(age * 0.22);
-          ctx.strokeStyle = "#ef4444";
-          ctx.lineWidth = isH ? 2.8 : 1.8;
-          for (let s = 0; s < 4; s++) {
-            const ang = (s * Math.PI) / 2;
-            ctx.beginPath();
-            ctx.moveTo(Math.cos(ang) * (size * 0.3), Math.sin(ang) * (size * 0.3));
-            ctx.lineTo(Math.cos(ang) * (size * 1.1), Math.sin(ang) * (size * 1.1));
-            ctx.stroke();
-          }
-          const orbGrad = ctx.createRadialGradient(0, 0, 1, 0, 0, size * 0.85);
-          orbGrad.addColorStop(0, "#ffffff");
-          orbGrad.addColorStop(0.42, "#ef4444");
-          orbGrad.addColorStop(0.8, "#9333ea");
-          orbGrad.addColorStop(1, "rgba(88, 28, 135, 0)");
-          ctx.fillStyle = orbGrad;
+          ctx.fillStyle = "#ffffff";
+          ctx.strokeStyle = "#fde047";
+          ctx.lineWidth = isH ? 2.4 : 1.6;
           ctx.beginPath();
-          ctx.arc(0, 0, size * 0.88, 0, Math.PI * 2);
+          ctx.moveTo(size * 1.45, 0);
+          ctx.lineTo(-size * 0.75, -size * (isH ? 0.5 : 0.35));
+          ctx.lineTo(-size * 0.45, 0);
+          ctx.lineTo(-size * 0.75, size * (isH ? 0.5 : 0.35));
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.ellipse(-size * 0.2, 0, size * 0.2, size * (isH ? 0.8 : 0.55), 0, 0, Math.PI * 2);
+          ctx.stroke();
+        } else if (style.includes("demoncrescent")) {
+          drawGlowSprite("#dc2626", 0, 0, size * 2.2, 0.62);
+          ctx.globalCompositeOperation = "lighter";
+          ctx.fillStyle = "#dc2626";
+          ctx.strokeStyle = "#f97316";
+          ctx.lineWidth = isH ? 2.6 : 1.8;
+          ctx.beginPath();
+          ctx.moveTo(size * 1.15, 0);
+          ctx.quadraticCurveTo(size * 0.1, -size * 1.15, -size * 0.85, -size * 0.9);
+          ctx.quadraticCurveTo(0, 0, -size * 0.85, size * 0.9);
+          ctx.quadraticCurveTo(size * 0.1, size * 1.15, size * 1.15, 0);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        } else if (style.includes("jadedragonorb") || style.includes("obsidiandragonfang")) {
+          const isObs = style.includes("obsidiandragonfang");
+          drawGlowSprite(c1, 0, 0, size * 2.2, 0.6);
+          ctx.globalCompositeOperation = "lighter";
+          if (isObs) {
+            ctx.fillStyle = "#a855f7";
+            ctx.strokeStyle = "#f43f5e";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(size * 1.35, -size * 0.15);
+            ctx.lineTo(-size * 0.65, -size * (isH ? 0.72 : 0.45));
+            ctx.lineTo(-size * 0.2, 0);
+            ctx.lineTo(-size * 0.65, size * (isH ? 0.72 : 0.45));
+            ctx.lineTo(size * 1.35, size * 0.15);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          } else {
+            ctx.rotate(age * 0.15);
+            ctx.fillStyle = "#10b981";
+            ctx.beginPath();
+            ctx.arc(0, 0, size * 0.78, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = "#fde047";
+            ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            ctx.arc(0, 0, size * 0.55, 0, Math.PI * 1.35);
+            ctx.stroke();
+            ctx.fillStyle = "#ffffff";
+            ctx.beginPath();
+            ctx.arc(size * 0.25, -size * 0.15, size * 0.2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (style.includes("rasenshuriken")) {
+          drawGlowSprite("#38bdf8", 0, 0, size * 2.2, 0.6);
+          ctx.globalCompositeOperation = "lighter";
+          ctx.rotate(age * 0.36);
+          ctx.fillStyle = "#e0f2fe";
+          ctx.strokeStyle = "#38bdf8";
+          ctx.lineWidth = 1.8;
+          for (let b = 0; b < 4; b++) {
+            ctx.save();
+            ctx.rotate((b * Math.PI) / 2);
+            ctx.beginPath();
+            ctx.moveTo(0, -size * 0.15);
+            ctx.lineTo(size * (isH ? 1.25 : 1.0), -size * 0.35);
+            ctx.lineTo(size * (isH ? 1.1 : 0.88), size * 0.12);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+          }
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(0, 0, size * 0.36, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (style.includes("onibloodslash")) {
+          drawGlowSprite("#ef4444", 0, 0, size * 2.2, 0.62);
+          ctx.globalCompositeOperation = "lighter";
+          ctx.strokeStyle = "#ef4444";
+          ctx.lineWidth = isH ? 4.2 : 3.0;
+          ctx.beginPath();
+          ctx.moveTo(-size * 0.85, -size * 0.85);
+          ctx.lineTo(size * 1.05, size * 0.85);
+          if (isH) {
+            ctx.moveTo(-size * 0.85, size * 0.85);
+            ctx.lineTo(size * 1.05, -size * 0.85);
+          }
+          ctx.stroke();
+          ctx.strokeStyle = "#fbbf24";
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+        } else if (style.includes("horussolareye") || style.includes("anubissoulfang")) {
+          const isAnubis = style.includes("anubissoulfang");
+          drawGlowSprite(c1, 0, 0, size * 2.2, 0.6);
+          ctx.globalCompositeOperation = "lighter";
+          ctx.fillStyle = c1;
+          ctx.strokeStyle = c2;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(size * 1.25, 0);
+          ctx.lineTo(-size * 0.65, -size * (isH ? 0.85 : 0.6));
+          ctx.lineTo(-size * 0.3, 0);
+          ctx.lineTo(-size * 0.65, size * (isH ? 0.85 : 0.6));
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = isAnubis ? "#2dd4bf" : "#ffffff";
+          ctx.beginPath();
+          ctx.arc(size * 0.1, 0, size * 0.28, 0, Math.PI * 2);
           ctx.fill();
         } else if (style.includes("solarphoenix")) {
           if (isH) {
@@ -13294,11 +13913,40 @@
       } else if (skinId === "cyberPrime") {
         const isNemesis = skinForms && skinForms.cyberPrime === "nemesis";
         const pCol = isNemesis ? "#a855f7" : "#38bdf8";
-        const sCol = isNemesis ? "#ef4444" : "#dc2626";
-        particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 22, maxLife: 22, color: pCol, kind: "shockwave", size: 14 });
-        particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 28, maxLife: 28, color: sCol, kind: "shockwave", size: 24 });
-        emitDeathBurst(bx, by, 14, { kind: "debris", colors: ["#cbd5e1", "#475569", sCol], gravity: 0.16, size: 4 }, cause, meta);
-        emitDeathBurst(bx, by, 10, { kind: "bolt", color: pCol, size: 8 }, cause, meta);
+        const sCol = isNemesis ? "#ef4444" : "#f59e0b";
+        particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 24, maxLife: 24, color: pCol, kind: "shockwave", size: 18 });
+        particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 32, maxLife: 32, color: sCol, kind: "shockwave", size: 32 });
+        emitDeathBurst(bx, by, 18, { kind: "debris", colors: ["#cbd5e1", "#475569", sCol], gravity: 0.16, size: 4.5 }, cause, meta);
+        emitDeathBurst(bx, by, 14, { kind: "bolt", color: pCol, size: 9 }, cause, meta);
+      } else if (skinId === "kitsuneSpirit") {
+        const isCrim = skinForms && skinForms.kitsuneSpirit === "crimson";
+        const pCol = isCrim ? "#ef4444" : "#38bdf8";
+        const sCol = isCrim ? "#f97316" : "#fef08a";
+        particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 24, maxLife: 24, color: pCol, kind: "shockwave", size: 22 });
+        emitDeathBurst(bx, by, 16, { kind: "ember", colors: [pCol, sCol], size: 4 }, cause, meta);
+      } else if (skinId === "celestialFallen") {
+        const isDemon = skinForms && skinForms.celestialFallen === "demon";
+        const pCol = isDemon ? "#dc2626" : "#fde047";
+        particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 26, maxLife: 26, color: pCol, kind: "shockwave", size: 24 });
+        emitDeathBurst(bx, by, 16, { kind: isDemon ? "ember" : "feather", colors: [pCol, "#ffffff"], size: 4.2 }, cause, meta);
+      } else if (skinId === "twinDragon") {
+        const isObs = skinForms && skinForms.twinDragon === "obsidian";
+        const pCol = isObs ? "#a855f7" : "#10b981";
+        const sCol = isObs ? "#f43f5e" : "#fde047";
+        particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 26, maxLife: 26, color: pCol, kind: "shockwave", size: 24 });
+        emitDeathBurst(bx, by, 14, { kind: "bolt", colors: [pCol, sCol], size: 8 }, cause, meta);
+      } else if (skinId === "shinobiShogun") {
+        const isOni = skinForms && skinForms.shinobiShogun === "oni";
+        const pCol = isOni ? "#ef4444" : "#38bdf8";
+        const sCol = isOni ? "#fbbf24" : "#e2e8f0";
+        particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 24, maxLife: 24, color: pCol, kind: "shockwave", size: 22 });
+        emitDeathBurst(bx, by, 14, { kind: "slash", colors: [pCol, sCol], size: 7 }, cause, meta);
+      } else if (skinId === "anubisHorus") {
+        const isAnubis = skinForms && skinForms.anubisHorus === "anubis";
+        const pCol = isAnubis ? "#8b5cf6" : "#fbbf24";
+        const sCol = isAnubis ? "#2dd4bf" : "#ffffff";
+        particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 26, maxLife: 26, color: pCol, kind: "shockwave", size: 24 });
+        emitDeathBurst(bx, by, 16, { kind: "royal", colors: [pCol, sCol], size: 4.2 }, cause, meta);
       } else {
         emitDeathBurst(bx, by, 16, { kind: "spark", colors: ["#fff36b", "#ffffff"], size: 3.5 }, cause, meta);
       }
@@ -16342,8 +16990,20 @@
       const flamePulse = 0.75 + Math.sin(worldTime * 0.55) * 0.25 + flapPulse * 0.45;
       const wingFlap = Math.sin(worldTime * 0.4) * 3.8 - flapPulse * 5;
 
-      // Hào quang Energon quanh lõi cơ giáp
-      drawGlowSprite(energyCol, -4, 0, 26, 0.28 + transformFlash * 0.25);
+      // Hào quang Energon + Matrix vòng xoay quanh cơ giáp Cybertron
+      drawGlowSprite(energyCol, -2, 0, 32, 0.42 + transformFlash * 0.35);
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.strokeStyle = isNemesis ? "rgba(168, 85, 247, 0.55)" : "rgba(56, 189, 248, 0.55)";
+      ctx.lineWidth = 1.6;
+      const eAng = worldTime * 0.08;
+      ctx.beginPath();
+      ctx.arc(0, 0, 23, eAng, eAng + Math.PI * 0.65);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, 23, eAng + Math.PI, eAng + Math.PI * 1.65);
+      ctx.stroke();
+      ctx.restore();
 
       // 1. Bộ cánh Jetwing / Seeker Wing phía sau (giáp tầng + khe Energon sáng)
       ctx.save();
@@ -16554,6 +17214,340 @@
       }
     }
 
+    function drawKitsuneSpirit(scale, rotation) {
+      const isCrim = skinForms.kitsuneSpirit === "crimson";
+      const fur1 = isCrim ? "#1f1215" : "#ffffff";
+      const fur2 = isCrim ? "#991b1b" : "#bae6fd";
+      const flame1 = isCrim ? "#ef4444" : "#38bdf8";
+      const flame2 = isCrim ? "#f97316" : "#fef08a";
+      const tailCount = isCrim ? 7 : 5;
+
+      drawGlowSprite(flame1, -4, 0, 28, 0.38);
+
+      // Các đuôi hồ ly uốn lượn phía sau
+      for (let t = 0; t < tailCount; t++) {
+        const wave = Math.sin(worldTime * 0.14 + t * 0.85) * 4.5;
+        const spread = (t - (tailCount - 1) / 2) * 5.2;
+        ctx.save();
+        ctx.strokeStyle = t % 2 === 0 ? flame1 : flame2;
+        ctx.lineWidth = 4.2;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(-10, 0);
+        ctx.quadraticCurveTo(-22, spread * 0.7 + wave, -32, spread + wave * 1.2);
+        ctx.stroke();
+        ctx.fillStyle = fur1;
+        ctx.beginPath();
+        ctx.arc(-32, spread + wave * 1.2, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Thân hồ ly uyển chuyển
+      const bodyGrad = ctx.createRadialGradient(-3, -4, 2, 0, 0, 18);
+      bodyGrad.addColorStop(0, fur1);
+      bodyGrad.addColorStop(1, fur2);
+      ctx.fillStyle = bodyGrad;
+      ctx.strokeStyle = isCrim ? "#450a0a" : "#0284c7";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 17, 14, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Đôi tai cáo nhọn + ấn ký trán
+      for (const ex of [-1, 7]) {
+        ctx.fillStyle = fur1;
+        ctx.beginPath();
+        ctx.moveTo(ex - 4, -10);
+        ctx.lineTo(ex, -23);
+        ctx.lineTo(ex + 4, -10);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = flame1;
+        ctx.beginPath();
+        ctx.moveTo(ex - 2, -11);
+        ctx.lineTo(ex, -19);
+        ctx.lineTo(ex + 2, -11);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Mắt cáo sắc sảo & mõm
+      ctx.fillStyle = flame1;
+      ctx.beginPath();
+      ctx.ellipse(9, -3, 3.2, 1.8, -0.25, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = flame2;
+      ctx.beginPath();
+      ctx.moveTo(14, 0);
+      ctx.lineTo(22, 3);
+      ctx.lineTo(14, 6);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    function drawCelestialFallen(scale, rotation) {
+      const isDemon = skinForms.celestialFallen === "demon";
+      const cMain = isDemon ? "#450a0a" : "#ffffff";
+      const cRim = isDemon ? "#ef4444" : "#fde047";
+      const wingFlap = Math.sin(worldTime * 0.35) * 5 - flapPulse * 6;
+
+      drawGlowSprite(cRim, 0, 0, 28, 0.38);
+
+      // Cánh Thiên Thần / Cánh Dơi Ma Vương phía sau
+      ctx.save();
+      ctx.fillStyle = isDemon ? "#7f1d1d" : "#fefce8";
+      ctx.strokeStyle = cRim;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      if (isDemon) {
+        ctx.moveTo(-4, -2);
+        ctx.lineTo(-28, -22 + wingFlap);
+        ctx.lineTo(-18, -6 + wingFlap * 0.5);
+        ctx.lineTo(-26, 4 + wingFlap * 0.4);
+        ctx.lineTo(-6, 8);
+      } else {
+        ctx.moveTo(-4, -2);
+        ctx.quadraticCurveTo(-24, -26 + wingFlap, -30, -6 + wingFlap * 0.5);
+        ctx.quadraticCurveTo(-20, 8, -4, 6);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      // Thân
+      ctx.fillStyle = cMain;
+      ctx.strokeStyle = isDemon ? "#f97316" : "#f59e0b";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 17, 14, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Vòng thánh Halo (Angel) / Sừng quỷ (Demon)
+      if (isDemon) {
+        ctx.fillStyle = "#09090b";
+        ctx.strokeStyle = "#f97316";
+        ctx.beginPath();
+        ctx.moveTo(1, -12);
+        ctx.quadraticCurveTo(-4, -24, 5, -24);
+        ctx.lineTo(6, -12);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.ellipse(2, -19, 10, 3.4, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Mắt & mỏ
+      ctx.fillStyle = cRim;
+      ctx.beginPath();
+      ctx.arc(8, -4, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = isDemon ? "#f97316" : "#fbbf24";
+      ctx.beginPath();
+      ctx.moveTo(15, -1);
+      ctx.lineTo(23, 3);
+      ctx.lineTo(15, 7);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    function drawTwinDragon(scale, rotation) {
+      const isObs = skinForms.twinDragon === "obsidian";
+      const b1 = isObs ? "#18181b" : "#10b981";
+      const b2 = isObs ? "#a855f7" : "#fde047";
+      const aura = isObs ? "#f43f5e" : "#34d399";
+      drawGlowSprite(b2, 0, 0, 28, 0.36);
+
+      // Đuôi rồng uốn sóng
+      ctx.save();
+      ctx.strokeStyle = b1;
+      ctx.lineWidth = 7;
+      ctx.lineCap = "round";
+      const sway = Math.sin(worldTime * 0.2) * 5;
+      ctx.beginPath();
+      ctx.moveTo(-12, 2);
+      ctx.quadraticCurveTo(-22, -6 + sway, -32, 3 - sway);
+      ctx.stroke();
+      ctx.strokeStyle = b2;
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+      ctx.restore();
+
+      // Thân rồng có vảy
+      ctx.fillStyle = b1;
+      ctx.strokeStyle = b2;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 18, 14, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Sừng rồng gạc nhánh
+      ctx.strokeStyle = b2;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(1, -12);
+      ctx.lineTo(-5, -24);
+      ctx.lineTo(0, -21);
+      ctx.moveTo(7, -11);
+      ctx.lineTo(11, -22);
+      ctx.stroke();
+
+      // Râu rồng & mắt rồng phát sáng
+      ctx.strokeStyle = aura;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(14, 4);
+      ctx.quadraticCurveTo(21, 9 + sway * 0.4, 24, 5);
+      ctx.stroke();
+
+      ctx.fillStyle = b2;
+      ctx.beginPath();
+      ctx.arc(8, -4, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.moveTo(15, -2);
+      ctx.lineTo(23, 2);
+      ctx.lineTo(15, 6);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    function drawShinobiShogun(scale, rotation) {
+      const isOni = skinForms.shinobiShogun === "oni";
+      const bodyCol = isOni ? "#7f1d1d" : "#1e293b";
+      const accent = isOni ? "#fbbf24" : "#38bdf8";
+      const sway = Math.sin(worldTime * 0.24) * 5;
+      drawGlowSprite(accent, 0, 0, 26, 0.34);
+
+      // Khăn choàng bay (Shinobi) / Kiếm Katana chéo lưng (Oni)
+      if (isOni) {
+        ctx.save();
+        ctx.strokeStyle = "#e2e8f0";
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.moveTo(-18, -14);
+        ctx.lineTo(6, 10);
+        ctx.moveTo(-18, 14);
+        ctx.lineTo(6, -10);
+        ctx.stroke();
+        ctx.restore();
+      } else {
+        ctx.save();
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 5;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(-12, 2);
+        ctx.quadraticCurveTo(-22, -4 + sway, -32, 4 - sway);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Thân
+      ctx.fillStyle = bodyCol;
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 17, 14, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Băng trán kim loại (Shinobi) / Mũ sừng Kabuto trăng khuyết (Oni)
+      if (isOni) {
+        ctx.fillStyle = "#fbbf24";
+        ctx.beginPath();
+        ctx.moveTo(4, -12);
+        ctx.lineTo(-5, -22);
+        ctx.lineTo(4, -16);
+        ctx.lineTo(13, -22);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        ctx.fillStyle = "#cbd5e1";
+        ctx.fillRect(-4, -13, 18, 4.5);
+      }
+
+      // Mắt & khẩu trang/nanh
+      ctx.fillStyle = accent;
+      ctx.beginPath();
+      ctx.arc(8, -4, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = isOni ? "#ffffff" : "#94a3b8";
+      ctx.fillRect(7, 1, 10, 6);
+    }
+
+    function drawAnubisHorus(scale, rotation) {
+      const isAnubis = skinForms.anubisHorus === "anubis";
+      const armor = isAnubis ? "#0f172a" : "#fbbf24";
+      const accent = isAnubis ? "#8b5cf6" : "#1d4ed8";
+      const glow = isAnubis ? "#2dd4bf" : "#ffffff";
+      drawGlowSprite(isAnubis ? "#8b5cf6" : "#fbbf24", 0, 0, 28, 0.38);
+
+      // Thân giáp Ai Cập
+      ctx.fillStyle = armor;
+      ctx.strokeStyle = isAnubis ? "#2dd4bf" : "#b45309";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 17, 14, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Vòng cổ Pharaoh xanh ngọc / vàng
+      ctx.strokeStyle = isAnubis ? "#2dd4bf" : "#38bdf8";
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(2, 2, 11, -0.3, Math.PI * 0.65);
+      ctx.stroke();
+
+      // Tai Chó Rừng Anubis vươn cao / Đĩa Mặt Trời Horus
+      if (isAnubis) {
+        ctx.fillStyle = "#0f172a";
+        ctx.strokeStyle = "#8b5cf6";
+        ctx.lineWidth = 1.6;
+        for (const ex of [-2, 6]) {
+          ctx.beginPath();
+          ctx.moveTo(ex - 3, -11);
+          ctx.lineTo(ex, -27);
+          ctx.lineTo(ex + 3, -11);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+      } else {
+        ctx.fillStyle = "#fde047";
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(3, -19, 6.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // Mắt Horus / Mắt Linh Hồn + Mỏ
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(8, -4, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = isAnubis ? "#2dd4bf" : "#f59e0b";
+      ctx.beginPath();
+      ctx.moveTo(15, -1);
+      ctx.lineTo(24, 3);
+      ctx.lineTo(15, 7);
+      ctx.closePath();
+      ctx.fill();
+    }
+
     function drawBirdAt(x, y, scale = 1, rotation = 0, skinId = equippedSkin) {
       const skin = skins[skinId];
 
@@ -16585,6 +17579,31 @@
       }
       if (skinId === "cyberPrime") {
         drawCyberPrime(scale, rotation);
+        ctx.restore();
+        return;
+      }
+      if (skinId === "kitsuneSpirit") {
+        drawKitsuneSpirit(scale, rotation);
+        ctx.restore();
+        return;
+      }
+      if (skinId === "celestialFallen") {
+        drawCelestialFallen(scale, rotation);
+        ctx.restore();
+        return;
+      }
+      if (skinId === "twinDragon") {
+        drawTwinDragon(scale, rotation);
+        ctx.restore();
+        return;
+      }
+      if (skinId === "shinobiShogun") {
+        drawShinobiShogun(scale, rotation);
+        ctx.restore();
+        return;
+      }
+      if (skinId === "anubisHorus") {
+        drawAnubisHorus(scale, rotation);
         ctx.restore();
         return;
       }
@@ -18437,6 +19456,22 @@
         ctx.lineWidth = 1.6;
         ctx.beginPath();
         ctx.arc(bird.x + 2, bird.y, bird.radius * bScale + 10, -0.7, 0.7);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Hào quang Energon liên tục cho Thủ Lĩnh Cybertron khi bay
+      if (state === "playing" && equippedSkin === "cyberPrime") {
+        const isNemesis = skinForms.cyberPrime === "nemesis";
+        const eCol = isNemesis ? "#a855f7" : "#38bdf8";
+        drawGlowSprite(eCol, bird.x - 2, bird.y, bird.radius * bScale + 20, 0.42);
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        ctx.strokeStyle = isNemesis ? "rgba(239, 68, 68, 0.65)" : "rgba(56, 189, 248, 0.7)";
+        ctx.lineWidth = 2.0;
+        const mAng = worldTime * 0.1;
+        ctx.beginPath();
+        ctx.arc(bird.x, bird.y, bird.radius * bScale + 10, mAng, mAng + Math.PI * 0.7);
         ctx.stroke();
         ctx.restore();
       }
@@ -20520,11 +21555,56 @@
         const isNemesis = (skinForms.cyberPrime === "nemesis");
         tagTitle = "★ CHIẾN BINH CYBERTRON ★";
         formSub = isNemesis ? "Dạng 2: Hắc Đế Energon (Nemesis)" : "Dạng 1: Thủ Lĩnh Ánh Sáng (Prime)";
-        subDesc1 = isNemesis ? "Giáp Titan Tím Đen • Đại Bác Fusion" : "Mũ Ăng-ten Crôm • Pháo Ion Energon";
+        subDesc1 = isNemesis ? "Kiếm Dark Star Saber • Đại Bác Fusion" : "Rìu Energon • Pháo Đôi Ion Matrix";
         bgC1 = isNemesis ? "#1e1b4b" : "#7f1d1d";
         bgC2 = isNemesis ? "#3b0764" : "#1e3a8a";
         borderC = isNemesis ? "#a855f7" : "#38bdf8";
         btn1C = isNemesis ? "#7e22ce" : "#0284c7";
+      } else if (id === "kitsuneSpirit") {
+        const isCrim = (skinForms.kitsuneSpirit === "crimson");
+        tagTitle = "★ LINH HỒ HUYỀN THOẠI 2 DẠNG ★";
+        formSub = isCrim ? "Dạng 2: Xích Hồ Huyết Nguyệt" : "Dạng 1: Bạch Hồ Tiên Cảnh";
+        subDesc1 = isCrim ? "7 Đuôi Hỏa Hồ • Cầu Hồ Hỏa Huyết Nguyệt" : "5 Đuôi Băng Lam • Liên Hoa Hồ Hỏa";
+        bgC1 = isCrim ? "#450a0a" : "#082f49";
+        bgC2 = isCrim ? "#7c2d12" : "#0f766e";
+        borderC = isCrim ? "#ef4444" : "#38bdf8";
+        btn1C = isCrim ? "#dc2626" : "#0284c7";
+      } else if (id === "celestialFallen") {
+        const isDemon = (skinForms.celestialFallen === "demon");
+        tagTitle = "★ THIÊN GIỚI & ĐỊA NGỤC ★";
+        formSub = isDemon ? "Dạng 2: Ma Vương Địa Ngục" : "Dạng 1: Thánh Nữ Ánh Sáng";
+        subDesc1 = isDemon ? "Sừng Ma Vương • Trảm Lửa Địa Ngục" : "Vòng Thánh Halo • Thương Thánh Thiên Giới";
+        bgC1 = isDemon ? "#450a0a" : "#422006";
+        bgC2 = isDemon ? "#18181b" : "#1e3a8a";
+        borderC = isDemon ? "#dc2626" : "#fde047";
+        btn1C = isDemon ? "#b91c1c" : "#ca8a04";
+      } else if (id === "twinDragon") {
+        const isObs = (skinForms.twinDragon === "obsidian");
+        tagTitle = "★ SONG LONG THÁI CỰC ★";
+        formSub = isObs ? "Dạng 2: Hắc Long Hủy Diệt" : "Dạng 1: Thanh Long Ngọc Đế";
+        subDesc1 = isObs ? "Vảy Hắc Ám • Nanh Rồng Hư Không" : "Sừng Ngọc Lục Bảo • Long Châu Thái Cực";
+        bgC1 = isObs ? "#2e1065" : "#064e3b";
+        bgC2 = isObs ? "#09090b" : "#115e59";
+        borderC = isObs ? "#a855f7" : "#10b981";
+        btn1C = isObs ? "#7e22ce" : "#059669";
+      } else if (id === "shinobiShogun") {
+        const isOni = (skinForms.shinobiShogun === "oni");
+        tagTitle = "★ ẢNH NHẪN & QUỶ VÕ ★";
+        formSub = isOni ? "Dạng 2: Xích Quỷ Tướng Quân" : "Dạng 1: Bạch Nhẫn Sư";
+        subDesc1 = isOni ? "Mũ Kabuto & Song Kiếm • Chém Chữ Thập" : "Khăn Bay Chakra • Phi Tiêu Rasenshuriken";
+        bgC1 = isOni ? "#7f1d1d" : "#0f172a";
+        bgC2 = isOni ? "#450a0a" : "#082f49";
+        borderC = isOni ? "#ef4444" : "#38bdf8";
+        btn1C = isOni ? "#dc2626" : "#0284c7";
+      } else if (id === "anubisHorus") {
+        const isAnubis = (skinForms.anubisHorus === "anubis");
+        tagTitle = "★ THẦN QUYỀN AI CẬP ★";
+        formSub = isAnubis ? "Dạng 2: Thần Chết Anubis" : "Dạng 1: Thần Mặt Trời Horus";
+        subDesc1 = isAnubis ? "Tai Thần Chết • Phán Quyết Âm Ty" : "Đĩa Thái Dương • Mắt Thần Horus";
+        bgC1 = isAnubis ? "#2e1065" : "#78350f";
+        bgC2 = isAnubis ? "#0f172a" : "#1e3a8a";
+        borderC = isAnubis ? "#8b5cf6" : "#fbbf24";
+        btn1C = isAnubis ? "#7c3aed" : "#d97706";
       }
 
       const cardW = isPC ? 500 : 352;

@@ -1,8 +1,8 @@
 {
   "game.js": {
-    "mtime": 1797387424.2273948,
-    "seen": 1797387466.8739283,
-    "ast_hash": "ad1dccd94f266aadb9257d427fbba982",
+    "mtime": 1797388948.954045,
+    "seen": 1797388999.1907837,
+    "ast_hash": "4aadc945b91c705e5a3ea815625b1409",
     "semantic_hash": ""
   },
   "styles.css": {
@@ -117,6 +117,12 @@
     "mtime": 1797387424.3663723,
     "seen": 1797387466.8739765,
     "ast_hash": "b097113df5a369368a43d9798041ea0b",
+    "semantic_hash": ""
+  },
+  "tests/dualforms.test.js": {
+    "mtime": 1797388736.525429,
+    "seen": 1797388999.1908376,
+    "ast_hash": "de249cc8be0e67c8e9b3702402599301",
     "semantic_hash": ""
   }
 }

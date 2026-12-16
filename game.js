@@ -1089,6 +1089,7 @@
     let coins = [];
     let particles = [];
     let afterimages = [];
+    let birdRibbonTrail = [];
     let updrafts = [];
     let windRings = [];
     let hyperGates = [];
@@ -1459,6 +1460,54 @@
     let portalFlash = 0;
     let transformFlash = 0;
     let transformFlashColor = "#f97316";
+    let postFxPulse = 0;
+    let postFxColor = "#38bdf8";
+
+    function triggerPostFxPulse(color, strength = 0.85) {
+      postFxColor = color || "#38bdf8";
+      postFxPulse = Math.max(postFxPulse, strength);
+    }
+
+    function drawPostFxPulse() {
+      const strength = Math.max(postFxPulse, transformFlash);
+      if (strength <= 0.01) return;
+      const col = postFxPulse >= transformFlash ? postFxColor : transformFlashColor;
+
+      ctx.save();
+      const rad = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.28, W / 2, H / 2, Math.max(W, H) * 0.72);
+      rad.addColorStop(0, "rgba(0, 0, 0, 0)");
+      rad.addColorStop(0.55, "rgba(0, 0, 0, 0)");
+      rad.addColorStop(1, col);
+      ctx.globalAlpha = Math.min(0.42, strength * 0.36);
+      ctx.fillStyle = rad;
+      ctx.fillRect(0, 0, W, H);
+
+      // High-contrast 4-corner anime speed-cut impact streaks
+      ctx.globalAlpha = Math.min(0.75, strength * 0.75);
+      const corners = [
+        [0, 0, 1, 1], [W, 0, -1, 1], [0, H, 1, -1], [W, H, -1, -1]
+      ];
+      for (const [cx, cy, dx, dy] of corners) {
+        for (let k = 0; k < 2; k++) {
+          const ox = cx + dx * (16 + k * 28);
+          const oy = cy + dy * (k === 0 ? 48 : 18);
+          const tx = cx + dx * (72 + strength * 42);
+          const ty = cy + dy * (68 + strength * 36);
+          ctx.strokeStyle = "#09090b";
+          ctx.lineWidth = 4.2;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(ox, oy);
+          ctx.lineTo(tx, ty);
+          ctx.stroke();
+
+          ctx.strokeStyle = k === 0 ? col : "#ffffff";
+          ctx.lineWidth = 1.8;
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
 
     // ---- Cấu hình Lướt Lượng Tử theo độ khó (Map Trạm Không Gian) ----
     const HYPER_SETTINGS = {
@@ -1859,6 +1908,16 @@
         for (const [r, col, life] of [[18, c1, 22], [30, c2, 28], [40, "#ffffff", 18]]) {
           particles.push({ x: fx, y: fy, vx: 0, vy: 0, life, maxLife: life, color: col, kind: "shockwave", size: r });
         }
+        particles.push({
+          x: fx, y: fy, vx: 0, vy: 0, life: 26, maxLife: 26,
+          color: c1, subColor: c2,
+          kind: isNemesis ? "cyberDarkRift" : "cyberMatrixGrid",
+          size: 1.15, rot: 0
+        });
+        if (isNemesis) {
+          particles.push({ x: fx - 6, y: fy + 4, vx: -1.4, vy: -0.4, life: 26, maxLife: 26, color: "#1e1b4b", kind: "inkCloud", size: 22 });
+        }
+        triggerPostFxPulse(c1, 0.95);
         for (let i = 0; i < 28; i++) {
           const a = (i / 28) * Math.PI * 2;
           const spd = 2.8 + Math.random() * 3.2;
@@ -1868,9 +1927,9 @@
             life: 24 + Math.random() * 14, maxLife: 38,
             color: i % 4 === 0 ? "#ffffff" : (i % 3 === 0 ? "#cbd5e1" : (i % 2 === 0 ? c1 : c2)),
             kind: i % 4 === 0 ? "bolt" : (i % 3 === 0 ? "debris" : (i % 2 === 0 ? "vaporStreak" : "spark")),
-            rotSpeed: 0.28,
+            rotSpeed: 0.28, seed: i + 1,
             length: 16,
-            size: i % 4 === 0 ? 8.5 : (i % 3 === 0 ? 4.0 : 3.4)
+            size: i % 4 === 0 ? 11 : (i % 3 === 0 ? 4.0 : 4.2)
           });
         }
         floatingTexts.push({
@@ -1888,13 +1947,22 @@
         const c2 = isCrimson ? "#f97316" : "#fef08a";
         transformFlash = 1.0;
         transformFlashColor = c1;
+        triggerPostFxPulse(c1, 0.9);
+        particles.push({
+          x: fx, y: fy, vx: 0, vy: 0, life: 26, maxLife: 26,
+          color: c1, subColor: c2,
+          kind: isCrimson ? "crimsonMoonSlash" : "kitsunePetalSeal",
+          size: 1.15, rot: 0
+        });
         particles.push({ x: fx, y: fy, vx: 0, vy: 0, life: 22, maxLife: 22, color: c1, kind: "shockwave", size: 22 });
-        particles.push({ x: fx, y: fy, vx: 0, vy: 0, life: 28, maxLife: 28, color: c2, kind: "shockwave", size: 32 });
+        if (isCrimson) {
+          particles.push({ x: fx - 4, y: fy, vx: -1.2, vy: 0, life: 24, maxLife: 24, color: "#450a0a", kind: "inkCloud", size: 22 });
+        }
         for (let i = 0; i < 20; i++) {
           const a = (i / 20) * Math.PI * 2;
           particles.push({
             x: fx, y: fy, vx: Math.cos(a) * (2.5 + Math.random() * 2.4), vy: Math.sin(a) * (2.5 + Math.random() * 2.4),
-            life: 24 + Math.random() * 10, maxLife: 34, color: i % 2 === 0 ? c1 : c2, kind: i % 3 === 0 ? "star" : "ember", size: 4
+            life: 24 + Math.random() * 10, maxLife: 34, color: i % 2 === 0 ? c1 : c2, kind: i % 3 === 0 ? "star" : "ember", size: 4.5
           });
         }
         floatingTexts.push({ x: fx, y: fy - 28, text: isCrimson ? "🦊 XÍCH HỒ HUYẾT NGUYỆT!" : "🦊 BẠCH HỒ TIÊN CẢNH!", color: c1, life: 44, maxLife: 44, vy: -1.1 });
@@ -1907,13 +1975,22 @@
         const c2 = isDemon ? "#f97316" : "#ffffff";
         transformFlash = 1.0;
         transformFlashColor = c1;
+        triggerPostFxPulse(c1, 0.9);
+        particles.push({
+          x: fx, y: fy, vx: 0, vy: 0, life: 26, maxLife: 26,
+          color: c1, subColor: c2,
+          kind: isDemon ? "infernoCrackBurst" : "seraphHaloBurst",
+          size: 1.15, rot: 0
+        });
         particles.push({ x: fx, y: fy, vx: 0, vy: 0, life: 22, maxLife: 22, color: c1, kind: "shockwave", size: 24 });
-        particles.push({ x: fx, y: fy, vx: 0, vy: 0, life: 28, maxLife: 28, color: c2, kind: "shockwave", size: 34 });
+        if (isDemon) {
+          particles.push({ x: fx - 4, y: fy, vx: -1.2, vy: 0, life: 26, maxLife: 26, color: "#1c0505", kind: "inkCloud", size: 24 });
+        }
         for (let i = 0; i < 20; i++) {
           const a = (i / 20) * Math.PI * 2;
           particles.push({
             x: fx, y: fy, vx: Math.cos(a) * (2.8 + Math.random() * 2.5), vy: Math.sin(a) * (2.8 + Math.random() * 2.5),
-            life: 24 + Math.random() * 10, maxLife: 34, color: i % 2 === 0 ? c1 : c2, kind: i % 2 === 0 ? "royal" : "feather", size: 4
+            life: 24 + Math.random() * 10, maxLife: 34, color: i % 2 === 0 ? c1 : c2, kind: i % 2 === 0 ? "royal" : "feather", size: 4.5
           });
         }
         floatingTexts.push({ x: fx, y: fy - 28, text: isDemon ? "😈 MA VƯƠNG ĐỊA NGỤC!" : "😇 THÁNH NỮ THIÊN GIỚI!", color: c1, life: 44, maxLife: 44, vy: -1.1 });
@@ -1926,13 +2003,19 @@
         const c2 = isObs ? "#f43f5e" : "#fde047";
         transformFlash = 1.0;
         transformFlashColor = c1;
+        triggerPostFxPulse(c1, 0.92);
+        particles.push({
+          x: fx, y: fy, vx: 0, vy: 0, life: 26, maxLife: 26,
+          color: c1, subColor: c2,
+          kind: isObs ? "voidFangTear" : "taijiWaveBurst",
+          size: 1.15, rot: 0
+        });
         particles.push({ x: fx, y: fy, vx: 0, vy: 0, life: 22, maxLife: 22, color: c1, kind: "shockwave", size: 22 });
-        particles.push({ x: fx, y: fy, vx: 0, vy: 0, life: 28, maxLife: 28, color: c2, kind: "shockwave", size: 32 });
         for (let i = 0; i < 22; i++) {
           const a = (i / 22) * Math.PI * 2;
           particles.push({
             x: fx, y: fy, vx: Math.cos(a) * (3 + Math.random() * 2.4), vy: Math.sin(a) * (3 + Math.random() * 2.4),
-            life: 24 + Math.random() * 10, maxLife: 34, color: i % 2 === 0 ? c1 : c2, kind: i % 3 === 0 ? "bolt" : "star", size: 4.5
+            life: 24 + Math.random() * 10, maxLife: 34, color: i % 2 === 0 ? c1 : c2, kind: i % 3 === 0 ? "bolt" : "star", seed: i + 3, size: 5.5
           });
         }
         floatingTexts.push({ x: fx, y: fy - 28, text: isObs ? "🐉 HẮC LONG HỦY DIỆT!" : "🐉 THANH LONG NGỌC ĐẾ!", color: c1, life: 44, maxLife: 44, vy: -1.1 });
@@ -1945,13 +2028,22 @@
         const c2 = isOni ? "#fbbf24" : "#e2e8f0";
         transformFlash = 1.0;
         transformFlashColor = c1;
+        triggerPostFxPulse(c1, 0.92);
+        particles.push({
+          x: fx, y: fy, vx: 0, vy: 0, life: 26, maxLife: 26,
+          color: c1, subColor: c2,
+          kind: isOni ? "shogunInkCleave" : "shinobiWindVortex",
+          size: 1.15, rot: 0
+        });
         particles.push({ x: fx, y: fy, vx: 0, vy: 0, life: 22, maxLife: 22, color: c1, kind: "shockwave", size: 22 });
-        particles.push({ x: fx, y: fy, vx: 0, vy: 0, life: 28, maxLife: 28, color: c2, kind: "shockwave", size: 30 });
+        if (isOni) {
+          particles.push({ x: fx - 4, y: fy, vx: -1.2, vy: 0, life: 24, maxLife: 24, color: "#18181b", kind: "inkCloud", size: 22 });
+        }
         for (let i = 0; i < 20; i++) {
           const a = (i / 20) * Math.PI * 2;
           particles.push({
             x: fx, y: fy, vx: Math.cos(a) * (3.2 + Math.random() * 2.4), vy: Math.sin(a) * (3.2 + Math.random() * 2.4),
-            life: 22 + Math.random() * 10, maxLife: 32, color: i % 2 === 0 ? c1 : c2, kind: i % 2 === 0 ? "slash" : "spark", size: 6
+            life: 22 + Math.random() * 10, maxLife: 32, color: i % 2 === 0 ? c1 : c2, kind: i % 2 === 0 ? "slash" : "spark", size: 7
           });
         }
         floatingTexts.push({ x: fx, y: fy - 28, text: isOni ? "👹 XÍCH QUỶ TƯỚNG QUÂN!" : "🥷 BẠCH NHẪN SƯ!", color: c1, life: 44, maxLife: 44, vy: -1.1 });
@@ -1964,8 +2056,17 @@
         const c2 = isAnubis ? "#2dd4bf" : "#ffffff";
         transformFlash = 1.0;
         transformFlashColor = c1;
+        triggerPostFxPulse(c1, 0.9);
+        particles.push({
+          x: fx, y: fy, vx: 0, vy: 0, life: 26, maxLife: 26,
+          color: c1, subColor: c2,
+          kind: isAnubis ? "anubisSoulVortex" : "horusSunGlyph",
+          size: 1.15, rot: 0
+        });
         particles.push({ x: fx, y: fy, vx: 0, vy: 0, life: 22, maxLife: 22, color: c1, kind: "shockwave", size: 22 });
-        particles.push({ x: fx, y: fy, vx: 0, vy: 0, life: 28, maxLife: 28, color: c2, kind: "shockwave", size: 32 });
+        if (isAnubis) {
+          particles.push({ x: fx - 4, y: fy, vx: -1.2, vy: 0, life: 24, maxLife: 24, color: "#1e1b4b", kind: "inkCloud", size: 22 });
+        }
         for (let i = 0; i < 20; i++) {
           const a = (i / 20) * Math.PI * 2;
           particles.push({
@@ -2417,12 +2518,13 @@
         const jetCol = isNemesis ? "#a855f7" : "#38bdf8";
         const subCol = isNemesis ? "#ef4444" : "#f59e0b";
         particles.push({
-          x: bird.x - 10, y: bird.y, vx: -1.0, vy: 0,
-          life: 18, maxLife: 18, color: jetCol, kind: "shockwave", size: 18
+          x: bird.x - 10, y: bird.y, vx: -1.6, vy: 0,
+          life: 20, maxLife: 20, color: jetCol, subColor: subCol,
+          kind: isNemesis ? "cyberDarkRift" : "cyberMatrixGrid", size: 0.9, rot: 0
         });
         particles.push({
-          x: bird.x - 6, y: bird.y, vx: -0.6, vy: 0,
-          life: 22, maxLife: 22, color: subCol, kind: "shockwave", size: 26
+          x: bird.x - 10, y: bird.y, vx: -1.0, vy: 0,
+          life: 18, maxLife: 18, color: jetCol, kind: "shockwave", size: 18
         });
         for (let i = 0; i < 16; i++) {
           const stack = i % 2 === 0 ? -8 : 6;
@@ -2432,68 +2534,94 @@
             life: 18 + Math.random() * 10, maxLife: 28,
             color: i % 3 === 0 ? "#ffffff" : (i % 2 === 0 ? jetCol : subCol),
             kind: i % 3 === 0 ? "bolt" : (i % 2 === 0 ? "vaporStreak" : "spark"),
-            length: 18 + Math.random() * 12,
-            size: i % 3 === 0 ? 7.5 : 2.8
+            seed: i + 5, length: 18 + Math.random() * 12,
+            size: i % 3 === 0 ? 10 : 3.4
           });
         }
       } else if (id === "kitsuneSpirit") {
         const isCrimson = skinForms.kitsuneSpirit === "crimson";
         const c1 = isCrimson ? "#ef4444" : "#38bdf8";
         const c2 = isCrimson ? "#f97316" : "#fef08a";
-        particles.push({ x: bird.x - 8, y: bird.y, vx: -0.8, vy: 0, life: 18, maxLife: 18, color: c1, kind: "shockwave", size: 16 });
+        particles.push({
+          x: bird.x - 8, y: bird.y, vx: -1.5, vy: 0, life: 22, maxLife: 22,
+          color: c1, subColor: c2,
+          kind: isCrimson ? "crimsonMoonSlash" : "kitsunePetalSeal", size: 0.9, rot: 0
+        });
         for (let i = 0; i < 10; i++) {
           particles.push({
             x: bird.x - 14, y: bird.y + (Math.random() - 0.5) * 16,
             vx: -3.2 - Math.random() * 1.8, vy: (Math.random() - 0.5) * 1.4,
-            life: 20 + Math.random() * 8, maxLife: 28, color: i % 2 === 0 ? c1 : c2, kind: i % 3 === 0 ? "star" : "ember", size: 3.4
+            life: 20 + Math.random() * 8, maxLife: 28, color: i % 2 === 0 ? c1 : c2, kind: i % 3 === 0 ? "star" : "ember", size: 4.0
           });
         }
       } else if (id === "celestialFallen") {
         const isDemon = skinForms.celestialFallen === "demon";
         const c1 = isDemon ? "#dc2626" : "#fde047";
         const c2 = isDemon ? "#f97316" : "#ffffff";
-        particles.push({ x: bird.x - 6, y: bird.y, vx: -0.6, vy: 0, life: 18, maxLife: 18, color: c1, kind: "shockwave", size: 17 });
+        particles.push({
+          x: bird.x - 6, y: bird.y, vx: -1.4, vy: 0, life: 22, maxLife: 22,
+          color: c1, subColor: c2,
+          kind: isDemon ? "infernoCrackBurst" : "seraphHaloBurst", size: 0.9, rot: 0
+        });
+        if (isDemon) {
+          particles.push({ x: bird.x - 10, y: bird.y, vx: -2.2, vy: 0.4, life: 22, maxLife: 22, color: "#1c0505", kind: "inkCloud", size: 16 });
+        }
         for (let i = 0; i < 10; i++) {
           particles.push({
             x: bird.x - 10, y: bird.y + (Math.random() - 0.5) * 18,
             vx: -3.0 - Math.random() * 1.8, vy: (Math.random() - 0.5) * 1.6,
-            life: 22 + Math.random() * 8, maxLife: 30, color: i % 2 === 0 ? c1 : c2, kind: isDemon ? "ember" : "feather", size: 3.6
+            life: 22 + Math.random() * 8, maxLife: 30, color: i % 2 === 0 ? c1 : c2, kind: isDemon ? "ember" : "feather", size: 4.2
           });
         }
       } else if (id === "twinDragon") {
         const isObs = skinForms.twinDragon === "obsidian";
         const c1 = isObs ? "#a855f7" : "#10b981";
         const c2 = isObs ? "#f43f5e" : "#fde047";
-        particles.push({ x: bird.x - 8, y: bird.y, vx: -0.9, vy: 0, life: 18, maxLife: 18, color: c1, kind: "shockwave", size: 18 });
+        particles.push({
+          x: bird.x - 8, y: bird.y, vx: -1.5, vy: 0, life: 22, maxLife: 22,
+          color: c1, subColor: c2,
+          kind: isObs ? "voidFangTear" : "taijiWaveBurst", size: 0.9, rot: 0
+        });
         for (let i = 0; i < 10; i++) {
           particles.push({
             x: bird.x - 12, y: bird.y + Math.sin(i) * 8,
             vx: -3.5 - Math.random() * 1.8, vy: (Math.random() - 0.5) * 1.5,
-            life: 20 + Math.random() * 8, maxLife: 28, color: i % 2 === 0 ? c1 : c2, kind: i % 3 === 0 ? "bolt" : "star", size: 4.5
+            life: 20 + Math.random() * 8, maxLife: 28, color: i % 2 === 0 ? c1 : c2, kind: i % 3 === 0 ? "bolt" : "star", seed: i + 2, size: 5.5
           });
         }
       } else if (id === "shinobiShogun") {
         const isOni = skinForms.shinobiShogun === "oni";
         const c1 = isOni ? "#ef4444" : "#38bdf8";
         const c2 = isOni ? "#fbbf24" : "#e2e8f0";
-        particles.push({ x: bird.x - 6, y: bird.y, vx: -1.0, vy: 0, life: 16, maxLife: 16, color: c1, kind: "shockwave", size: 16 });
+        particles.push({
+          x: bird.x - 6, y: bird.y, vx: isOni ? 3.5 : -1.4, vy: 0, life: 20, maxLife: 20,
+          color: c1, subColor: c2,
+          kind: isOni ? "shogunInkCleave" : "shinobiWindVortex", size: 0.9, rot: 0
+        });
         for (let i = 0; i < 10; i++) {
           particles.push({
             x: bird.x - 12, y: bird.y + (Math.random() - 0.5) * 14,
             vx: -3.8 - Math.random() * 1.8, vy: (Math.random() - 0.5) * 1.4,
-            life: 18 + Math.random() * 8, maxLife: 26, color: i % 2 === 0 ? c1 : c2, kind: i % 2 === 0 ? "slash" : "windStreak", size: 5.5
+            life: 18 + Math.random() * 8, maxLife: 26, color: i % 2 === 0 ? c1 : c2, kind: i % 2 === 0 ? "slash" : "spark", size: 6.5
           });
         }
       } else if (id === "anubisHorus") {
         const isAnubis = skinForms.anubisHorus === "anubis";
         const c1 = isAnubis ? "#8b5cf6" : "#fbbf24";
         const c2 = isAnubis ? "#2dd4bf" : "#ffffff";
-        particles.push({ x: bird.x - 8, y: bird.y, vx: -0.8, vy: 0, life: 18, maxLife: 18, color: c1, kind: "shockwave", size: 18 });
+        particles.push({
+          x: bird.x - 8, y: bird.y, vx: -1.4, vy: 0, life: 22, maxLife: 22,
+          color: c1, subColor: c2,
+          kind: isAnubis ? "anubisSoulVortex" : "horusSunGlyph", size: 0.9, rot: 0
+        });
+        if (isAnubis) {
+          particles.push({ x: bird.x - 12, y: bird.y, vx: -2.0, vy: 0, life: 22, maxLife: 22, color: "#1e1b4b", kind: "inkCloud", size: 16 });
+        }
         for (let i = 0; i < 10; i++) {
           particles.push({
             x: bird.x - 12, y: bird.y + (Math.random() - 0.5) * 16,
             vx: -3.2 - Math.random() * 1.8, vy: (Math.random() - 0.5) * 1.5,
-            life: 20 + Math.random() * 8, maxLife: 28, color: i % 2 === 0 ? c1 : c2, kind: "royal", size: 3.8
+            life: 20 + Math.random() * 8, maxLife: 28, color: i % 2 === 0 ? c1 : c2, kind: "royal", size: 4.2
           });
         }
       }
@@ -2755,6 +2883,7 @@
       screenShake = 0;
       portalFlash = 0;
       transformFlash = 0;
+      postFxPulse = 0;
       fireworkTimer = 0;
     }
 
@@ -2775,6 +2904,8 @@
       coins = [];
       particles = [];
       afterimages = [];
+      birdRibbonTrail = [];
+      postFxPulse = 0;
       updrafts = [];
       windRings = [];
       hyperGates = [];
@@ -2946,6 +3077,8 @@
       coins = [];
       particles = [];
       afterimages = [];
+      birdRibbonTrail = [];
+      postFxPulse = 0;
       updrafts = [];
       windRings = [];
       hyperGates = [];
@@ -3922,6 +4055,64 @@
         grad.addColorStop(0.3, color);
         grad.addColorStop(1, "rgba(0, 0, 0, 0)");
         ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    const VFX_SMOKE_CACHE = Object.create(null);
+
+    function getSmokeSprite(color) {
+      if (VFX_SMOKE_CACHE[color]) return VFX_SMOKE_CACHE[color];
+      if (typeof document === "undefined" || typeof document.createElement !== "function") return null;
+      try {
+        const size = 64;
+        const c = document.createElement("canvas");
+        c.width = size;
+        c.height = size;
+        const sctx = c.getContext && c.getContext("2d");
+        if (!sctx) return null;
+        const puffs = [
+          [32, 32, 18], [22, 29, 13], [42, 30, 12], [29, 21, 12], [33, 41, 12]
+        ];
+        sctx.fillStyle = "#09090b";
+        for (const [px, py, pr] of puffs) {
+          sctx.beginPath();
+          sctx.arc(px, py, pr + 2.5, 0, Math.PI * 2);
+          sctx.fill();
+        }
+        sctx.fillStyle = color || "#334155";
+        for (const [px, py, pr] of puffs) {
+          sctx.beginPath();
+          sctx.arc(px, py, pr, 0, Math.PI * 2);
+          sctx.fill();
+        }
+        sctx.fillStyle = "rgba(255, 255, 255, 0.25)";
+        sctx.beginPath();
+        sctx.arc(28, 26, 9, 0, Math.PI * 2);
+        sctx.fill();
+        VFX_SMOKE_CACHE[color] = c;
+        return c;
+      } catch {
+        return null;
+      }
+    }
+
+    function drawSmokeSprite(color, x, y, radius, alpha = 0.72) {
+      if (alpha <= 0 || radius <= 0) return;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+      const sprite = getSmokeSprite(color);
+      if (sprite && typeof ctx.drawImage === "function") {
+        ctx.drawImage(sprite, x - radius, y - radius, radius * 2, radius * 2);
+      } else {
+        ctx.fillStyle = "#09090b";
+        ctx.beginPath();
+        ctx.arc(x, y, radius + 2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = color || "#334155";
         ctx.beginPath();
         ctx.arc(x, y, radius, 0, Math.PI * 2);
         ctx.fill();
@@ -5914,35 +6105,57 @@
         makeParticles(bx, by, "#f59e0b", "spark", 12);
         particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 22, maxLife: 22, color: "#38bdf8", kind: "shockwave", size: proj.isHeavy ? 30 : 16 });
         if (proj.isHeavy) {
-          particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 26, maxLife: 26, color: "#f59e0b", kind: "shockwave", size: 42 });
+          particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 26, maxLife: 26, color: "#38bdf8", subColor: "#f59e0b", kind: "cyberMatrixGrid", size: 1.25, rot: 0 });
+          triggerPostFxPulse("#38bdf8", 0.75);
         }
       } else if (style.includes("fusioncannon")) {
         makeParticles(bx, by, "#a855f7", "bolt", 10);
         makeParticles(bx, by, "#ef4444", "debris", 10);
         particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 22, maxLife: 22, color: "#a855f7", kind: "shockwave", size: proj.isHeavy ? 32 : 16 });
         if (proj.isHeavy) {
-          particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 26, maxLife: 26, color: "#ef4444", kind: "shockwave", size: 44 });
+          particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 26, maxLife: 26, color: "#a855f7", subColor: "#ef4444", kind: "cyberDarkRift", size: 1.25, rot: 0 });
+          triggerPostFxPulse("#a855f7", 0.78);
         }
       } else if (style.includes("foxfire")) {
         makeParticles(bx, by, proj.color1, "ember", 12);
         makeParticles(bx, by, proj.color2, "star", 8);
         particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 20, maxLife: 20, color: proj.color1, kind: "shockwave", size: proj.isHeavy ? 28 : 14 });
+        if (proj.isHeavy) {
+          particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 24, maxLife: 24, color: proj.color1, subColor: proj.color2, kind: style.includes("crimson") ? "crimsonMoonSlash" : "kitsunePetalSeal", size: 1.2, rot: 0 });
+          triggerPostFxPulse(proj.color1, 0.7);
+        }
       } else if (style.includes("angellance") || style.includes("demoncrescent")) {
         makeParticles(bx, by, proj.color1, "royal", 12);
         makeParticles(bx, by, proj.color2, "slash", 6);
         particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 22, maxLife: 22, color: proj.color1, kind: "shockwave", size: proj.isHeavy ? 28 : 15 });
+        if (proj.isHeavy) {
+          particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 24, maxLife: 24, color: proj.color1, subColor: proj.color2, kind: style.includes("demon") ? "infernoCrackBurst" : "seraphHaloBurst", size: 1.2, rot: 0 });
+          triggerPostFxPulse(proj.color1, 0.7);
+        }
       } else if (style.includes("dragonorb") || style.includes("dragonfang")) {
         makeParticles(bx, by, proj.color1, "bolt", 8);
         makeParticles(bx, by, proj.color2, "star", 10);
         particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 22, maxLife: 22, color: proj.color1, kind: "shockwave", size: proj.isHeavy ? 30 : 15 });
+        if (proj.isHeavy) {
+          particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 24, maxLife: 24, color: proj.color1, subColor: proj.color2, kind: style.includes("obsidian") ? "voidFangTear" : "taijiWaveBurst", size: 1.2, rot: 0 });
+          triggerPostFxPulse(proj.color1, 0.72);
+        }
       } else if (style.includes("rasenshuriken") || style.includes("onibloodslash")) {
         makeParticles(bx, by, proj.color1, "slash", 8);
         makeParticles(bx, by, proj.color2, "spark", 12);
         particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 20, maxLife: 20, color: proj.color1, kind: "shockwave", size: proj.isHeavy ? 28 : 15 });
+        if (proj.isHeavy) {
+          particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 24, maxLife: 24, color: proj.color1, subColor: proj.color2, kind: style.includes("oni") ? "shogunInkCleave" : "shinobiWindVortex", size: 1.2, rot: 0 });
+          triggerPostFxPulse(proj.color1, 0.72);
+        }
       } else if (style.includes("horussolareye") || style.includes("anubissoulfang")) {
         makeParticles(bx, by, proj.color1, "royal", 12);
         makeParticles(bx, by, proj.color2, "star", 10);
         particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 22, maxLife: 22, color: proj.color1, kind: "shockwave", size: proj.isHeavy ? 30 : 16 });
+        if (proj.isHeavy) {
+          particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 24, maxLife: 24, color: proj.color1, subColor: proj.color2, kind: style.includes("anubis") ? "anubisSoulVortex" : "horusSunGlyph", size: 1.2, rot: 0 });
+          triggerPostFxPulse(proj.color1, 0.72);
+        }
       } else {
         makeParticles(bx, by, proj.color1 || "#ffd700", "star", 10);
         makeParticles(bx, by, proj.color2 || "#ffffff", "spark", 8);
@@ -7376,6 +7589,7 @@
             bird.velocity = -10.8;
             screenShake = 8;
             hitStopTimer = 2;
+            triggerPostFxPulse("#fde047", 0.72);
             saveCollection();
             makeParticles(center, pad.y, "#fde047", "royal", 18);
             particles.push({ x: center, y: pad.y, vx: 0, vy: 0, life: 20, maxLife: 20, color: "#fde047", kind: "shockwave", size: 22 });
@@ -7391,6 +7605,7 @@
             bird.velocity = -11.0;
             screenShake = 7;
             hitStopTimer = 2;
+            triggerPostFxPulse("#38bdf8", 0.65);
             saveCollection();
             makeParticles(center, pad.y, "#38bdf8", "star", 14);
             makeParticles(center, pad.y, "#fde047", "spark", 10);
@@ -9861,9 +10076,18 @@
           const p2 = pts[i + 1];
           const t = (i + 1) / total;
 
+          // Layer 0: Dark ink contrast backing so bullets pop on light & dark maps
+          ctx.strokeStyle = "#09090b";
+          ctx.globalAlpha = 0.42 * t;
+          ctx.lineWidth = (p.isHeavy ? p.size * 1.15 : p.size * 0.92) * t;
+          ctx.beginPath();
+          ctx.moveTo(p1.x, p1.y);
+          ctx.lineTo(p2.x, p2.y);
+          ctx.stroke();
+
           // Layer 1: Outer color trail
           ctx.strokeStyle = p.color1 || "#ffd700";
-          ctx.globalAlpha = 0.52 * t;
+          ctx.globalAlpha = 0.58 * t;
           ctx.lineWidth = (p.isHeavy ? p.size * 0.95 : p.size * 0.75) * t;
           ctx.beginPath();
           ctx.moveTo(p1.x, p1.y);
@@ -12279,6 +12503,7 @@
       if (screenShake > 0) screenShake = Math.max(0, screenShake - 0.8 * dt);
       if (portalFlash > 0) portalFlash = Math.max(0, portalFlash - 0.045 * dt);
       if (transformFlash > 0) transformFlash = Math.max(0, transformFlash - (1 / 15) * dt);
+      if (postFxPulse > 0) postFxPulse = Math.max(0, postFxPulse - 0.065 * dt);
       if (flapPulse > 0) flapPulse = Math.max(0, flapPulse - 0.06 * dt);
       if (unlockBanner) {
         unlockBanner.timer -= dt;
@@ -12425,6 +12650,15 @@
       }
 
       const speedForTrail = state === "playing" ? currentPipeSpeed() : 1.2;
+      if (state === "playing") {
+        birdRibbonTrail.push({ x: bird.x - 8, y: bird.y });
+        if (birdRibbonTrail.length > 16) birdRibbonTrail.shift();
+      } else if (birdRibbonTrail.length > 0) {
+        birdRibbonTrail.shift();
+      }
+      for (const pt of birdRibbonTrail) {
+        pt.x -= speedForTrail * 0.92 * dt;
+      }
       for (const ai of afterimages) {
         ai.x -= speedForTrail * 0.8 * dt;
         ai.life -= dt;
@@ -12449,6 +12683,22 @@
         } else if (particle.kind === "phoenixWingBurst" || particle.kind === "webBurst" || particle.kind === "symbioteLash") {
           particle.x += particle.vx * dt;
           particle.size += 0.04 * dt;
+        } else if (
+          particle.kind === "cyberMatrixGrid" || particle.kind === "cyberDarkRift" ||
+          particle.kind === "kitsunePetalSeal" || particle.kind === "crimsonMoonSlash" ||
+          particle.kind === "seraphHaloBurst" || particle.kind === "infernoCrackBurst" ||
+          particle.kind === "taijiWaveBurst" || particle.kind === "voidFangTear" ||
+          particle.kind === "shinobiWindVortex" || particle.kind === "shogunInkCleave" ||
+          particle.kind === "horusSunGlyph" || particle.kind === "anubisSoulVortex"
+        ) {
+          particle.x += (particle.vx || 0) * dt;
+          particle.y += (particle.vy || 0) * dt;
+          particle.size += 0.045 * dt;
+          particle.rot = (particle.rot || 0) + 0.08 * dt;
+        } else if (particle.kind === "inkCloud" || particle.kind === "smoke") {
+          particle.x += (particle.vx || 0) * dt;
+          particle.y += (particle.vy || 0) * dt;
+          particle.size += 0.38 * dt;
         } else if (particle.kind === "bladeCross") {
           particle.x += particle.vx * dt;
           particle.size += 0.5 * dt;
@@ -16174,6 +16424,148 @@
       }
     }
 
+    function getBirdRibbonStyle() {
+      const sk = skins[equippedSkin] || skins.classic;
+      let primary = sk.afterimage || sk.particle || "#38bdf8";
+      let secondary = sk.body2 || "#ffffff";
+      let ink = "#09090b";
+      let width = (sk.tier >= 7) ? 9.0 : 5.5;
+      let mode = "standard";
+
+      if (equippedSkin === "cyberPrime") {
+        const isNem = skinForms.cyberPrime === "nemesis";
+        primary = isNem ? "#a855f7" : "#38bdf8";
+        secondary = isNem ? "#ef4444" : "#f59e0b";
+        width = 12.5;
+        mode = "cyber";
+      } else if (equippedSkin === "kitsuneSpirit") {
+        const isCrim = skinForms.kitsuneSpirit === "crimson";
+        primary = isCrim ? "#ef4444" : "#38bdf8";
+        secondary = isCrim ? "#f97316" : "#fef08a";
+        width = 12.0;
+        mode = isCrim ? "ink" : "flame";
+      } else if (equippedSkin === "celestialFallen") {
+        const isDem = skinForms.celestialFallen === "demon";
+        primary = isDem ? "#dc2626" : "#fde047";
+        secondary = isDem ? "#f97316" : "#e0f2fe";
+        width = 12.0;
+        mode = isDem ? "ink" : "radiant";
+      } else if (equippedSkin === "twinDragon") {
+        const isObs = skinForms.twinDragon === "obsidian";
+        primary = isObs ? "#a855f7" : "#10b981";
+        secondary = isObs ? "#f43f5e" : "#fde047";
+        width = 12.5;
+        mode = "helix";
+      } else if (equippedSkin === "shinobiShogun") {
+        const isOni = skinForms.shinobiShogun === "oni";
+        primary = isOni ? "#ef4444" : "#38bdf8";
+        secondary = isOni ? "#fbbf24" : "#f8fafc";
+        width = 12.0;
+        mode = "ink";
+      } else if (equippedSkin === "anubisHorus") {
+        const isAn = skinForms.anubisHorus === "anubis";
+        primary = isAn ? "#8b5cf6" : "#fbbf24";
+        secondary = isAn ? "#2dd4bf" : "#ffffff";
+        width = 12.0;
+        mode = isAn ? "soul" : "radiant";
+      } else if (equippedSkin === "immortalPhoenix") {
+        const isAz = phoenixForm === "azure";
+        primary = isAz ? "#38bdf8" : "#f97316";
+        secondary = isAz ? "#e0f2fe" : "#fde047";
+        width = 12.0;
+        mode = "flame";
+      } else if (equippedSkin === "symbioteWeaver") {
+        const isVen = skinForms.symbioteWeaver === "venom";
+        primary = isVen ? "#9333ea" : "#ef4444";
+        secondary = isVen ? "#0f172a" : "#ffffff";
+        width = 12.0;
+        mode = "ink";
+      } else if (equippedSkin === "bladeSovereign") {
+        const isAb = skinForms.bladeSovereign === "abyssal";
+        primary = isAb ? "#dc2626" : "#eab308";
+        secondary = isAb ? "#7c3aed" : "#ffffff";
+        width = 12.0;
+        mode = "ink";
+      }
+      return { primary, secondary, ink, width, mode };
+    }
+
+    function drawBirdRibbonTrail() {
+      const len = birdRibbonTrail.length;
+      if (len < 2) return;
+      const st = getBirdRibbonStyle();
+      const leftPts = [];
+      const rightPts = [];
+
+      for (let i = 0; i < len; i++) {
+        const t = i / (len - 1);
+        const cur = birdRibbonTrail[i];
+        const next = birdRibbonTrail[Math.min(len - 1, i + 1)];
+        const prev = birdRibbonTrail[Math.max(0, i - 1)];
+        let dx = next.x - prev.x;
+        let dy = next.y - prev.y;
+        const mag = Math.hypot(dx, dy) || 1;
+        const nx = -dy / mag;
+        const ny = dx / mag;
+
+        let halfW = st.width * 0.5 * t * t;
+        if (st.mode === "flame" || st.mode === "soul") {
+          halfW *= 0.85 + Math.sin(worldTime * 0.4 + i * 0.9) * 0.25;
+        } else if (st.mode === "cyber") {
+          halfW *= i % 2 === 0 ? 1.15 : 0.72;
+        }
+        leftPts.push({ x: cur.x + nx * halfW, y: cur.y + ny * halfW });
+        rightPts.push({ x: cur.x - nx * halfW, y: cur.y - ny * halfW });
+      }
+
+      const traceRibbon = (expand = 1.0) => {
+        ctx.beginPath();
+        ctx.moveTo(birdRibbonTrail[0].x, birdRibbonTrail[0].y);
+        for (let i = 1; i < len; i++) {
+          const cx = birdRibbonTrail[i].x;
+          const cy = birdRibbonTrail[i].y;
+          ctx.lineTo(cx + (leftPts[i].x - cx) * expand, cy + (leftPts[i].y - cy) * expand);
+        }
+        for (let i = len - 1; i >= 1; i--) {
+          const cx = birdRibbonTrail[i].x;
+          const cy = birdRibbonTrail[i].y;
+          ctx.lineTo(cx + (rightPts[i].x - cx) * expand, cy + (rightPts[i].y - cy) * expand);
+        }
+        ctx.closePath();
+      };
+
+      ctx.save();
+      ctx.globalAlpha = 0.78;
+      ctx.fillStyle = st.ink;
+      traceRibbon(1.28);
+      ctx.fill();
+
+      const tailPt = birdRibbonTrail[0];
+      const headPt = birdRibbonTrail[len - 1];
+      const rGrad = ctx.createLinearGradient(tailPt.x, tailPt.y, headPt.x, headPt.y);
+      rGrad.addColorStop(0, st.secondary);
+      rGrad.addColorStop(1, st.primary);
+      ctx.globalAlpha = 0.9;
+      ctx.fillStyle = rGrad;
+      traceRibbon(1.0);
+      ctx.fill();
+
+      ctx.globalCompositeOperation = "lighter";
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineCap = "round";
+      ctx.lineWidth = Math.max(1.4, st.width * 0.22);
+      ctx.globalAlpha = 0.85;
+      ctx.beginPath();
+      for (let i = 0; i < len; i++) {
+        const pt = birdRibbonTrail[i];
+        const wave = st.mode === "helix" ? Math.sin(worldTime * 0.35 + i * 0.7) * (st.width * 0.35) : 0;
+        if (i === 0) ctx.moveTo(pt.x, pt.y + wave);
+        else ctx.lineTo(pt.x, pt.y + wave);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
     function drawAfterimages() {
       for (const ai of afterimages) {
         const ratio = Math.max(0, ai.life / ai.maxLife);
@@ -19785,6 +20177,7 @@
     }
 
     function drawBird() {
+      drawBirdRibbonTrail();
       drawAfterimages();
 
       const mapMech = window.RogueCore.isMapMechanicActive(selectedMode);
@@ -20373,21 +20766,230 @@
           ctx.moveTo(-bSz * 0.75, -bSz * 0.95); ctx.lineTo(bSz * 0.75, bSz * 0.95);
           ctx.moveTo(-bSz * 0.75, bSz * 0.95);  ctx.lineTo(bSz * 0.75, -bSz * 0.95);
           ctx.stroke();
+        } else if (particle.kind === "cyberMatrixGrid" || particle.kind === "cyberDarkRift") {
+          const isDark = particle.kind === "cyberDarkRift";
+          const c1 = particle.color || (isDark ? "#a855f7" : "#38bdf8");
+          const c2 = particle.subColor || (isDark ? "#ef4444" : "#f59e0b");
+          const sc = particle.size || 1;
+          ctx.translate(particle.x, particle.y);
+          ctx.scale(sc, sc);
+          ctx.rotate((particle.rot || 0) * (isDark ? -1.1 : 0.8));
+          drawGlowSprite(c1, 0, 0, 38, alpha * 0.45);
+          ctx.strokeStyle = "#09090b";
+          ctx.lineWidth = 4.6;
+          ctx.beginPath();
+          for (let h = 0; h < 6; h++) {
+            const a = (h * Math.PI) / 3;
+            const rad = isDark && h % 2 === 1 ? 18 : 30;
+            if (h === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+            else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+          }
+          ctx.closePath();
+          ctx.stroke();
+          ctx.strokeStyle = c1;
+          ctx.lineWidth = 2.4;
+          ctx.stroke();
+          ctx.strokeStyle = c2;
+          ctx.lineWidth = 1.6;
+          for (let s = 0; s < 4; s++) {
+            const a = (s * Math.PI) / 2 + 0.35;
+            ctx.beginPath();
+            ctx.moveTo(Math.cos(a) * 10, Math.sin(a) * 10);
+            ctx.lineTo(Math.cos(a) * 34, Math.sin(a) * 34);
+            ctx.stroke();
+          }
+        } else if (particle.kind === "kitsunePetalSeal" || particle.kind === "crimsonMoonSlash") {
+          const isCrim = particle.kind === "crimsonMoonSlash";
+          const c1 = particle.color || (isCrim ? "#ef4444" : "#38bdf8");
+          const c2 = particle.subColor || (isCrim ? "#f97316" : "#fef08a");
+          ctx.translate(particle.x, particle.y);
+          ctx.scale(particle.size || 1, particle.size || 1);
+          ctx.rotate((particle.rot || 0) * (isCrim ? -1 : 1));
+          drawGlowSprite(c1, 0, 0, 36, alpha * 0.46);
+          if (isCrim) {
+            ctx.fillStyle = "#09090b";
+            ctx.beginPath();
+            ctx.moveTo(22, -26);
+            ctx.quadraticCurveTo(-24, 0, 22, 26);
+            ctx.quadraticCurveTo(-6, 0, 22, -26);
+            ctx.fill();
+            ctx.fillStyle = c1;
+            ctx.beginPath();
+            ctx.moveTo(19, -23);
+            ctx.quadraticCurveTo(-18, 0, 19, 23);
+            ctx.quadraticCurveTo(-4, 0, 19, -23);
+            ctx.fill();
+          } else {
+            for (let t = 0; t < 4; t++) {
+              ctx.save();
+              ctx.rotate((t * Math.PI) / 2);
+              ctx.fillStyle = "#fefce8";
+              ctx.strokeStyle = "#0c4a6e";
+              ctx.lineWidth = 1.4;
+              ctx.fillRect(14, -5, 11, 10);
+              ctx.strokeRect(14, -5, 11, 10);
+              ctx.fillStyle = c1;
+              ctx.fillRect(17, -2.5, 5, 5);
+              ctx.restore();
+            }
+          }
+        } else if (particle.kind === "seraphHaloBurst" || particle.kind === "infernoCrackBurst") {
+          const isInf = particle.kind === "infernoCrackBurst";
+          const c1 = particle.color || (isInf ? "#dc2626" : "#fde047");
+          const c2 = particle.subColor || "#ffffff";
+          ctx.translate(particle.x, particle.y);
+          ctx.scale(particle.size || 1, particle.size || 1);
+          drawGlowSprite(c1, 0, 0, 38, alpha * 0.48);
+          for (let i = 0; i < (isInf ? 3 : 4); i++) {
+            const ang = isInf ? -0.45 + i * 0.45 : (i * Math.PI) / 2;
+            ctx.save();
+            ctx.rotate(ang);
+            ctx.fillStyle = "#09090b";
+            ctx.beginPath();
+            ctx.moveTo(-28, 0);
+            ctx.quadraticCurveTo(0, -6.5, 28, 0);
+            ctx.quadraticCurveTo(0, 6.5, -28, 0);
+            ctx.fill();
+            ctx.fillStyle = i % 2 === 0 ? c1 : c2;
+            ctx.beginPath();
+            ctx.moveTo(-24, 0);
+            ctx.quadraticCurveTo(0, -4, 24, 0);
+            ctx.quadraticCurveTo(0, 4, -24, 0);
+            ctx.fill();
+            ctx.restore();
+          }
+        } else if (particle.kind === "taijiWaveBurst" || particle.kind === "voidFangTear") {
+          const isVoid = particle.kind === "voidFangTear";
+          const c1 = particle.color || (isVoid ? "#a855f7" : "#10b981");
+          const c2 = particle.subColor || (isVoid ? "#f43f5e" : "#fde047");
+          ctx.translate(particle.x, particle.y);
+          ctx.scale(particle.size || 1, particle.size || 1);
+          ctx.rotate(particle.rot || 0);
+          drawGlowSprite(c1, 0, 0, 36, alpha * 0.46);
+          ctx.lineCap = "round";
+          for (const [startA, col] of [[0, c1], [Math.PI, c2]]) {
+            ctx.strokeStyle = "#09090b";
+            ctx.lineWidth = 6;
+            ctx.beginPath();
+            ctx.arc(0, 0, 23, startA, startA + Math.PI * 0.78);
+            ctx.stroke();
+            ctx.strokeStyle = col;
+            ctx.lineWidth = 3.2;
+            ctx.stroke();
+          }
+        } else if (particle.kind === "shinobiWindVortex" || particle.kind === "shogunInkCleave") {
+          const isInk = particle.kind === "shogunInkCleave";
+          const c1 = particle.color || (isInk ? "#ef4444" : "#38bdf8");
+          const c2 = particle.subColor || (isInk ? "#fbbf24" : "#e2e8f0");
+          ctx.translate(particle.x, particle.y);
+          ctx.scale(particle.size || 1, particle.size || 1);
+          ctx.rotate((particle.rot || 0) * (isInk ? 0.5 : 1.4));
+          drawGlowSprite(c1, 0, 0, 36, alpha * 0.46);
+          if (isInk) {
+            ctx.fillStyle = "#09090b";
+            ctx.beginPath();
+            ctx.moveTo(-26, -18);
+            ctx.quadraticCurveTo(6, -6, 30, 22);
+            ctx.quadraticCurveTo(0, 8, -26, -18);
+            ctx.fill();
+            ctx.strokeStyle = c1;
+            ctx.lineWidth = 3.4;
+            ctx.beginPath();
+            ctx.moveTo(-22, -15);
+            ctx.quadraticCurveTo(5, -4, 26, 19);
+            ctx.stroke();
+            ctx.strokeStyle = c2;
+            ctx.lineWidth = 1.4;
+            ctx.stroke();
+          } else {
+            for (let w = 0; w < 3; w++) {
+              ctx.save();
+              ctx.rotate((w * Math.PI * 2) / 3);
+              ctx.strokeStyle = "#09090b";
+              ctx.lineWidth = 4.2;
+              ctx.beginPath();
+              ctx.arc(0, 0, 22, 0, 1.3);
+              ctx.stroke();
+              ctx.strokeStyle = w % 2 === 0 ? c1 : c2;
+              ctx.lineWidth = 2.0;
+              ctx.stroke();
+              ctx.restore();
+            }
+          }
+        } else if (particle.kind === "horusSunGlyph" || particle.kind === "anubisSoulVortex") {
+          const isAn = particle.kind === "anubisSoulVortex";
+          const c1 = particle.color || (isAn ? "#8b5cf6" : "#fbbf24");
+          const c2 = particle.subColor || (isAn ? "#2dd4bf" : "#ffffff");
+          ctx.translate(particle.x, particle.y);
+          ctx.scale(particle.size || 1, particle.size || 1);
+          ctx.rotate((particle.rot || 0) * 0.7);
+          drawGlowSprite(c1, 0, 0, 36, alpha * 0.46);
+          ctx.strokeStyle = "#09090b";
+          ctx.lineWidth = 4.2;
+          ctx.beginPath();
+          ctx.moveTo(0, -24);
+          ctx.lineTo(22, 16);
+          ctx.lineTo(-22, 16);
+          ctx.closePath();
+          ctx.stroke();
+          ctx.strokeStyle = c1;
+          ctx.lineWidth = 2.2;
+          ctx.stroke();
+          ctx.fillStyle = c2;
+          ctx.beginPath();
+          ctx.arc(0, 2, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (particle.kind === "inkCloud" || particle.kind === "smoke") {
+          drawSmokeSprite(particle.color || "#334155", particle.x, particle.y, Math.max(8, particle.size || 16), alpha * 0.72);
+        } else if (particle.kind === "ember") {
+          const vx = particle.vx || -2;
+          const vy = particle.vy || 0;
+          const ang = Math.atan2(vy, vx);
+          const sz = Math.max(2.5, particle.size || 3.5);
+          const stretch = Math.min(2.8, 1.35 + Math.hypot(vx, vy) * 0.25);
+          ctx.translate(particle.x, particle.y);
+          ctx.rotate(ang);
+          ctx.fillStyle = "#09090b";
+          ctx.beginPath();
+          ctx.moveTo(sz * stretch, 0);
+          ctx.quadraticCurveTo(0, -sz * 0.95, -sz * 1.4, 0);
+          ctx.quadraticCurveTo(0, sz * 0.95, sz * stretch, 0);
+          ctx.fill();
+          ctx.fillStyle = particle.color || "#f97316";
+          ctx.beginPath();
+          ctx.moveTo(sz * stretch * 0.85, 0);
+          ctx.quadraticCurveTo(0, -sz * 0.65, -sz * 1.1, 0);
+          ctx.quadraticCurveTo(0, sz * 0.65, sz * stretch * 0.85, 0);
+          ctx.fill();
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(sz * 0.2, 0, sz * 0.26, 0, Math.PI * 2);
+          ctx.fill();
         } else if (particle.kind === "pixelShockwave") {
           ctx.lineWidth = particle.lineWidth || 2.5;
           ctx.strokeRect(particle.x - particle.size, particle.y - particle.size, particle.size * 2, particle.size * 2);
         } else if (particle.kind === "shockwave" || particle.kind === "implosion") {
-          ctx.globalCompositeOperation = "lighter";
-          ctx.globalAlpha = alpha * 0.52;
-          ctx.lineWidth = 2.4;
+          ctx.translate(particle.x, particle.y);
+          ctx.rotate((particle.seed || 0) * 1.1 + alpha * 1.5);
+          const r = Math.max(4, particle.size);
+          ctx.strokeStyle = "#09090b";
+          ctx.lineWidth = 5.0;
+          ctx.lineCap = "round";
           ctx.beginPath();
-          ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+          ctx.arc(0, 0, r, 0, Math.PI * 1.65);
+          ctx.stroke();
+          ctx.globalCompositeOperation = "lighter";
+          ctx.globalAlpha = alpha * 0.72;
+          ctx.strokeStyle = particle.color || "#38bdf8";
+          ctx.lineWidth = 3.0;
+          ctx.beginPath();
+          ctx.arc(0, 0, r, 0, Math.PI * 1.65);
           ctx.stroke();
           ctx.strokeStyle = "#ffffff";
-          ctx.globalAlpha = alpha * 0.35;
-          ctx.lineWidth = 1.1;
+          ctx.globalAlpha = alpha * 0.55;
+          ctx.lineWidth = 1.3;
           ctx.beginPath();
-          ctx.arc(particle.x, particle.y, Math.max(2, particle.size * 0.84), 0, Math.PI * 2);
+          ctx.arc(0, 0, Math.max(2, r * 0.86), 0.25, Math.PI * 1.45);
           ctx.stroke();
         } else if (particle.kind === "timeRing") {
           ctx.lineWidth = 2.5;
@@ -20396,9 +20998,24 @@
           ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
           ctx.stroke();
         } else if (particle.kind === "slash") {
-          ctx.lineWidth = 4;
+          const r = Math.max(8, particle.size || 18);
+          const sx = particle.x - 10;
+          const sy = particle.y;
+          ctx.lineCap = "round";
+          ctx.strokeStyle = "#09090b";
+          ctx.lineWidth = 6.2;
           ctx.beginPath();
-          ctx.arc(particle.x - 10, particle.y, particle.size, -0.85, 0.85);
+          ctx.arc(sx, sy, r, -0.88, 0.88);
+          ctx.stroke();
+          ctx.strokeStyle = particle.color || "#ef4444";
+          ctx.lineWidth = 3.8;
+          ctx.beginPath();
+          ctx.arc(sx, sy, r, -0.84, 0.84);
+          ctx.stroke();
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(sx, sy, r, -0.6, 0.6);
           ctx.stroke();
         } else if (particle.kind === "debris") {
           ctx.translate(particle.x, particle.y);
@@ -20495,18 +21112,49 @@
             particle.size
           );
         } else if (particle.kind === "bolt") {
-          ctx.beginPath();
-          ctx.moveTo(particle.x + particle.size, particle.y - particle.size);
-          ctx.lineTo(particle.x, particle.y);
-          ctx.lineTo(particle.x + 3, particle.y + 2);
-          ctx.lineTo(particle.x - particle.size, particle.y + particle.size);
+          const s = particle.size || 9;
+          const seed = particle.seed || 1;
+          const j1 = Math.sin(seed * 3.1) * s * 0.55;
+          const j2 = Math.cos(seed * 5.7) * s * 0.5;
+          ctx.lineCap = "round";
+          ctx.lineJoin = "round";
+          const traceBolt = () => {
+            ctx.beginPath();
+            ctx.moveTo(particle.x + s, particle.y - s);
+            ctx.lineTo(particle.x + s * 0.2 + j1, particle.y - s * 0.2);
+            ctx.lineTo(particle.x - s * 0.15 + j2, particle.y + s * 0.25);
+            ctx.lineTo(particle.x - s, particle.y + s);
+            ctx.moveTo(particle.x + s * 0.2 + j1, particle.y - s * 0.2);
+            ctx.lineTo(particle.x + s * 0.75, particle.y + s * 0.25);
+          };
+          ctx.strokeStyle = "#09090b";
+          ctx.lineWidth = 4.0;
+          traceBolt();
+          ctx.stroke();
+          ctx.globalCompositeOperation = "lighter";
+          ctx.strokeStyle = particle.color || "#38bdf8";
+          ctx.lineWidth = 2.4;
+          traceBolt();
+          ctx.stroke();
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 1.0;
+          traceBolt();
           ctx.stroke();
         } else if (particle.kind === "leaf" || particle.kind === "feather") {
+          const sz = particle.size || 4;
           ctx.translate(particle.x, particle.y);
-          ctx.rotate(worldTime * 0.1 + particle.life * 0.1);
+          ctx.rotate(worldTime * 0.08 + particle.life * 0.09);
+          ctx.fillStyle = particle.color || "#ffffff";
+          ctx.strokeStyle = "#09090b";
+          ctx.lineWidth = 1.2;
           ctx.beginPath();
-          ctx.ellipse(0, 0, particle.size * 1.4, particle.size * 0.65, 0, 0, Math.PI * 2);
+          ctx.moveTo(-sz * 1.6, 0);
+          ctx.quadraticCurveTo(0, -sz * 0.95, sz * 1.6, 0);
+          ctx.quadraticCurveTo(sz * 0.4, sz * 0.25, sz * 0.9, sz * 0.55);
+          ctx.quadraticCurveTo(-sz * 0.2, sz * 0.85, -sz * 1.6, 0);
+          ctx.closePath();
           ctx.fill();
+          ctx.stroke();
         } else if (particle.kind === "snowflake") {
           ctx.translate(particle.x, particle.y);
           ctx.rotate(worldTime * 0.04);
@@ -20538,25 +21186,46 @@
           particle.kind === "spark" ||
           particle.kind === "royal"
         ) {
-          drawGlowSprite(particle.color || "#fde047", particle.x, particle.y, Math.max(8, particle.size * 2.6), alpha * 0.4);
-          ctx.globalCompositeOperation = "lighter";
-          ctx.fillStyle = "#ffffff";
+          const vx = particle.vx || 0;
+          const vy = particle.vy || 0;
+          const spd = Math.hypot(vx, vy);
+          const sz = particle.size || 3.5;
+          drawGlowSprite(particle.color || "#fde047", particle.x, particle.y, Math.max(8, sz * 2.6), alpha * 0.42);
           ctx.translate(particle.x, particle.y);
-          ctx.rotate(worldTime * 0.05);
-          ctx.beginPath();
-          ctx.moveTo(0, -particle.size * 1.45);
-          ctx.lineTo(particle.size * 0.36, -particle.size * 0.36);
-          ctx.lineTo(particle.size * 1.45, 0);
-          ctx.lineTo(particle.size * 0.36, particle.size * 0.36);
-          ctx.lineTo(0, particle.size * 1.45);
-          ctx.lineTo(-particle.size * 0.36, particle.size * 0.36);
-          ctx.lineTo(-particle.size * 1.45, 0);
-          ctx.lineTo(-particle.size * 0.36, -particle.size * 0.36);
-          ctx.closePath();
+          ctx.rotate(spd > 0.6 ? Math.atan2(vy, vx) : worldTime * 0.05);
+          const stretch = spd > 0.6 ? Math.min(2.4, 1.15 + spd * 0.22) : 1.45;
+          const traceDiamond = (sScale) => {
+            ctx.beginPath();
+            ctx.moveTo(sz * stretch * sScale, 0);
+            ctx.lineTo(0, sz * 0.48 * sScale);
+            ctx.lineTo(-sz * 1.45 * sScale, 0);
+            ctx.lineTo(0, -sz * 0.48 * sScale);
+            ctx.closePath();
+          };
+          ctx.fillStyle = "#09090b";
+          traceDiamond(1.3);
+          ctx.fill();
+          ctx.globalCompositeOperation = "lighter";
+          ctx.fillStyle = particle.color || "#fde047";
+          traceDiamond(1.0);
+          ctx.fill();
+          ctx.fillStyle = "#ffffff";
+          traceDiamond(0.55);
           ctx.fill();
         } else {
+          const sz = particle.size || 3;
+          ctx.translate(particle.x, particle.y);
+          ctx.fillStyle = "#09090b";
           ctx.beginPath();
-          ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+          ctx.moveTo(sz * 1.35, 0); ctx.lineTo(0, sz * 1.35);
+          ctx.lineTo(-sz * 1.35, 0); ctx.lineTo(0, -sz * 1.35);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = particle.color || "#ffffff";
+          ctx.beginPath();
+          ctx.moveTo(sz, 0); ctx.lineTo(0, sz);
+          ctx.lineTo(-sz, 0); ctx.lineTo(0, -sz);
+          ctx.closePath();
           ctx.fill();
         }
 
@@ -23483,12 +24152,8 @@
         ctx.fillRect(0, 0, W, H);
       }
 
-      if (transformFlash > 0) {
-        ctx.save();
-        ctx.fillStyle = transformFlashColor;
-        ctx.globalAlpha = Math.min(0.28, transformFlash * 0.28);
-        ctx.fillRect(0, 0, W, H);
-        ctx.restore();
+      if (transformFlash > 0 || postFxPulse > 0) {
+        drawPostFxPulse();
       }
 
       if (deathFlash > 0.01) {

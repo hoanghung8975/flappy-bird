@@ -1,16 +1,16 @@
 # Graph Report - flappy-bird  (2026-12-16)
 
 ## Corpus Check
-- 19 files · ~125,826 words
+- 19 files · ~127,676 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 378 nodes · 824 edges · 30 communities (22 shown, 8 thin omitted)
-- Extraction: 87% EXTRACTED · 13% INFERRED · 0% AMBIGUOUS · INFERRED: 104 edges (avg confidence: 0.94)
+- 386 nodes · 843 edges · 29 communities (23 shown, 6 thin omitted)
+- Extraction: 88% EXTRACTED · 12% INFERRED · 0% AMBIGUOUS · INFERRED: 104 edges (avg confidence: 0.94)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `62e9c25d`
+- Built from commit: `456c1b30`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -31,7 +31,7 @@
 - navigation.test.js
 - manifest.json
 - AGENTS.md
-- buildBonusFormation
+- updatePortalPhase
 - sw.js
 - tapglide.test.js
 - pwa.test.js
@@ -44,17 +44,16 @@
 - vfx.test.js
 - drawBird
 - drawParticles
-- drawPortalWall
 
 ## God Nodes (most connected - your core abstractions)
-1. `draw()` - 50 edges
+1. `draw()` - 52 edges
 2. `update()` - 38 edges
-3. `Task 2: Wire `RogueCore` into `index.html` and `game.js`` - 25 edges
-4. `handlePointer()` - 24 edges
-5. `roundedRect()` - 24 edges
-6. `drawGlowSprite()` - 18 edges
-7. `drawBirdAt()` - 16 edges
-8. `makeParticles()` - 15 edges
+3. `handlePointer()` - 26 edges
+4. `roundedRect()` - 26 edges
+5. `Task 2: Wire `RogueCore` into `index.html` and `game.js`` - 25 edges
+6. `makeParticles()` - 17 edges
+7. `drawGlowSprite()` - 16 edges
+8. `drawBirdAt()` - 16 edges
 9. `drawHUD()` - 15 edges
 10. `File Structure` - 15 edges
 
@@ -73,27 +72,27 @@
 ## Import Cycles
 - None detected.
 
-## Communities (30 total, 8 thin omitted)
+## Communities (29 total, 6 thin omitted)
 
 ### Community 0 - "game.js"
 Cohesion: 0.03
-Nodes (69): activePointers, afterimages, allTimeBest, ambientParticles, bestScore, bird, birdRibbonTrail, BOSS_TYPES (+61 more)
+Nodes (71): activePointers, afterimages, allTimeBest, ambientParticles, bestScore, bird, birdRibbonTrail, BOSS_TYPES (+63 more)
 
 ### Community 1 - "update"
-Cohesion: 0.13
-Nodes (38): addPipe(), applyRogueSurvival(), checkAchievementUnlocks(), clampBirdToPlayArea(), collectCoin(), createMeteor(), devKillCurrentBoss(), emitSkinTrailParticle() (+30 more)
+Cohesion: 0.11
+Nodes (42): applyRogueSurvival(), buyDiveUpgrade(), checkAchievementUnlocks(), clampBirdToPlayArea(), collectCoin(), createMeteor(), currentPipeSpeed(), devKillCurrentBoss() (+34 more)
 
 ### Community 2 - "draw"
 Cohesion: 0.07
-Nodes (33): Task 3: Isolate Map Mechanics to Classic Mode Only, Global Constraints, Tap-Glide (Vượt Hầm) Optimization Implementation Plan, draw(), drawBackground(), drawBlackoutOverlay(), drawBonusTint(), drawBonusUI() (+25 more)
+Nodes (35): Task 3: Isolate Map Mechanics to Classic Mode Only, Global Constraints, Tap-Glide (Vượt Hầm) Optimization Implementation Plan, addPipe(), draw(), drawBackground(), drawBlackoutOverlay(), drawBonusTint() (+27 more)
 
 ### Community 3 - "divebounce.test.js"
 Cohesion: 0.22
 Nodes (6): assert, fs, path, ROOT_DIR, test, vm
 
 ### Community 4 - "roundedRect"
-Cohesion: 0.15
-Nodes (27): Task 4: Fix Roguelike HUD Contrast, Input Guards, Pause Layout & Dead Code Cleanup, Task 3: Xem mô tả thẻ Combo Thần Thoại khi Draft (Hover PC + Nút bên cạnh Mobile), canFuseImmediately(), currentPipeSpeed(), drawBossHUD(), drawExitConfirmOverlay(), drawGameOver(), drawHUD() (+19 more)
+Cohesion: 0.17
+Nodes (25): Task 4: Fix Roguelike HUD Contrast, Input Guards, Pause Layout & Dead Code Cleanup, Task 3: Xem mô tả thẻ Combo Thần Thoại khi Draft (Hover PC + Nút bên cạnh Mobile), canFuseImmediately(), drawBossHUD(), drawExitConfirmOverlay(), drawGameOver(), drawHUD(), drawHudButton() (+17 more)
 
 ### Community 5 - "dualforms.test.js"
 Cohesion: 0.22
@@ -118,6 +117,10 @@ Nodes (6): assert, fs, path, ROOT_DIR, test, vm
 ### Community 14 - "manifest.json"
 Cohesion: 0.18
 Nodes (10): background_color, description, display, icons, name, orientation, scope, short_name (+2 more)
+
+### Community 16 - "updatePortalPhase"
+Cohesion: 0.40
+Nodes (5): buildBonusFormation(), drawPortalWall(), getPortalX(), pushFormationCoins(), updatePortalPhase()
 
 ### Community 18 - "tapglide.test.js"
 Cohesion: 0.22
@@ -145,19 +148,19 @@ Nodes (6): assert, fs, path, ROOT_DIR, test, vm
 
 ### Community 24 - "handlePointer"
 Cohesion: 0.15
-Nodes (18): armBackTrap(), currentPhysics(), drawShop(), drawShopCard(), flap(), getModeButtonRects(), getRegularShopPages(), getSkinsPerPage() (+10 more)
+Nodes (18): armBackTrap(), currentPhysics(), drawDiveBounce(), drawShop(), flap(), getDiveUpgradeButtonRects(), getModeButtonRects(), getRegularShopPages() (+10 more)
 
 ### Community 25 - "drawGlowSprite"
-Cohesion: 0.14
-Nodes (18): drawAnubisHorus(), drawBirdAt(), drawBladeSovereign(), drawCelestialFallen(), drawCyberPrime(), drawDiveBounce(), drawGlowSprite(), drawImmortalPhoenix() (+10 more)
+Cohesion: 0.13
+Nodes (18): drawAnubisHorus(), drawBirdAt(), drawBladeSovereign(), drawCelestialFallen(), drawCyberPrime(), drawGlowSprite(), drawImmortalPhoenix(), drawKitsuneSpirit() (+10 more)
 
 ### Community 26 - "vfx.test.js"
 Cohesion: 0.22
 Nodes (7): assert, fs, path, ROOT_DIR, SIGNATURE_CASES, test, vm
 
 ### Community 27 - "drawBird"
-Cohesion: 0.40
-Nodes (5): drawAfterimages(), drawBird(), drawBirdRibbonTrail(), drawEnergyShuriken(), getBirdRibbonStyle()
+Cohesion: 0.33
+Nodes (6): drawAfterimages(), drawBird(), drawBirdRibbonTrail(), drawEnergyShuriken(), drawSkinBackMotif(), getBirdRibbonStyle()
 
 ### Community 28 - "drawParticles"
 Cohesion: 0.67
@@ -165,23 +168,23 @@ Nodes (3): drawParticles(), drawSmokeSprite(), getSmokeSprite()
 
 ## Knowledge Gaps
 - **2 isolated node(s):** `Flappy Bird HTML Page`, `Game Canvas (#game)`
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 161 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **8 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 163 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **6 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `Task 2: Wire `RogueCore` into `index.html` and `game.js`` connect `Task 2: Wire `RogueCore` into `index.html` and `game.js`` to `update`, `draw`, `roundedRect`, `handlePointer`, `handlePointer`, `drawBird`?**
-  _High betweenness centrality (0.308) - this node is a cross-community bridge._
+  _High betweenness centrality (0.305) - this node is a cross-community bridge._
 - **Are the 5 inferred relationships involving `draw()` (e.g. with `Task 2: Wire `RogueCore` into `index.html` and `game.js`` and `Task 3: Isolate Map Mechanics to Classic Mode Only`) actually correct?**
   _`draw()` has 5 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `Flappy Bird HTML Page`, `Game Canvas (#game)` to the rest of the system?**
   _2 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `game.js` be split into smaller, more focused modules?**
-  _Cohesion score 0.027777777777777776 - nodes in this community are weakly interconnected._
-- **Why does `draw()` connect `draw` to `game.js`, `roundedRect`, `handlePointer`, `Task 2: Wire `RogueCore` into `index.html` and `game.js``, `handlePointer`, `drawGlowSprite`, `drawBird`, `drawParticles`, `drawPortalWall`?**
+  _Cohesion score 0.02702702702702703 - nodes in this community are weakly interconnected._
+- **Why does `draw()` connect `draw` to `game.js`, `roundedRect`, `handlePointer`, `Task 2: Wire `RogueCore` into `index.html` and `game.js``, `updatePortalPhase`, `handlePointer`, `drawGlowSprite`, `drawBird`, `drawParticles`?**
   _High betweenness centrality (0.084) - this node is a cross-community bridge._
 - **Are the 4 inferred relationships involving `update()` (e.g. with `Task 2: Wire `RogueCore` into `index.html` and `game.js`` and `Task 3: Isolate Map Mechanics to Classic Mode Only`) actually correct?**
   _`update()` has 4 INFERRED edges - model-reasoned connections that need verification._
 - **Should `update` be split into smaller, more focused modules?**
-  _Cohesion score 0.12802275960170698 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.1091753774680604 - nodes in this community are weakly interconnected._

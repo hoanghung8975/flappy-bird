@@ -83,10 +83,14 @@ function createDiveSandbox(innerWidth = 390, innerHeight = 900, initialStorage =
       draw,
       drawHUD,
       handlePointer,
+      launchDiveBounce,
       triggerDiveSlam,
-      spawnBouncePad,
-      seedInitialBouncePads,
+      spawnDiveCluster,
+      seedInitialDiveWorld,
       updateDiveBounce,
+      getDiveUpgradeButtonRects,
+      buyDiveUpgrade,
+      DIVE_UPGRADE_COSTS,
       getModeButtonRects,
       getBriefingData,
       bestScoreKey,
@@ -96,9 +100,13 @@ function createDiveSandbox(innerWidth = 390, innerHeight = 900, initialStorage =
         if (opts.velocity !== undefined) bird.velocity = opts.velocity;
       },
       setDiveState: (opts) => {
+        if ("divePhase" in opts) divePhase = opts.divePhase;
+        if ("diveVx" in opts) diveVx = opts.diveVx;
+        if ("diveDistance" in opts) diveDistance = opts.diveDistance;
+        if ("diveCamY" in opts) diveCamY = opts.diveCamY;
+        if ("diveRocketTimer" in opts) diveRocketTimer = opts.diveRocketTimer;
         if ("diveSlamActive" in opts) diveSlamActive = opts.diveSlamActive;
         if ("diveCooldown" in opts) diveCooldown = opts.diveCooldown;
-        if ("diveAirShield" in opts) diveAirShield = opts.diveAirShield;
         if ("bounceCombo" in opts) bounceCombo = opts.bounceCombo;
         if ("score" in opts) score = opts.score;
         if ("wallet" in opts) wallet = opts.wallet;
@@ -107,8 +115,11 @@ function createDiveSandbox(innerWidth = 390, innerHeight = 900, initialStorage =
       },
       getState: () => ({
         W, H, groundY, state, selectedMode, selectedLevel, selectedMap,
-        score, bestScore, wallet, bird: { ...bird }, pipes, bouncePads, bounceHazards, bounceCoins,
-        bounceCombo, diveBestCombo, diveSlamActive, diveCooldown, diveAirShield, padsCleared, devMode
+        score, bestScore, wallet, bird: { ...bird }, pipes,
+        divePhase, diveVx, diveDistance, diveCamY, diveRocketTimer,
+        diveUpgrades: { ...diveUpgrades },
+        bounceObjects, bounceRings, bounceCoins,
+        bounceCombo, diveBestCombo, diveSlamActive, diveCooldown, padsCleared, devMode
       })
     };\n`
   );
@@ -116,7 +127,7 @@ function createDiveSandbox(innerWidth = 390, innerHeight = 900, initialStorage =
   vm.runInContext(patched, sandbox, { filename: "game.js" });
   sandbox.__diveTest.clearDrawnTexts = () => { drawnTexts.length = 0; };
   sandbox.__diveTest.getDrawnTexts = () => [...drawnTexts];
-  return { api: sandbox.__diveTest, RogueCore: sandbox.window.RogueCore };
+  return { api: sandbox.__diveTest, RogueCore: sandbox.window.RogueCore, store };
 }
 
 test("test_divebounce_mode_isolation_and_menu_rects", () => {
@@ -141,7 +152,6 @@ test("test_divebounce_mode_isolation_and_menu_rects", () => {
     }
   }
 
-  // Click the 5th mode button while in menu
   api.goHome();
   const fifth = rects[4];
   const stMenu = api.getState();
@@ -155,184 +165,178 @@ test("test_divebounce_mode_isolation_and_menu_rects", () => {
   assert.equal(api.getState().selectedMode, "diveBounce", "Clicking 5th mode button must select diveBounce");
 
   const brief = api.getBriefingData();
-  assert.ok(brief.title.includes("BẬT NẢY"), "Briefing title must include BẬT NẢY");
-  assert.ok(brief.bullets.some(b => b.includes("1 chạm") || b.includes("Bổ Nhào")), "Briefing must explain 1-tap Dive Slam");
+  assert.ok(brief.title.includes("BẬT NẢY") && brief.title.includes("BOUNCEMASTERS"), "Briefing title must reference Bouncemasters");
 });
 
-test("test_divebounce_slam_and_pad_bounces_runtime", () => {
+test("test_divebounce_power_launch_and_upgrades", () => {
   const { api } = createDiveSandbox(390, 900);
   api.setMode("diveBounce", "normal", "default");
   api.startGame(true);
 
   let st = api.getState();
   assert.equal(st.state, "playing");
+  assert.equal(st.divePhase, "aiming", "diveBounce must start in aiming phase with power meter");
   assert.equal(st.pipes.length, 0, "diveBounce must not spawn Classic pipes");
-  assert.ok(st.bouncePads.length >= 2, "diveBounce must seed initial bounce pads");
-  const firstPad = st.bouncePads[0];
-  assert.ok(st.bird.x >= firstPad.x && st.bird.x <= firstPad.x + firstPad.w, "First pad must sit beneath bird.x");
+  assert.ok(st.bounceObjects.length >= 2, "diveBounce must seed initial ground objects");
 
-  // Trigger 1-tap Dive Slam
-  api.setDiveState({ diveCooldown: 0, diveSlamActive: false });
-  api.setBird({ velocity: -2 });
-  api.triggerDiveSlam();
+  // Upgrade rects check + pointer click to buy while aiming without launching
+  const uRects = api.getDiveUpgradeButtonRects();
+  assert.equal(uRects.length, 3, "Must have 3 coin upgrade cards");
+  api.setDiveState({ wallet: 5000 });
+  const lpCard = uRects.find(u => u.key === "launchPower");
+  api.handlePointer({
+    pointerId: 2,
+    pointerType: "mouse",
+    button: 0,
+    clientX: ((lpCard.x + lpCard.w / 2) * 390) / st.W,
+    clientY: ((lpCard.y + lpCard.h / 2) * 900) / st.H
+  });
   st = api.getState();
-  assert.equal(st.diveSlamActive, true, "1-tap must activate diveSlamActive");
-  assert.ok(st.bird.velocity >= 11.2, "Dive Slam must plunge velocity >= 11.2");
-  const slamVel = st.bird.velocity;
+  assert.equal(st.divePhase, "aiming", "Clicking an upgrade card while aiming must NOT launch bird");
+  assert.equal(st.diveUpgrades.launchPower, 2, "Clicking upgrade card must increment launchPower to Lv.2");
+  assert.equal(st.wallet, 5000 - api.DIVE_UPGRADE_COSTS[0], "Upgrading must deduct Lv.1 -> Lv.2 cost (100)");
 
-  // Tapping again while already diving must be a safe no-op
-  api.triggerDiveSlam();
-  assert.equal(api.getState().bird.velocity, slamVel, "Repeated tap while diving must be a no-op");
-
-  // Test 1: Normal bounce on a normal pad (not diving)
-  st.bouncePads.length = 0;
-  st.bouncePads.push({ x: st.bird.x - 45, y: 400, baseY: 400, w: 94, h: 16, type: "normal", compress: 0, scored: false, shattered: false, phase: 0 });
-  api.setDiveState({ diveSlamActive: false, bounceCombo: 2, score: 0, wallet: 0 });
-  api.setBird({ y: 400 - st.bird.radius + 2, velocity: 5 });
-  api.updateDiveBounce(1, { gravity: 0.28 }, 0);
+  // Max out launchPower at Lv.5 and verify cap
+  for (let i = 0; i < 6; i++) api.buyDiveUpgrade("launchPower");
   st = api.getState();
-  assert.equal(st.bird.velocity, -7.6, "Normal bounce velocity must be -7.6");
-  assert.equal(st.score, 1, "Normal pad bounce awards +1 score");
-  assert.equal(st.bounceCombo, 0, "Normal bounce without sweet-spot slam resets combo");
+  assert.equal(st.diveUpgrades.launchPower, 5, "Upgrade level must cap at Lv.5");
 
-  // Test 2: Dive Slam hitting glowing center Sweet-Spot => SUPER BOUNCE
-  st.bouncePads.length = 0;
-  st.bouncePads.push({ x: st.bird.x - 47, y: 420, baseY: 420, w: 94, h: 16, type: "normal", compress: 0, scored: false, shattered: false, phase: 0 });
-  api.setDiveState({ diveSlamActive: true, bounceCombo: 0, score: 0, wallet: 0, diveAirShield: 0 });
-  api.setBird({ y: 420 - st.bird.radius + 4, velocity: 11.8 });
-  api.updateDiveBounce(1, { gravity: 0.28 }, 0);
-  st = api.getState();
-  assert.equal(st.bird.velocity, -11.0, "Sweet-spot Dive Slam triggers Super Bounce (-11.0)");
-  assert.equal(st.bounceCombo, 1, "Super Bounce increments bounceCombo");
-  assert.equal(st.diveAirShield, 45, "Super Bounce grants diveAirShield = 45");
-  assert.ok(st.score >= 2, "Super Bounce awards bonus score >= 2");
-  assert.ok(st.wallet >= 1, "Super Bounce awards bonus coin");
+  // Weak launch vs full-power launch comparison
+  api.startGame(true);
+  api.launchDiveBounce(0.15);
+  const weakVx = api.getState().diveVx;
+  assert.equal(api.getState().divePhase, "flying", "launchDiveBounce must transition to flying phase");
 
-  // Test 3: Dive Slam shattering a Treasure Pad
-  st.bouncePads.length = 0;
-  const tPad = { x: st.bird.x - 47, y: 420, baseY: 420, w: 94, h: 16, type: "treasure", compress: 0, scored: false, shattered: false, phase: 0 };
-  st.bouncePads.push(tPad);
-  api.setDiveState({ diveSlamActive: true, bounceCombo: 0, score: 0, wallet: 0 });
-  api.setBird({ y: 420 - st.bird.radius + 4, velocity: 11.8 });
-  api.updateDiveBounce(1, { gravity: 0.28 }, 0);
-  st = api.getState();
-  assert.equal(tPad.shattered, true, "Dive Slam on treasure pad shatters it");
-  assert.ok(st.wallet >= 3, "Shattering treasure pad awards +3 coins");
-  assert.ok(st.score >= 2, "Shattering treasure pad awards >= +2 score");
-  assert.ok(st.bird.velocity <= -10.5, "Treasure pad gives high upward launch");
+  api.startGame(true);
+  api.launchDiveBounce(0.96);
+  const maxVx = api.getState().diveVx;
+  assert.ok(maxVx > weakVx + 4.5, `Full power meter (${maxVx.toFixed(1)}) must launch much faster than weak (${weakVx.toFixed(1)})`);
 });
 
-test("test_divebounce_ceiling_clamp_pit_death_and_air_shield", () => {
+test("test_divebounce_momentum_bouncer_rocket_chest_trap_and_rings", () => {
   const { api } = createDiveSandbox(390, 900);
   api.setMode("diveBounce", "normal", "default");
   api.startGame(true);
-  api.setDiveState({ devMode: false });
+  api.setDiveState({ divePhase: "flying", devMode: false });
 
-  // Ceiling clamp must NOT kill bird
-  api.setBird({ y: 8, velocity: -11 });
-  api.update(1);
+  // 1. Bare ground bounce slows horizontal momentum and bounces back up (non-lethal while fast)
   let st = api.getState();
-  assert.equal(st.state, "playing", "Hitting top ceiling in diveBounce must not kill bird");
-  assert.ok(st.bird.y >= 24, "Bird Y must be clamped to >= 24");
-
-  // Air shield smashes crystal hazard safely
-  st.bounceHazards.length = 0;
-  const haz = { x: st.bird.x, y: 260, radius: 14, broken: false, phase: 0 };
-  st.bounceHazards.push(haz);
-  api.setBird({ y: 260, velocity: -8 });
-  api.setDiveState({ diveAirShield: 15, score: 0 });
-  api.updateDiveBounce(1, { gravity: 0.28 }, 0);
+  st.bounceObjects.length = 0;
+  api.setDiveState({ diveVx: 8.0, bounceCombo: 2 });
+  api.setBird({ y: st.groundY - st.bird.radius + 1, velocity: 7.0 });
+  api.updateDiveBounce(1, { gravity: 0.28 }, 8.0);
   st = api.getState();
-  assert.equal(st.state, "playing", "diveAirShield must protect from air hazard");
-  assert.equal(haz.broken, true, "diveAirShield must smash hazard");
-  assert.ok(st.score >= 2, "Smashing hazard awards +2 score");
+  assert.equal(st.state, "playing", "Fast bare-ground bounce must NOT kill bird");
+  assert.ok(st.diveVx < 8.0 && st.diveVx > 3.0, `Ground bounce must apply friction (got diveVx=${st.diveVx})`);
+  assert.ok(st.bird.velocity < -2.0, "Ground bounce must rebound bird upward");
+  assert.equal(st.bounceCombo, 0, "Bare ground bounce resets combo");
 
-  // Unshielded hazard collision triggers endGame
-  st.bounceHazards.length = 0;
-  st.bounceHazards.push({ x: st.bird.x, y: 280, radius: 14, broken: false, phase: 0 });
-  api.setBird({ y: 280, velocity: 2 });
-  api.setDiveState({ diveAirShield: 0, state: "playing" });
-  api.updateDiveBounce(1, { gravity: 0.28 }, 0);
-  st = api.getState();
-  assert.notEqual(st.state, "playing", "Unshielded hazard collision must trigger endGame");
+  // 2. Bare ground bounce with very low diveVx (<= 0.55) ends run
+  st.bounceObjects.length = 0;
+  api.setDiveState({ diveVx: 0.6, state: "playing", devMode: false });
+  api.setBird({ y: st.groundY - st.bird.radius + 1, velocity: 3.0 });
+  api.updateDiveBounce(1, { gravity: 0.28 }, 0.6);
+  assert.notEqual(api.getState().state, "playing", "Running out of horizontal speed on ground must end game");
 
-  // Pit fall below groundY triggers endGame
+  // 3. Dive Slam on Bouncer increases diveVx, launches skyward, increments combo & coins
   api.startGame(true);
-  api.setDiveState({ devMode: false, diveAirShield: 0 });
+  api.setDiveState({ divePhase: "flying", diveVx: 8.5, diveSlamActive: true, bounceCombo: 0, wallet: 0 });
   st = api.getState();
-  api.setBird({ y: st.groundY - st.bird.radius + 1, velocity: 5 });
-  api.updateDiveBounce(1, { gravity: 0.28 }, 0);
-  assert.notEqual(api.getState().state, "playing", "Falling into pit below groundY must trigger endGame");
+  st.bounceObjects.length = 0;
+  st.bounceObjects.push({ x: st.bird.x - 34, y: st.groundY - 22, w: 68, h: 22, type: "bouncer", compress: 0, broken: false, scored: false });
+  api.setBird({ y: st.groundY - 22 - st.bird.radius + 2, velocity: 12.0 });
+  api.updateDiveBounce(1, { gravity: 0.28 }, 8.5);
+  st = api.getState();
+  assert.ok(st.diveVx >= 11.5, `Slam on bouncer must boost diveVx (got ${st.diveVx})`);
+  assert.ok(st.bird.velocity <= -12.0, "Slam on bouncer must launch skyward strongly");
+  assert.equal(st.bounceCombo, 1);
+  assert.equal(st.padsCleared, 1);
+  assert.ok(st.wallet >= 1);
+
+  // 4. Rocket Barrel grants supersonic invincible speed + timer
+  st = api.getState();
+  st.bounceObjects.length = 0;
+  const rObj = { x: st.bird.x - 22, y: st.groundY - 34, w: 44, h: 34, type: "rocket", compress: 0, broken: false, scored: false };
+  st.bounceObjects.push(rObj);
+  api.setDiveState({ diveVx: 7.0, diveRocketTimer: 0, wallet: 0 });
+  api.setBird({ y: st.groundY - 30, velocity: 5.0 });
+  api.updateDiveBounce(1, { gravity: 0.28 }, 7.0);
+  st = api.getState();
+  assert.ok(st.diveRocketTimer >= 90, "Rocket barrel must activate diveRocketTimer");
+  assert.ok(st.diveVx >= 16.5, "Rocket barrel must boost diveVx >= 16.5");
+  assert.ok(st.wallet >= 2, "Rocket barrel must award +2 coins");
+
+  // 5. Treasure Chest awards +5 coins
+  st = api.getState();
+  st.bounceObjects.length = 0;
+  st.bounceObjects.push({ x: st.bird.x - 24, y: st.groundY - 30, w: 48, h: 30, type: "treasure", compress: 0, broken: false, scored: false });
+  api.setDiveState({ diveRocketTimer: 0, wallet: 0 });
+  api.setBird({ y: st.groundY - 28, velocity: 4.0 });
+  api.updateDiveBounce(1, { gravity: 0.28 }, 8.0);
+  assert.ok(api.getState().wallet >= 5, "Treasure chest must award +5 coins");
+
+  // 6. Trap slows down when slow, but SHATTERS for +15m +2 xu when supersonic/rocket
+  st = api.getState();
+  st.bounceObjects.length = 0;
+  st.bounceObjects.push({ x: st.bird.x - 24, y: st.groundY - 28, w: 48, h: 28, type: "trap", compress: 0, broken: false, scored: false });
+  api.setDiveState({ diveRocketTimer: 0, diveVx: 8.0, bounceCombo: 2 });
+  api.setBird({ y: st.groundY - 26, velocity: 4.0 });
+  api.updateDiveBounce(1, { gravity: 0.28 }, 8.0);
+  st = api.getState();
+  assert.ok(st.diveVx < 5.0, "Slow hit on trap must slash diveVx");
+  assert.equal(st.bounceCombo, 0, "Slow hit on trap breaks combo");
+
+  st = api.getState();
+  st.bounceObjects.length = 0;
+  st.bounceObjects.push({ x: st.bird.x - 24, y: st.groundY - 28, w: 48, h: 28, type: "trap", compress: 0, broken: false, scored: false });
+  const distBefore = api.getState().diveDistance;
+  api.setDiveState({ diveRocketTimer: 40, diveVx: 17.0, wallet: 0 });
+  api.setBird({ y: st.groundY - 26, velocity: 2.0 });
+  api.updateDiveBounce(1, { gravity: 0.28 }, 17.0);
+  st = api.getState();
+  assert.ok(st.diveDistance >= distBefore + 15, "Supersonic/rocket hit on trap must award +15m");
+  assert.ok(st.wallet >= 2, "Supersonic/rocket trap smash must award +2 coins");
+
+  // 7. Sky Boost Ring increases diveVx + awards +2 coins
+  st = api.getState();
+  st.bounceRings.length = 0;
+  st.bounceRings.push({ x: st.bird.x, y: 200, radius: 26, collected: false, phase: 0 });
+  api.setDiveState({ diveRocketTimer: 0, diveVx: 10.0, wallet: 0 });
+  api.setBird({ y: 200, velocity: -2.0 });
+  api.updateDiveBounce(1, { gravity: 0.28 }, 10.0);
+  st = api.getState();
+  assert.ok(st.diveVx >= 13.0, "Sky Boost Ring must accelerate diveVx");
+  assert.ok(st.wallet >= 2, "Sky Boost Ring must award +2 coins");
 });
 
-test("test_divebounce_tall_mobile_fairness_and_render", () => {
+test("test_divebounce_altitude_camera_and_render", () => {
   const { api } = createDiveSandbox(390, 900);
   api.setMode("diveBounce", "hard", "metroStreet");
   api.startGame(true);
 
-  for (let i = 0; i < 20; i++) {
-    api.spawnBouncePad();
+  // Aiming screen renders upgrade cards cleanly
+  api.clearDrawnTexts();
+  api.draw();
+  let texts = api.getDrawnTexts();
+  assert.ok(texts.some(t => t.includes("CHẠM ĐỂ PHÓNG")), "Aiming state must render launch prompt");
+  assert.ok(texts.some(t => t.includes("LỰC PHÓNG")), "Aiming state must render upgrade cards");
+
+  // Flying high into sky scrolls diveCamY negative & keeps running without ceiling death
+  api.launchDiveBounce(0.95);
+  api.setDiveState({ devMode: false });
+  api.setBird({ y: -180, velocity: -6.0 });
+  for (let f = 0; f < 10; f++) {
+    api.update(1);
   }
   const st = api.getState();
-  const minAllowedY = Math.max(185, st.groundY - 255);
-  const maxAllowedY = st.groundY - 72;
+  assert.equal(st.state, "playing", "High sky flight above y=0 must NOT kill bird in diveBounce");
+  assert.ok(st.diveCamY < -35, `High sky altitude must move diveCamY negative (got ${st.diveCamY})`);
 
-  for (let i = 0; i < st.bouncePads.length; i++) {
-    const pad = st.bouncePads[i];
-    assert.ok(pad.baseY >= minAllowedY && pad.baseY <= maxAllowedY, `Pad ${i} Y=${pad.baseY} must stay in fair band [${minAllowedY}, ${maxAllowedY}]`);
-    if (i > 0) {
-      const prev = st.bouncePads[i - 1];
-      const hGap = pad.x - (prev.x + prev.w);
-      assert.ok(hGap <= 122, `Horizontal gap ${hGap} between pads must be <= 122px`);
-    }
-  }
-
-  // Render + simulate 60 frames with Dive Slam & combo active without errors
-  api.startGame(true);
-  api.setDiveState({ devMode: true, diveSlamActive: true, bounceCombo: 2, diveAirShield: 18 });
   api.clearDrawnTexts();
-  for (let f = 0; f < 60; f++) {
-    api.update(1);
-    api.draw();
-  }
-  api.setDiveState({ bounceCombo: 2, diveAirShield: 18 });
-  api.clearDrawnTexts();
+  api.draw();
   api.drawHUD();
-  const texts = api.getDrawnTexts();
-  assert.ok(texts.some(t => t.includes("BẬT NẢY")), "drawHUD must dynamically render BẬT NẢY mode label");
-  assert.ok(texts.some(t => t.includes("COMBO x2")), "drawHUD must dynamically render active COMBO x2");
-});
-
-test("test_divebounce_opening_freefall_and_pad_spacing_invariant", () => {
-  // 1. Opening free-fall without any tap must safely land on pad #1 on both tall mobile & desktop Hard mode
-  for (const [vw, vh] of [[390, 900], [1280, 720]]) {
-    const { api } = createDiveSandbox(vw, vh);
-    api.setMode("diveBounce", "hard", "default");
-    api.startGame(true);
-    api.setDiveState({ devMode: false });
-
-    let landedOnFirstPad = false;
-    for (let f = 0; f < 75; f++) {
-      api.update(1);
-      const st = api.getState();
-      assert.equal(st.state, "playing", `${vw}x${vh} Hard opening free-fall died at frame ${f}`);
-      if (st.padsCleared >= 1) {
-        landedOnFirstPad = true;
-        break;
-      }
-    }
-    assert.ok(landedOnFirstPad, `${vw}x${vh} Hard opening free-fall must land on pad #1 cleanly`);
-  }
-
-  // 2. Bouncing on pad #0 must NOT freeze horizontal scroll of subsequent pads
-  const { api } = createDiveSandbox(420, 720);
-  api.setMode("diveBounce", "normal", "default");
-  api.startGame(true);
-  const st0 = api.getState();
-  const initialGap = st0.bouncePads[1].x - st0.bouncePads[0].x;
-  api.setDiveState({ diveSlamActive: false });
-  api.setBird({ y: st0.bouncePads[0].y - st0.bird.radius + 2, velocity: 5 });
-  api.updateDiveBounce(1, { gravity: 0.28 }, 2.65);
-  const st1 = api.getState();
-  assert.equal(Math.round((st1.bouncePads[1].x - st1.bouncePads[0].x) * 100), Math.round(initialGap * 100), "Pad #1 must scroll at the exact same speed as Pad #0 on a bounce frame");
+  texts = api.getDrawnTexts();
+  assert.ok(texts.some(t => t.includes("BẬT NẢY")), "drawHUD must render BẬT NẢY label");
+  assert.ok(texts.some(t => t.includes("CỰ LY")), "drawHUD must render distance in meters");
+  assert.ok(texts.some(t => t.includes("RADAR ĐẤT")), "High sky draw() must render ground radar bar");
 });

@@ -101,6 +101,8 @@ function createVfxSandbox() {
       draw,
       drawParticles,
       drawPlayerProjectiles,
+      drawBird,
+      drawSkinBackMotif,
       spawnPlayerAttack,
       toggleDualForm,
       triggerSkinFlapSkill,
@@ -257,4 +259,19 @@ test("test_post_fx_impact_pulse_and_boss_projectile_contrast", () => {
   api.resetMetrics();
   api.drawPlayerProjectiles();
   assert.ok(api.getMetrics().pathOps >= 4, "Boss projectiles must render contrast backing + core");
+});
+
+test("test_skin_back_motif_replaces_white_ring", () => {
+  const api = createVfxSandbox();
+  for (const spec of SIGNATURE_CASES) {
+    api.setSkin(spec.id, spec.form);
+    api.resetMetrics();
+    api.drawSkinBackMotif(spec.id, 1);
+    const mMotif = api.getMetrics();
+    assert.ok(mMotif.pathOps >= 2, `${spec.id} (${spec.form}) drawSkinBackMotif must emit thematic vector strokes (pathOps=${mMotif.pathOps})`);
+
+    api.resetMetrics();
+    api.drawBird();
+    assert.ok(api.getMetrics().pathOps >= 8, `${spec.id} (${spec.form}) drawBird must render bird + back motif cleanly`);
+  }
 });

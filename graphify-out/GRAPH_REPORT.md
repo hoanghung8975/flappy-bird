@@ -1,13 +1,18 @@
 # Graph Report - flappy-bird  (2026-12-16)
 
 ## Corpus Check
-- 16 files · ~106,913 words
+- 16 files · ~107,628 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
 - 329 nodes · 731 edges · 24 communities (18 shown, 6 thin omitted)
 - Extraction: 86% EXTRACTED · 14% INFERRED · 0% AMBIGUOUS · INFERRED: 104 edges (avg confidence: 0.94)
 - Token cost: 0 input · 0 output
+
+## Graph Freshness
+- Built from commit: `3eb44992`
+- Run `git rev-parse HEAD` and compare to check if the graph is stale.
+- Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
 - game.js

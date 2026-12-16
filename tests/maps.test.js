@@ -6,21 +6,21 @@ const vm = require("node:vm");
 
 const ROOT_DIR = path.join(__dirname, "..");
 
-function createMapsSandbox() {
+function createMapsSandbox(innerWidth = 390, innerHeight = 844) {
   const noop = () => {};
   const ctxProxy = new Proxy({}, {
     get(_t, p) {
       if (p === "measureText") return () => ({ width: 40 });
       if (p === "createLinearGradient" || p === "createRadialGradient") return () => ({ addColorStop: noop });
-      if (p === "canvas") return { width: 420, height: 844 };
+      if (p === "canvas") return { width: 420, height: innerHeight };
       return noop;
     },
     set() { return true; }
   });
   const canvas = {
-    width: 420, height: 844, style: {},
+    width: 420, height: innerHeight, style: {},
     getContext: () => ctxProxy,
-    getBoundingClientRect: () => ({ left: 0, top: 0, width: 390, height: 844 }),
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: innerWidth, height: innerHeight }),
     addEventListener: noop
   };
   const sandbox = {
@@ -29,7 +29,7 @@ function createMapsSandbox() {
     requestAnimationFrame: () => 0, cancelAnimationFrame: noop,
     performance: { now: () => 1000 },
     localStorage: { getItem: () => null, setItem: noop, removeItem: noop },
-    innerWidth: 390, innerHeight: 844, devicePixelRatio: 3,
+    innerWidth, innerHeight, devicePixelRatio: 3,
     navigator: { userAgent: "Mozilla/5.0 (Linux; Android 13; Mobile)", maxTouchPoints: 5 },
     location: { protocol: "https:", hostname: "localhost" },
     addEventListener: noop,
@@ -207,4 +207,24 @@ test("test_metroStreet_map_registration_mechanics_and_isolation", () => {
   api.setLight("red", 200);
   const rogueRed = api.currentPipeSpeed();
   assert.equal(rogueGreen, rogueRed, "Roguelike mode must remain completely isolated from metroStreet traffic speed modifiers");
+});
+
+test("test_all_9_maps_render_cleanly_pc_and_tall_mobile", () => {
+  const gameJs = fs.readFileSync(path.join(ROOT_DIR, "game.js"), "utf8");
+  const drawBgStart = gameJs.indexOf("function drawBackground()");
+  const drawBgEnd = gameJs.indexOf("function drawFish(", drawBgStart);
+  const drawBg = gameJs.slice(drawBgStart, drawBgEnd);
+
+  assert.ok(!drawBg.includes("quadraticCurveTo(bx + 100, 500"), "Default map must not hardcode hills to y=500");
+  assert.ok(!drawBg.includes("fx += 90"), "mysticForest must not repeat geometric 90px triangle trees");
+
+  for (const [vw, vh] of [[1280, 720], [390, 900]]) {
+    const api = createMapsSandbox(vw, vh);
+    assert.equal(api.mapOrder.length, 9, "All 9 maps must be registered in mapOrder");
+    for (const mapId of api.mapOrder) {
+      api.setupScenario("classic", mapId);
+      api.update(1);
+      api.draw();
+    }
+  }
 });

@@ -1024,6 +1024,9 @@
     function selectMode(mode) {
       if (selectedMode === mode) return;
       selectedMode = mode;
+      if (mode !== "diveBounce") {
+        tryUnlockOrientation();
+      }
       saveSelectedMode();
       bestScore = loadBestScore();
     }
@@ -1182,6 +1185,70 @@
       }
     }
 
+    function isMobileDevice() {
+      const ua = typeof navigator !== "undefined" ? (navigator.userAgent || "") : "";
+      const touch = typeof navigator !== "undefined" && navigator.maxTouchPoints > 0;
+      const vw = Math.max(1, window.innerWidth || W);
+      const vh = Math.max(1, window.innerHeight || H);
+      return (touch || /Android|iPhone|iPad|iPod|Mobile/i.test(ua)) && Math.min(vw, vh) <= 650;
+    }
+
+    function needsDiveLandscapeRotate() {
+      if (selectedMode !== "diveBounce") return false;
+      if (state !== "ready" && state !== "playing") return false;
+      if (divePortraitOverride || !isMobileDevice()) return false;
+      const vw = Math.max(1, window.innerWidth || W);
+      const vh = Math.max(1, window.innerHeight || H);
+      return vw < vh;
+    }
+
+    function tryLockDiveLandscape(requestFs = false) {
+      try {
+        if (requestFs && document.documentElement && !document.fullscreenElement && typeof document.documentElement.requestFullscreen === "function") {
+          const fsRes = document.documentElement.requestFullscreen();
+          if (fsRes && typeof fsRes.catch === "function") fsRes.catch(() => {});
+        }
+      } catch {}
+      try {
+        if (window.screen && window.screen.orientation && typeof window.screen.orientation.lock === "function") {
+          const res = window.screen.orientation.lock("landscape");
+          if (res && typeof res.catch === "function") res.catch(() => {});
+        }
+      } catch {}
+    }
+
+    function tryUnlockOrientation() {
+      try {
+        if (window.screen && window.screen.orientation && typeof window.screen.orientation.unlock === "function") {
+          window.screen.orientation.unlock();
+        }
+      } catch {}
+    }
+
+    function getDiveRotateOverlayRects() {
+      const w = Math.min(340, W - 32);
+      const h = 286;
+      const x = Math.round((W - w) / 2);
+      const y = Math.round((H - h) / 2);
+      return {
+        panel: { x, y, w, h },
+        lockBtn: { x: x + 20, y: y + 174, w: w - 40, h: 46 },
+        skipBtn: { x: x + 44, y: y + 232, w: w - 88, h: 36 }
+      };
+    }
+
+    function getGameOverPanelY() {
+      return H < 640 ? Math.max(76, Math.round((H - 315) / 2)) : 230;
+    }
+
+    function getDiveVisibleWorldBounds() {
+      const z = Math.max(0.5, diveCamZoom);
+      return {
+        left: bird.x - bird.x / z + diveCamLeadX - 110,
+        right: bird.x + (W - bird.x) / z + diveCamLeadX + 110
+      };
+    }
+
     function canAffordAnyDiveUpgrade() {
       for (const k of ["launchPower", "bounciness", "slamBoost"]) {
         const lv = diveUpgrades[k] || 1;
@@ -1191,7 +1258,9 @@
     }
 
     function getDiveUpgradeToggleRect() {
-      const y = state === "over" ? Math.min(H - 46, 502) : Math.min(H - 44, groundY + 14);
+      const y = state === "over"
+        ? Math.min(H - 44, getGameOverPanelY() + 272)
+        : Math.min(H - 44, groundY + 14);
       return { x: Math.round(W / 2 - 74), y, w: 148, h: 36 };
     }
 
@@ -1255,6 +1324,9 @@
     let diveVx = 0;
     let diveDistance = 0;
     let diveCamY = 0;
+    let diveCamZoom = 1;
+    let diveCamLeadX = 0;
+    let divePortraitOverride = false;
     let diveRocketTimer = 0;
     let diveLaunchQuality = "";
     let diveUpgradeModalOpen = false;
@@ -1517,10 +1589,18 @@
     function resizeCanvas() {
       const vw = Math.max(1, window.innerWidth);
       const vh = Math.max(1, window.innerHeight);
+      if (vw > vh) {
+        divePortraitOverride = false;
+      }
       const aspect = vw / vh;
       if (aspect > 0.85) {
-        H = 700;
-        W = Math.round(Math.min(1320, Math.max(720, H * aspect)));
+        if (selectedMode === "diveBounce" && state !== "menu" && state !== "shop" && aspect > 1.25 && vh <= 520) {
+          H = 560;
+          W = Math.round(Math.min(1220, Math.max(820, H * aspect)));
+        } else {
+          H = 700;
+          W = Math.round(Math.min(1320, Math.max(720, H * aspect)));
+        }
       } else {
         W = 420;
         H = Math.round(Math.max(700, Math.min(960, W / aspect)));
@@ -1537,12 +1617,17 @@
       canvas.style.maxWidth = "100vw";
       canvas.style.maxHeight = "100dvh";
 
-      bird.x = isMobileBoss() ? 74 : (W <= 500 ? 105 : Math.round(W * 0.22));
+      if (selectedMode === "diveBounce" && W >= 720) {
+        bird.x = Math.round(W * 0.17);
+      } else {
+        bird.x = isMobileBoss() ? 74 : (W <= 500 ? 105 : Math.round(W * 0.22));
+      }
 
       shopPage = Math.min(shopPage, Math.max(0, getTotalShopPages() - 1));
     }
 
     window.addEventListener("resize", resizeCanvas);
+    window.addEventListener("orientationchange", () => setTimeout(resizeCanvas, 60));
     resizeCanvas();
 
     let spawnDistance = 0;
@@ -3094,6 +3179,8 @@
       diveVx = 0;
       diveDistance = 0;
       diveCamY = 0;
+      diveCamZoom = 1;
+      diveCamLeadX = 0;
       diveRocketTimer = 0;
       diveLaunchQuality = "";
       diveUpgradeModalOpen = false;
@@ -3113,6 +3200,8 @@
       padsCleared = 0;
       diveNextGroundX = 0;
       if (selectedMode === "diveBounce") {
+        tryLockDiveLandscape(true);
+        resizeCanvas();
         seedInitialDiveWorld();
       }
 
@@ -3167,6 +3256,8 @@
       }
       state = "playing";
       if (selectedMode === "diveBounce") {
+        tryLockDiveLandscape(true);
+        resizeCanvas();
         divePhase = "aiming";
         diveVx = 0;
         bird.y = groundY - 36 + Math.sin(diveCannonAngle) * 20;
@@ -3223,7 +3314,11 @@
       diveVx = 0;
       diveDistance = 0;
       diveCamY = 0;
+      diveCamZoom = 1;
+      diveCamLeadX = 0;
+      divePortraitOverride = false;
       diveRocketTimer = 0;
+      tryUnlockOrientation();
       diveLaunchQuality = "";
       diveUpgradeModalOpen = false;
       diveCannonRecoil = 0;
@@ -3276,6 +3371,7 @@
       roguePhoenixReviveFloors = 0;
       rogueWaitingResume = false;
       state = "menu";
+      resizeCanvas();
       bird.x = W <= 500 ? 105 : Math.round(W * 0.22);
       bird.y = Math.round(groundY * 0.48);
       bird.velocity = 0;
@@ -3616,6 +3712,24 @@
       const pauseButton = { x: W - 134, y: 14, w: 50, h: 48 };
       const restartButton = { x: W - 72, y: 14, w: 56, h: 48 };
 
+      if (needsDiveLandscapeRotate()) {
+        if (hitTest(x, y, homeButton)) {
+          goHome();
+          return;
+        }
+        const rot = getDiveRotateOverlayRects();
+        if (hitTest(x, y, rot.lockBtn)) {
+          tryLockDiveLandscape(true);
+          resizeCanvas();
+          return;
+        }
+        if (hitTest(x, y, rot.skipBtn)) {
+          divePortraitOverride = true;
+          return;
+        }
+        return;
+      }
+
       if (state === "ready") {
         if (hitTest(x, y, homeButton)) {
           goHome();
@@ -3751,12 +3865,13 @@
           }
         }
         const panelX = Math.round(W / 2 - 210);
-        if (hitTest(x, y, { x: panelX + 52, y: 405, w: 145, h: 52 })) {
+        const goBtnY = getGameOverPanelY() + 175;
+        if (hitTest(x, y, { x: panelX + 52, y: goBtnY, w: 145, h: 52 })) {
           startGame(true);
           return;
         }
 
-        if (hitTest(x, y, { x: panelX + 218, y: 405, w: 150, h: 52 })) {
+        if (hitTest(x, y, { x: panelX + 218, y: goBtnY, w: 150, h: 52 })) {
           goHome();
         }
       }
@@ -7725,6 +7840,8 @@
       diveVx = 0;
       diveDistance = 0;
       diveCamY = 0;
+      diveCamZoom = 1;
+      diveCamLeadX = 0;
       diveUpgradeModalOpen = false;
       diveCannonRecoil = 0;
       diveCannonAngle = -0.78;
@@ -7737,7 +7854,8 @@
       bird.rotation = diveCannonAngle;
 
       diveNextGroundX = bird.x + 260;
-      while (diveNextGroundX < W + 640) {
+      const maxSeedX = Math.max(W + 640, bird.x + (W - bird.x) / 0.58 + 360);
+      while (diveNextGroundX < maxSeedX) {
         spawnDiveCluster(diveNextGroundX);
       }
     }
@@ -7756,6 +7874,8 @@
         bird.y = groundY - 36 + Math.sin(diveCannonAngle) * 20;
         bird.velocity = 0;
         bird.rotation = diveCannonAngle;
+        diveCamZoom += (1 - diveCamZoom) * Math.min(1, 0.14 * dt);
+        diveCamLeadX += (0 - diveCamLeadX) * Math.min(1, 0.14 * dt);
         diveCamY = 0;
         return;
       }
@@ -7786,11 +7906,24 @@
         floatingTexts.push({ x: bird.x, y: bird.y - 38, text: "🏆 PHÁ KỶ LỤC " + diveRunStartBest + "m!", color: "#fde047", life: 56, maxLife: 56, vy: -1.1 });
       }
 
-      const targetCamY = Math.min(0, bird.y - 140);
-      diveCamY += (targetCamY - diveCamY) * Math.min(1, 0.18 * dt);
+      // Bouncemasters Camera: kéo zoom-out theo độ cao + tốc độ, neo mép dưới & giữ chân trời rộng
+      const altitude = Math.max(0, groundY - bird.y);
+      const minZoom = W >= 720 ? 0.58 : 0.68;
+      const altZoom = Math.max(minZoom, 1 - Math.max(0, altitude - 105) / 840);
+      const spdZoom = Math.max(minZoom + 0.08, 1 - Math.max(0, diveVx - 10) * 0.022);
+      const targetZoom = Math.min(altZoom, spdZoom);
+      diveCamZoom += (targetZoom - diveCamZoom) * Math.min(1, 0.085 * dt);
+
+      const targetLeadX = W >= 720 ? Math.min(54, Math.max(0, (diveVx - 8) * 3.8)) : 0;
+      diveCamLeadX += (targetLeadX - diveCamLeadX) * Math.min(1, 0.08 * dt);
+
+      const topMargin = W >= 720 ? 94 : 118;
+      const targetCamY = Math.min(0, bird.y - H + (H - topMargin) / Math.max(0.5, diveCamZoom));
+      diveCamY += (targetCamY - diveCamY) * Math.min(1, 0.16 * dt);
 
       diveNextGroundX -= dx;
-      while (diveNextGroundX < W + 620) {
+      const visRight = bird.x + (W - bird.x) / Math.max(0.55, diveCamZoom) + diveCamLeadX + 380;
+      while (diveNextGroundX < Math.max(W + 640, visRight)) {
         spawnDiveCluster(diveNextGroundX);
       }
 
@@ -13038,7 +13171,8 @@
     }
 
     function drawDiveCannon() {
-      if (diveCannonWorldX < -120 || diveCannonWorldX > W + 120) return;
+      const vis = getDiveVisibleWorldBounds();
+      if (diveCannonWorldX < vis.left - 80 || diveCannonWorldX > vis.right + 80) return;
       const baseX = diveCannonWorldX;
       const baseY = groundY - 22;
       const recoilOffX = -Math.cos(diveCannonAngle) * diveCannonRecoil * 12;
@@ -13165,9 +13299,10 @@
 
     function drawDiveMilestones() {
       const pxPerM = 6.25;
+      const vis = getDiveVisibleWorldBounds();
       // Cột mốc mỗi 100m
-      const startM = Math.max(100, Math.ceil((diveDistance - bird.x / pxPerM) / 100) * 100);
-      const endM = Math.floor(diveDistance + (W - bird.x + 60) / pxPerM);
+      const startM = Math.max(100, Math.ceil((diveDistance + (vis.left - bird.x) / pxPerM) / 100) * 100);
+      const endM = Math.floor(diveDistance + (vis.right - bird.x) / pxPerM);
       for (let m = startM; m <= endM; m += 100) {
         const mx = bird.x + (m - diveDistance) * pxPerM;
         ctx.save();
@@ -13190,7 +13325,7 @@
       // Cờ Kỷ Lục vàng tung bay
       if (diveRunStartBest >= 20) {
         const fx = bird.x + (diveRunStartBest - diveDistance) * pxPerM;
-        if (fx >= -40 && fx <= W + 40) {
+        if (fx >= vis.left && fx <= vis.right) {
           const wave = Math.sin(worldTime * 0.2) * 3;
           ctx.save();
           ctx.strokeStyle = "#fde047";
@@ -13221,13 +13356,14 @@
     }
 
     function drawDiveBounce() {
+      const vis = getDiveVisibleWorldBounds();
       // 0. Cột mốc, Cờ kỷ lục & Đại bác xuất phát
       drawDiveMilestones();
       drawDiveCannon();
 
       // 1. Vẽ Xu vòng cung trên không
       for (const coin of bounceCoins) {
-        if (coin.collected || coin.x < -40 || coin.x > W + 40) continue;
+        if (coin.collected || coin.x < vis.left || coin.x > vis.right) continue;
         const bob = Math.sin(worldTime * 0.1 + coin.phase) * 2.5;
         drawGlowSprite("#fde047", coin.x, coin.y + bob, 16, 0.35);
         ctx.save();
@@ -13253,7 +13389,7 @@
 
       // 2. Vẽ Vòng Tăng Tốc trên không (Sky Boost Rings)
       for (const ring of bounceRings) {
-        if (ring.collected || ring.x < -55 || ring.x > W + 55) continue;
+        if (ring.collected || ring.x < vis.left || ring.x > vis.right) continue;
         drawGlowSprite("#38bdf8", ring.x, ring.y, ring.radius * 1.9, 0.42);
         ctx.save();
         ctx.translate(ring.x, ring.y);
@@ -13280,7 +13416,7 @@
 
       // 3. Vẽ Vật Thể Mặt Đất theo từng Map & Vật phẩm có hoạt ảnh
       for (const obj of bounceObjects) {
-        if (obj.broken || obj.x + obj.w < -60 || obj.x > W + 60) continue;
+        if (obj.broken || obj.x + obj.w < vis.left || obj.x > vis.right) continue;
         if (obj.type === "bouncer") {
           drawDiveMapBouncer(obj);
         } else if (obj.type === "rocket") {
@@ -13301,11 +13437,14 @@
     }
 
     function drawDiveBounceRadar() {
-      if (selectedMode !== "diveBounce" || diveCamY >= -35) return;
+      if (selectedMode !== "diveBounce" || diveCamY >= -24) return;
       ctx.save();
       for (const obj of bounceObjects) {
-        if (obj.broken || obj.x + obj.w < 0 || obj.x > W) continue;
-        const rx = Math.max(18, Math.min(W - 18, obj.x + obj.w * 0.5));
+        if (obj.broken) continue;
+        const wx = obj.x + obj.w * 0.5;
+        const sx = bird.x + (wx - bird.x - diveCamLeadX) * diveCamZoom;
+        if (sx < -24 || sx > W + 24) continue;
+        const rx = Math.max(18, Math.min(W - 18, sx));
         const col = obj.type === "rocket" ? "#f97316" : (obj.type === "treasure" ? "#fde047" : (obj.type === "trap" ? "#ef4444" : "#38bdf8"));
         const py = H - 14;
         ctx.fillStyle = col;
@@ -13319,6 +13458,84 @@
         ctx.fill();
         ctx.stroke();
       }
+      ctx.restore();
+    }
+
+    function drawDiveRotateOverlay() {
+      if (!needsDiveLandscapeRotate()) return;
+      const rot = getDiveRotateOverlayRects();
+      const { panel, lockBtn, skipBtn } = rot;
+
+      ctx.save();
+      ctx.fillStyle = "rgba(2, 6, 23, 0.88)";
+      ctx.fillRect(0, 0, W, H);
+
+      drawHudButton(16, "⌂");
+
+      ctx.fillStyle = "#0f172a";
+      roundedRect(panel.x, panel.y, panel.w, panel.h, 20);
+      ctx.fill();
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+
+      // Hoạt ảnh điện thoại xoay ngang 0 -> -90 độ
+      const animT = (Math.sin(worldTime * 0.065) + 1) * 0.5;
+      const phoneAng = -animT * (Math.PI / 2);
+      ctx.save();
+      ctx.translate(panel.x + panel.w / 2, panel.y + 62);
+      // Cung mũi tên vàng dẫn xoay
+      ctx.strokeStyle = "#fde047";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, 36, -Math.PI * 0.85, -Math.PI * 0.15);
+      ctx.stroke();
+      ctx.rotate(phoneAng);
+      ctx.fillStyle = "#1e293b";
+      ctx.strokeStyle = "#e0f2fe";
+      ctx.lineWidth = 2.2;
+      roundedRect(-15, -26, 30, 52, 5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#38bdf8";
+      roundedRect(-11, -20, 22, 36, 2);
+      ctx.fill();
+      ctx.fillStyle = "#f8fafc";
+      ctx.beginPath();
+      ctx.arc(0, 21, 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#fde047";
+      ctx.font = "bold 17px Arial";
+      ctx.fillText("XOAY NGANG MÀN HÌNH", W / 2, panel.y + 114);
+
+      ctx.fillStyle = "#cbd5e1";
+      ctx.font = "12px Arial";
+      ctx.fillText("Chế độ Bật Nảy mở rộng góc camera xa chuẩn", W / 2, panel.y + 136);
+      ctx.fillText("Bouncemasters khi chơi ngang trên điện thoại!", W / 2, panel.y + 153);
+
+      // Nút khóa ngang & toàn màn hình
+      ctx.fillStyle = "#0284c7";
+      roundedRect(lockBtn.x, lockBtn.y, lockBtn.w, lockBtn.h, 12);
+      ctx.fill();
+      ctx.strokeStyle = "#7dd3fc";
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 13px Arial";
+      ctx.fillText("🔄 KHÓA NGANG & TOÀN MÀN HÌNH", lockBtn.x + lockBtn.w / 2, lockBtn.y + lockBtn.h / 2);
+
+      // Nút phụ chơi dọc
+      ctx.fillStyle = "rgba(51, 65, 85, 0.7)";
+      roundedRect(skipBtn.x, skipBtn.y, skipBtn.w, skipBtn.h, 10);
+      ctx.fill();
+      ctx.fillStyle = "#cbd5e1";
+      ctx.font = "bold 12px Arial";
+      ctx.fillText("Tiếp tục chơi dọc", skipBtn.x + skipBtn.w / 2, skipBtn.y + skipBtn.h / 2);
+
       ctx.restore();
     }
 
@@ -13831,6 +14048,7 @@
       }
 
       if (state !== "playing") return;
+      if (needsDiveLandscapeRotate()) return;
 
       if (shieldInvuln > 0) shieldInvuln -= dt;
       if (magnetTimer > 0) magnetTimer -= dt;
@@ -24401,20 +24619,21 @@
 
     function drawGameOver() {
       const panelX = Math.round(W / 2 - 210);
+      const panelY = getGameOverPanelY();
 
       ctx.fillStyle = "#10243beF";
-      roundedRect(panelX + 28, 230, 364, 260, 22);
+      roundedRect(panelX + 28, panelY, 364, 260, 22);
       ctx.fill();
 
       ctx.textAlign = "center";
       ctx.textBaseline = "alphabetic";
       ctx.fillStyle = "#fff";
       ctx.font = "bold 34px Arial";
-      ctx.fillText("GAME OVER", W / 2, 280);
+      ctx.fillText("GAME OVER", W / 2, panelY + 50);
 
       ctx.font = "19px Arial";
       ctx.fillStyle = "#e8f7ff";
-      ctx.fillText(selectedMode === "diveBounce" ? ("Quãng đường: " + score + "m  •  Kỷ lục: " + bestScore + "m") : ("Điểm: " + score + "  •  Kỷ lục: " + bestScore), W / 2, 320);
+      ctx.fillText(selectedMode === "diveBounce" ? ("Quãng đường: " + score + "m  •  Kỷ lục: " + bestScore + "m") : ("Điểm: " + score + "  •  Kỷ lục: " + bestScore), W / 2, panelY + 90);
 
       ctx.fillStyle = "#ffe58a";
       ctx.font = "15px Arial";
@@ -24424,24 +24643,24 @@
         (selectedMode === "diveBounce" ? "Bật Nảy  •  " + getLevel().name :
         (selectedMode === "roguelike" ? "Roguelike • " + getLevel().name :
         getMap().name + "  •  " + getLevel().name)));
-      ctx.fillText(modeOverSub, W / 2, 352);
+      ctx.fillText(modeOverSub, W / 2, panelY + 122);
 
-      drawWallet(panelX + 154, 365);
+      drawWallet(panelX + 154, panelY + 135);
 
       ctx.fillStyle = "#f39b35";
-      roundedRect(panelX + 52, 405, 145, 52, 12);
+      roundedRect(panelX + 52, panelY + 175, 145, 52, 12);
       ctx.fill();
 
       ctx.fillStyle = "#47718a";
-      roundedRect(panelX + 218, 405, 150, 52, 12);
+      roundedRect(panelX + 218, panelY + 175, 150, 52, 12);
       ctx.fill();
 
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillStyle = "#fff";
       ctx.font = "bold 14px Arial";
-      ctx.fillText("CHƠI LẠI", panelX + 52 + 145 / 2, 405 + 52 / 2);
-      ctx.fillText("MÀN HÌNH CHÍNH", panelX + 218 + 150 / 2, 405 + 52 / 2);
+      ctx.fillText("CHƠI LẠI", panelX + 52 + 145 / 2, panelY + 175 + 52 / 2);
+      ctx.fillText("MÀN HÌNH CHÍNH", panelX + 218 + 150 / 2, panelY + 175 + 52 / 2);
     }
 
 
@@ -25096,7 +25315,7 @@
       const cardX = Math.round((W - cardW) / 2);
       const isDual = !!skins[equippedSkin]?.dualForm;
       const cardH = isDual ? 340 : 310;
-      const cardY = isPC ? 120 : 105;
+      const cardY = H < 640 ? Math.max(64, Math.round((H - cardH - 58) / 2)) : (isPC ? 120 : 105);
 
       ctx.save();
 
@@ -25225,7 +25444,9 @@
 
       if (selectedMode === "diveBounce") {
         ctx.save();
-        ctx.translate(0, -diveCamY);
+        ctx.translate(bird.x, H);
+        ctx.scale(diveCamZoom, diveCamZoom);
+        ctx.translate(-bird.x - diveCamLeadX, -H - diveCamY);
       }
 
       if (selectedMode === "bossRaid") {
@@ -25314,7 +25535,19 @@
 
       drawSuckedObjects();
       drawParticles();
-      drawGround();
+      if (selectedMode === "diveBounce" && diveCamZoom < 0.995) {
+        const visGround = getDiveVisibleWorldBounds();
+        const kStart = Math.floor(visGround.left / W);
+        const kEnd = Math.floor(visGround.right / W);
+        for (let k = kStart; k <= kEnd; k++) {
+          ctx.save();
+          ctx.translate(k * W, 0);
+          drawGround();
+          ctx.restore();
+        }
+      } else {
+        drawGround();
+      }
 
       if (mapMech && selectedMap === "cyberCity" && blackoutTimer > 0) {
         drawBlackoutOverlay();
@@ -25397,6 +25630,10 @@
 
       if (unlockBanner) {
         drawUnlockBanner();
+      }
+
+      if (needsDiveLandscapeRotate()) {
+        drawDiveRotateOverlay();
       }
     }
 

@@ -3,7 +3,7 @@
   "1": "update",
   "2": "draw",
   "3": "divebounce.test.js",
-  "4": "drawRogueDraft",
+  "4": "drawHUD",
   "5": "dualforms.test.js",
   "6": "loadBestScore",
   "7": "handlePointer",
@@ -23,11 +23,9 @@
   "21": "bossraid.test.js",
   "22": "features.test.js",
   "23": "maps.test.js",
-  "24": "handlePointer",
   "25": "roundedRect",
   "26": "vfx.test.js",
   "27": "drawBirdRibbonTrail",
   "28": "drawParticles",
-  "29": "drawDiveUpgradeControls",
   "30": "drawDiveUpgradeModal"
 }

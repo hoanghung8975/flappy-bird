@@ -6,10 +6,11 @@ const vm = require("node:vm");
 
 const ROOT_DIR = path.join(__dirname, "..");
 
-function createDiveSandbox(innerWidth = 390, innerHeight = 900, initialStorage = {}) {
+function createDiveSandbox(innerWidth = 844, innerHeight = 390, initialStorage = {}) {
   const store = { ...initialStorage };
   const noop = () => {};
   const drawnTexts = [];
+  const orientationCalls = { lock: [], unlock: 0, fullscreen: 0 };
   const ctxProxy = new Proxy({}, {
     get(_t, p) {
       if (p === "fillText") return (text) => { drawnTexts.push(String(text)); };
@@ -25,7 +26,7 @@ function createDiveSandbox(innerWidth = 390, innerHeight = 900, initialStorage =
     height: innerHeight,
     style: {},
     getContext: () => ctxProxy,
-    getBoundingClientRect: () => ({ left: 0, top: 0, width: innerWidth, height: innerHeight }),
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: sandbox.innerWidth, height: sandbox.innerHeight }),
     addEventListener: noop
   };
   const sandbox = {
@@ -39,17 +40,35 @@ function createDiveSandbox(innerWidth = 390, innerHeight = 900, initialStorage =
       removeItem: (k) => { delete store[k]; }
     },
     innerWidth, innerHeight, devicePixelRatio: 2,
+    screen: {
+      orientation: {
+        lock: (mode) => {
+          orientationCalls.lock.push(mode);
+          return Promise.resolve();
+        },
+        unlock: () => {
+          orientationCalls.unlock++;
+        }
+      }
+    },
     navigator: { userAgent: "Mozilla/5.0 (Linux; Android 13; Mobile)", maxTouchPoints: 5 },
     location: { protocol: "https:", hostname: "localhost" },
     addEventListener: noop,
     document: {
+      fullscreenElement: null,
       getElementById: () => canvas,
       querySelector: () => null,
       createElement: () => canvas,
       addEventListener: noop,
       hidden: false,
       body: { style: {}, appendChild: noop },
-      documentElement: { style: {} }
+      documentElement: {
+        style: {},
+        requestFullscreen: () => {
+          orientationCalls.fullscreen++;
+          return Promise.resolve();
+        }
+      }
     },
     AudioContext: function() {
       return {
@@ -77,6 +96,7 @@ function createDiveSandbox(innerWidth = 390, innerHeight = 900, initialStorage =
         selectedMap = map;
         bestScore = loadBestScore();
       },
+      resizeCanvas,
       startGame,
       launchFromReady,
       goHome,
@@ -89,6 +109,11 @@ function createDiveSandbox(innerWidth = 390, innerHeight = 900, initialStorage =
       spawnDiveCluster,
       seedInitialDiveWorld,
       updateDiveBounce,
+      isMobileDevice,
+      needsDiveLandscapeRotate,
+      tryLockDiveLandscape,
+      tryUnlockOrientation,
+      getDiveRotateOverlayRects,
       getDiveUpgradeToggleRect,
       getDiveUpgradeModalRects,
       getDiveUpgradeButtonRects,
@@ -107,6 +132,9 @@ function createDiveSandbox(innerWidth = 390, innerHeight = 900, initialStorage =
         if ("diveVx" in opts) diveVx = opts.diveVx;
         if ("diveDistance" in opts) diveDistance = opts.diveDistance;
         if ("diveCamY" in opts) diveCamY = opts.diveCamY;
+        if ("diveCamZoom" in opts) diveCamZoom = opts.diveCamZoom;
+        if ("diveCamLeadX" in opts) diveCamLeadX = opts.diveCamLeadX;
+        if ("divePortraitOverride" in opts) divePortraitOverride = opts.divePortraitOverride;
         if ("diveRocketTimer" in opts) diveRocketTimer = opts.diveRocketTimer;
         if ("diveUpgradeModalOpen" in opts) diveUpgradeModalOpen = opts.diveUpgradeModalOpen;
         if ("diveRunStartBest" in opts) diveRunStartBest = opts.diveRunStartBest;
@@ -123,9 +151,9 @@ function createDiveSandbox(innerWidth = 390, innerHeight = 900, initialStorage =
       getState: () => ({
         W, H, groundY, state, selectedMode, selectedLevel, selectedMap,
         score, bestScore, wallet, bird: { ...bird }, pipes,
-        divePhase, diveVx, diveDistance, diveCamY, diveRocketTimer,
-        diveUpgradeModalOpen, diveCannonRecoil, diveCannonAngle, diveCannonWorldX,
-        diveBestFlagPassed, diveRunStartBest, diveOpenedChests,
+        divePhase, diveVx, diveDistance, diveCamY, diveCamZoom, diveCamLeadX, divePortraitOverride,
+        diveRocketTimer, diveUpgradeModalOpen, diveCannonRecoil, diveCannonAngle, diveCannonWorldX,
+        diveBestFlagPassed, diveRunStartBest, diveOpenedChests, diveAimPhase,
         diveUpgrades: { ...diveUpgrades },
         bounceObjects, bounceRings, bounceCoins,
         bounceCombo, diveBestCombo, diveSlamActive, diveCooldown, padsCleared, devMode
@@ -136,7 +164,7 @@ function createDiveSandbox(innerWidth = 390, innerHeight = 900, initialStorage =
   vm.runInContext(patched, sandbox, { filename: "game.js" });
   sandbox.__diveTest.clearDrawnTexts = () => { drawnTexts.length = 0; };
   sandbox.__diveTest.getDrawnTexts = () => [...drawnTexts];
-  return { api: sandbox.__diveTest, RogueCore: sandbox.window.RogueCore, store };
+  return { api: sandbox.__diveTest, RogueCore: sandbox.window.RogueCore, store, sandbox, orientationCalls };
 }
 
 test("test_divebounce_mode_isolation_and_menu_rects", () => {
@@ -178,13 +206,81 @@ test("test_divebounce_mode_isolation_and_menu_rects", () => {
   assert.ok(brief.bullets.some(b => b.includes("Đại Bác")), "Briefing must explain cannon launch");
 });
 
+test("test_divebounce_mobile_landscape_lock_and_rotate_prompt", () => {
+  const { api, sandbox, orientationCalls } = createDiveSandbox(390, 900);
+  assert.equal(api.isMobileDevice(), true);
+
+  // Classic mode in portrait must NOT show landscape rotate prompt
+  api.setMode("classic", "normal", "default");
+  api.startGame(true);
+  assert.equal(api.needsDiveLandscapeRotate(), false, "Classic portrait must not prompt landscape rotation");
+
+  // Switching to diveBounce in mobile portrait attempts orientation lock + fullscreen & shows Rotate overlay
+  api.setMode("diveBounce", "normal", "default");
+  api.startGame(true);
+  assert.ok(orientationCalls.lock.includes("landscape"), "startGame in diveBounce must request landscape orientation lock");
+  assert.ok(orientationCalls.fullscreen >= 1, "startGame in diveBounce must request fullscreen to enable orientation lock");
+  assert.equal(api.needsDiveLandscapeRotate(), true, "Portrait mobile playing diveBounce must show rotate prompt");
+
+  // Physics paused while waiting for landscape rotation, animated prompt draws cleanly
+  const aim0 = api.getState().diveAimPhase;
+  api.update(1);
+  assert.equal(api.getState().diveAimPhase, aim0, "Cannon aiming must pause while Rotate prompt is blocking");
+
+  api.clearDrawnTexts();
+  api.draw();
+  assert.ok(api.getDrawnTexts().some(t => t.includes("XOAY NGANG MÀN HÌNH")), "Rotate overlay must render prompt title");
+
+  // Clicking lockBtn retries landscape lock without launching
+  const lockCountBefore = orientationCalls.lock.length;
+  const stPort = api.getState();
+  const rot = api.getDiveRotateOverlayRects();
+  api.handlePointer({
+    pointerId: 1,
+    pointerType: "mouse",
+    button: 0,
+    clientX: ((rot.lockBtn.x + rot.lockBtn.w / 2) * 390) / stPort.W,
+    clientY: ((rot.lockBtn.y + rot.lockBtn.h / 2) * 900) / stPort.H
+  });
+  assert.equal(orientationCalls.lock.length, lockCountBefore + 1, "Clicking lockBtn must re-request orientation lock");
+
+  // Clicking skipBtn sets divePortraitOverride and unblocks gameplay
+  api.handlePointer({
+    pointerId: 1,
+    pointerType: "mouse",
+    button: 0,
+    clientX: ((rot.skipBtn.x + rot.skipBtn.w / 2) * 390) / stPort.W,
+    clientY: ((rot.skipBtn.y + rot.skipBtn.h / 2) * 900) / stPort.H
+  });
+  assert.equal(api.getState().divePortraitOverride, true);
+  assert.equal(api.needsDiveLandscapeRotate(), false, "Skipping rotate prompt must unblock portrait play");
+
+  // Rotating phone to landscape (844x390) switches to compact ultra-wide landscape viewport & clears override
+  sandbox.innerWidth = 844;
+  sandbox.innerHeight = 390;
+  api.resizeCanvas();
+  const stLand = api.getState();
+  assert.equal(stLand.divePortraitOverride, false, "Rotating to landscape clears divePortraitOverride");
+  assert.equal(stLand.H, 560, "Landscape mobile diveBounce must use crisp H=560 viewport");
+  assert.ok(stLand.W >= 1000, `Landscape mobile diveBounce must expand wide horizon (W=${stLand.W})`);
+  assert.equal(stLand.bird.x, Math.round(stLand.W * 0.17), "Landscape bird.x must sit at ~17% for >80% forward horizon");
+  assert.equal(api.needsDiveLandscapeRotate(), false);
+
+  // Returning home unlocks orientation
+  const unlockBefore = orientationCalls.unlock;
+  api.goHome();
+  assert.equal(orientationCalls.unlock, unlockBefore + 1, "goHome must unlock screen orientation");
+});
+
 test("test_divebounce_cannon_launch_and_upgrade_drawer", () => {
-  const { api } = createDiveSandbox(390, 900);
+  const { api } = createDiveSandbox(844, 390);
   api.setMode("diveBounce", "normal", "default");
   api.startGame(true);
 
   let st = api.getState();
   assert.equal(st.state, "playing");
+  assert.equal(st.H, 560);
+  assert.ok(st.W >= 1000);
   assert.equal(st.divePhase, "aiming", "diveBounce must start in cannon aiming phase");
   assert.equal(st.diveUpgradeModalOpen, false, "Upgrade drawer must start closed so sky stays clean");
   assert.equal(st.pipes.length, 0, "diveBounce must not spawn Classic pipes");
@@ -204,8 +300,8 @@ test("test_divebounce_cannon_launch_and_upgrade_drawer", () => {
     pointerId: 1,
     pointerType: "mouse",
     button: 0,
-    clientX: ((toggleBtn.x + toggleBtn.w / 2) * 390) / st.W,
-    clientY: ((toggleBtn.y + toggleBtn.h / 2) * 900) / st.H
+    clientX: ((toggleBtn.x + toggleBtn.w / 2) * 844) / st.W,
+    clientY: ((toggleBtn.y + toggleBtn.h / 2) * 390) / st.H
   });
   st = api.getState();
   assert.equal(st.diveUpgradeModalOpen, true, "Clicking toggle must open Upgrade Drawer");
@@ -219,8 +315,8 @@ test("test_divebounce_cannon_launch_and_upgrade_drawer", () => {
     pointerId: 1,
     pointerType: "mouse",
     button: 0,
-    clientX: ((lpBtn.x + lpBtn.w / 2) * 390) / st.W,
-    clientY: ((lpBtn.y + lpBtn.h / 2) * 900) / st.H
+    clientX: ((lpBtn.x + lpBtn.w / 2) * 844) / st.W,
+    clientY: ((lpBtn.y + lpBtn.h / 2) * 390) / st.H
   });
   st = api.getState();
   assert.equal(st.diveUpgrades.launchPower, 2, "Modal upgrade button must increment launchPower to Lv.2");
@@ -231,8 +327,8 @@ test("test_divebounce_cannon_launch_and_upgrade_drawer", () => {
     pointerId: 1,
     pointerType: "mouse",
     button: 0,
-    clientX: ((modal.closeBtn.x + modal.closeBtn.w / 2) * 390) / st.W,
-    clientY: ((modal.closeBtn.y + modal.closeBtn.h / 2) * 900) / st.H
+    clientX: ((modal.closeBtn.x + modal.closeBtn.w / 2) * 844) / st.W,
+    clientY: ((modal.closeBtn.y + modal.closeBtn.h / 2) * 390) / st.H
   });
   assert.equal(api.getState().diveUpgradeModalOpen, false, "Close button must close Upgrade Drawer");
 
@@ -254,7 +350,7 @@ test("test_divebounce_cannon_launch_and_upgrade_drawer", () => {
 });
 
 test("test_divebounce_sparse_pacing_physics_and_record_flag", () => {
-  const { api } = createDiveSandbox(390, 900);
+  const { api } = createDiveSandbox(844, 390);
   api.setMode("diveBounce", "normal", "default");
   api.startGame(true);
 
@@ -355,7 +451,7 @@ test("test_divebounce_sparse_pacing_physics_and_record_flag", () => {
 });
 
 test("test_divebounce_all_9_maps_rigs_hud_and_radar", () => {
-  const { api } = createDiveSandbox(390, 900);
+  const { api } = createDiveSandbox(844, 390);
 
   for (const mapId of api.mapOrder) {
     api.setMode("diveBounce", "normal", mapId);
@@ -367,20 +463,27 @@ test("test_divebounce_all_9_maps_rigs_hud_and_radar", () => {
     api.draw();
     api.setDiveState({ diveUpgradeModalOpen: false, diveRunStartBest: 50, diveDistance: 45 });
 
-    // Fly + populate all 4 animated object types + opened chest + rocket ride + high sky camera
+    // Fly high at supersonic speed -> verify Bouncemasters dynamic zoom-out & lead camera across 25 frames
     api.launchDiveBounce(0.92);
     st = api.getState();
     st.bounceObjects.length = 0;
     st.bounceObjects.push(
-      { x: 90,  y: st.groundY - 24, w: 68, h: 24, type: "bouncer",  compress: 0.5, broken: false, scored: false },
-      { x: 170, y: st.groundY - 34, w: 44, h: 34, type: "rocket",   compress: 0,   broken: false, scored: false },
-      { x: 230, y: st.groundY - 30, w: 48, h: 30, type: "treasure", compress: 0,   broken: false, scored: false },
-      { x: 295, y: st.groundY - 28, w: 48, h: 28, type: "trap",     compress: 0,   broken: false, scored: false }
+      { x: 190, y: st.groundY - 24, w: 68, h: 24, type: "bouncer",  compress: 0.5, broken: false, scored: false },
+      { x: 370, y: st.groundY - 34, w: 44, h: 34, type: "rocket",   compress: 0,   broken: false, scored: false },
+      { x: 530, y: st.groundY - 30, w: 48, h: 30, type: "treasure", compress: 0,   broken: false, scored: false },
+      { x: 700, y: st.groundY - 28, w: 48, h: 28, type: "trap",     compress: 0,   broken: false, scored: false }
     );
-    st.diveOpenedChests.push({ x: 350, y: st.groundY - 30, w: 48, h: 30, timer: 18, maxTimer: 34 });
+    st.diveOpenedChests.push({ x: 820, y: st.groundY - 30, w: 48, h: 30, timer: 18, maxTimer: 34 });
     api.setDiveState({ diveRocketTimer: 40, devMode: false, bestScore: 120, diveRunStartBest: 120, diveDistance: 135 });
-    api.setBird({ y: -160, velocity: -5.0 });
-    api.update(1);
+    api.setBird({ y: -320, velocity: -5.0 });
+    for (let f = 0; f < 25; f++) {
+      api.update(1);
+    }
+
+    st = api.getState();
+    assert.ok(st.diveCamZoom < 0.80, `${mapId}: High-speed sky flight must dynamically zoom out camera (zoom=${st.diveCamZoom})`);
+    assert.ok(st.diveCamLeadX > 0, `${mapId}: Landscape fast flight must shift camera horizon lead forward`);
+    assert.ok(st.diveCamY < -24, `${mapId}: High sky flight must pan camera upward (camY=${st.diveCamY})`);
 
     api.clearDrawnTexts();
     api.draw();
@@ -388,6 +491,5 @@ test("test_divebounce_all_9_maps_rigs_hud_and_radar", () => {
     assert.ok(texts.some(t => t.endsWith("m")), `${mapId}: Minimalist HUD must render distance in meters`);
     assert.ok(texts.some(t => t.includes("KỶ LỤC MỚI")), `${mapId}: Crossing bestScore must show KỶ LỤC MỚI`);
     assert.ok(!texts.some(t => t.includes("RADAR ĐẤT:")), `${mapId}: Bulky RADAR ĐẤT text bar must be gone`);
-    assert.ok(api.getState().diveCamY < -35, `${mapId}: High sky flight must shift camera upward`);
   }
 });

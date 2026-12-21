@@ -218,7 +218,7 @@ test("test_all_9_maps_render_cleanly_pc_and_tall_mobile", () => {
   assert.ok(!drawBg.includes("quadraticCurveTo(bx + 100, 500"), "Default map must not hardcode hills to y=500");
   assert.ok(!drawBg.includes("fx += 90"), "mysticForest must not repeat geometric 90px triangle trees");
 
-  for (const [vw, vh] of [[1280, 720], [390, 900]]) {
+  for (const [vw, vh] of [[1280, 720], [390, 900], [844, 390]]) {
     const api = createMapsSandbox(vw, vh);
     assert.equal(api.mapOrder.length, 9, "All 9 maps must be registered in mapOrder");
     for (const mapId of api.mapOrder) {
@@ -226,5 +226,28 @@ test("test_all_9_maps_render_cleanly_pc_and_tall_mobile", () => {
       api.update(1);
       api.draw();
     }
+  }
+});
+
+test("test_hybrid_backdrops_organic_ground_and_sculpted_pipes", () => {
+  const gameJs = fs.readFileSync(path.join(ROOT_DIR, "game.js"), "utf8");
+  const swJs = fs.readFileSync(path.join(ROOT_DIR, "sw.js"), "utf8");
+
+  assert.ok(!gameJs.includes("function drawCloud("), "Primitive 3-circle drawCloud helper must be removed");
+  assert.ok(!gameJs.includes("x += 48"), "Ground must not repeat rigid 48px geometric loops");
+  assert.ok(gameJs.includes("GROUND_TILE_W = 512"), "Organic ground must use 512px wide tile cache");
+  assert.ok(gameJs.includes("function drawMapBackdropImage("), "Hybrid backdrop parallax loader must exist");
+
+  const api = createMapsSandbox(1280, 720);
+  assert.equal(api.mapOrder.length, 9);
+  for (const mapId of api.mapOrder) {
+    const imgPath = path.join(ROOT_DIR, "assets", "maps", `${mapId}.jpg`);
+    assert.ok(fs.existsSync(imgPath), `Missing backdrop asset: assets/maps/${mapId}.jpg`);
+    const buf = fs.readFileSync(imgPath);
+    assert.equal(buf[0], 0xff, `${mapId}.jpg must start with JPEG byte 0xFF`);
+    assert.equal(buf[1], 0xd8, `${mapId}.jpg must start with JPEG byte 0xD8`);
+    assert.equal(buf[2], 0xff, `${mapId}.jpg must start with JPEG byte 0xFF`);
+    assert.ok(buf.length > 20000 && buf.length < 500000, `${mapId}.jpg size (${buf.length}B) must be compressed within 20KB..500KB`);
+    assert.ok(swJs.includes(`./assets/maps/${mapId}.jpg`), `sw.js must precache ./assets/maps/${mapId}.jpg`);
   }
 });

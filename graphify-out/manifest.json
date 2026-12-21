@@ -1,8 +1,8 @@
 {
   "game.js": {
-    "mtime": 1797392889.1044219,
-    "seen": 1797392938.3051195,
-    "ast_hash": "4ea2eb941754c0bda5fe0cd098a43ef4",
+    "mtime": 1797834389.3618224,
+    "seen": 1797834434.8951719,
+    "ast_hash": "97d4fdbf8deea92e82339c4b711b6218",
     "semantic_hash": ""
   },
   "styles.css": {
@@ -60,15 +60,15 @@
     "semantic_hash": ""
   },
   "sw.js": {
-    "mtime": 1797363008.6637967,
-    "seen": 1797363033.6426907,
-    "ast_hash": "b49e4904a2389ef654eec1cf3b11711e",
+    "mtime": 1797834400.4009452,
+    "seen": 1797834434.8951936,
+    "ast_hash": "68c6aeaf793aa7cdadf4bc4fce9e1826",
     "semantic_hash": ""
   },
   "tests/pwa.test.js": {
-    "mtime": 1797363019.2779694,
-    "seen": 1797363033.6426923,
-    "ast_hash": "6f680d4c4d823d62dca6927a9e42e81b",
+    "mtime": 1797834400.4319613,
+    "seen": 1797834434.8952086,
+    "ast_hash": "2a47332cc751692efe76e109ab8c4e47",
     "semantic_hash": ""
   },
   "icons/icon-192.png": {
@@ -102,9 +102,9 @@
     "semantic_hash": ""
   },
   "tests/maps.test.js": {
-    "mtime": 1797386349.2397597,
-    "seen": 1797386389.2484527,
-    "ast_hash": "f6fc8c2e781b72fcbc54fc720b873a10",
+    "mtime": 1797834400.4726925,
+    "seen": 1797834434.8952045,
+    "ast_hash": "7e4a990094ee54976c01a4f55fd41e88",
     "semantic_hash": ""
   },
   "tests/features.test.js": {
@@ -129,6 +129,60 @@
     "mtime": 1797391336.9726825,
     "seen": 1797391364.1663408,
     "ast_hash": "0204681ff2666d1cdf73e67951afeb45",
+    "semantic_hash": ""
+  },
+  "assets/maps/abyssalSea.jpg": {
+    "mtime": 1797834240.1543655,
+    "seen": 1797834434.895228,
+    "ast_hash": "0f4deb43fcfbc4a4da6157e20441106a",
+    "semantic_hash": ""
+  },
+  "assets/maps/clockworkRealm.jpg": {
+    "mtime": 1797834240.2441218,
+    "seen": 1797834434.89523,
+    "ast_hash": "bb87bb684087dda9cdcfb2f42cc0ab14",
+    "semantic_hash": ""
+  },
+  "assets/maps/cyberCity.jpg": {
+    "mtime": 1797834240.3013866,
+    "seen": 1797834434.8952317,
+    "ast_hash": "b7771ae1aa1ae33665bc8110b0f618f0",
+    "semantic_hash": ""
+  },
+  "assets/maps/default.jpg": {
+    "mtime": 1797834240.3737173,
+    "seen": 1797834434.8952334,
+    "ast_hash": "3b156497c60b911b6235919450b348cf",
+    "semantic_hash": ""
+  },
+  "assets/maps/heaven.jpg": {
+    "mtime": 1797834240.4238555,
+    "seen": 1797834434.895235,
+    "ast_hash": "b59e39e2f45168d1c1eb3bf0c4df6632",
+    "semantic_hash": ""
+  },
+  "assets/maps/hell.jpg": {
+    "mtime": 1797834240.476561,
+    "seen": 1797834434.8952365,
+    "ast_hash": "543694320dd8e54d0c3cfac91cd27315",
+    "semantic_hash": ""
+  },
+  "assets/maps/metroStreet.jpg": {
+    "mtime": 1797834240.536569,
+    "seen": 1797834434.8952384,
+    "ast_hash": "72dc95f8162a1d9f3e3bc8db42b6292c",
+    "semantic_hash": ""
+  },
+  "assets/maps/mysticForest.jpg": {
+    "mtime": 1797834240.597196,
+    "seen": 1797834434.8952403,
+    "ast_hash": "3511dc5b31a322a4d7a8c0614f349342",
+    "semantic_hash": ""
+  },
+  "assets/maps/spaceStation.jpg": {
+    "mtime": 1797834240.6633673,
+    "seen": 1797834434.895242,
+    "ast_hash": "770b02fb9fb32e27593a2deddecc140e",
     "semantic_hash": ""
   }
 }

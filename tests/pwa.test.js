@@ -60,7 +60,16 @@ test("test_pwa_service_worker_network_first", () => {
     "./game.js",
     "./manifest.json",
     "./icons/icon-192.png",
-    "./icons/icon-512.png"
+    "./icons/icon-512.png",
+    "./assets/maps/default.jpg",
+    "./assets/maps/hell.jpg",
+    "./assets/maps/heaven.jpg",
+    "./assets/maps/abyssalSea.jpg",
+    "./assets/maps/spaceStation.jpg",
+    "./assets/maps/cyberCity.jpg",
+    "./assets/maps/mysticForest.jpg",
+    "./assets/maps/clockworkRealm.jpg",
+    "./assets/maps/metroStreet.jpg"
   ]) {
     assert.ok(sw.includes(`"${asset}"`), `sw.js CORE_ASSETS must include ${asset}`);
   }

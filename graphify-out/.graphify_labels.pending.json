@@ -23,6 +23,7 @@
   "21": "bossraid.test.js",
   "22": "features.test.js",
   "23": "maps.test.js",
+  "24": "drawPortalWall",
   "25": "roundedRect",
   "26": "vfx.test.js",
   "27": "drawBirdRibbonTrail",

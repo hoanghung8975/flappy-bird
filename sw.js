@@ -1,4 +1,4 @@
-const CACHE_NAME = "flappy-bird-pwa-v2";
+const CACHE_NAME = "flappy-bird-pwa-v3";
 const CORE_ASSETS = [
   "./",
   "./index.html",
@@ -7,7 +7,16 @@ const CORE_ASSETS = [
   "./game.js",
   "./manifest.json",
   "./icons/icon-192.png",
-  "./icons/icon-512.png"
+  "./icons/icon-512.png",
+  "./assets/maps/default.jpg",
+  "./assets/maps/hell.jpg",
+  "./assets/maps/heaven.jpg",
+  "./assets/maps/abyssalSea.jpg",
+  "./assets/maps/spaceStation.jpg",
+  "./assets/maps/cyberCity.jpg",
+  "./assets/maps/mysticForest.jpg",
+  "./assets/maps/clockworkRealm.jpg",
+  "./assets/maps/metroStreet.jpg"
 ];
 
 self.addEventListener("install", (event) => {

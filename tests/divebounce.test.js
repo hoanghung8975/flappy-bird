@@ -505,7 +505,8 @@ test("test_divebounce_playful_cannon_charge_bird_in_barrel_and_object_juice", ()
   const { api } = createDiveSandbox(844, 390);
   const gameJs = fs.readFileSync(path.join(ROOT_DIR, "game.js"), "utf8");
   const swJs = fs.readFileSync(path.join(ROOT_DIR, "sw.js"), "utf8");
-  assert.ok(swJs.includes('CACHE_NAME = "flappy-bird-pwa-v5"'), "sw.js must bump CACHE_NAME to v5");
+  const swCacheMatch = swJs.match(/CACHE_NAME\s*=\s*"flappy-bird-pwa-v(\d+)"/);
+  assert.ok(swCacheMatch && Number(swCacheMatch[1]) >= 5, "sw.js CACHE_NAME must be v5 or newer");
   assert.ok(!gameJs.includes('fillText("⚡+VX"'), "Sky boost ring must replace debug text ⚡+VX with vector chevrons");
 
   // 1. All 9 maps have distinct playful cannon themes

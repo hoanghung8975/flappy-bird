@@ -1,16 +1,16 @@
 # Graph Report - flappy-bird  (2026-12-21)
 
 ## Corpus Check
-- 20 files · ~138,560 words
+- 20 files · ~139,080 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 439 nodes · 1008 edges · 31 communities (23 shown, 8 thin omitted)
+- 441 nodes · 1010 edges · 31 communities (23 shown, 8 thin omitted)
 - Extraction: 89% EXTRACTED · 11% INFERRED · 0% AMBIGUOUS · INFERRED: 108 edges (avg confidence: 0.94)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `9369f787`
+- Built from commit: `a3293c1b`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -141,7 +141,7 @@ Cohesion: 0.25
 Nodes (6): assert, fs, path, ROOT_DIR, test, vm
 
 ### Community 23 - "maps.test.js"
-Cohesion: 0.25
+Cohesion: 0.20
 Nodes (6): assert, fs, path, ROOT_DIR, test, vm
 
 ### Community 24 - "drawRogueDraft"
@@ -170,14 +170,14 @@ Nodes (3): drawDiveUpgradeModal(), getDiveUpgradeButtonRects(), getDiveUpgradeMo
 
 ## Knowledge Gaps
 - **2 isolated node(s):** `Flappy Bird HTML Page`, `Game Canvas (#game)`
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 179 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 181 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **8 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `Task 2: Wire `RogueCore` into `index.html` and `game.js`` connect `Task 2: Wire `RogueCore` into `index.html` and `game.js`` to `update`, `draw`, `drawHUD`, `handlePointer`, `drawRogueDraft`?**
-  _High betweenness centrality (0.280) - this node is a cross-community bridge._
+  _High betweenness centrality (0.283) - this node is a cross-community bridge._
 - **Are the 5 inferred relationships involving `draw()` (e.g. with `Task 2: Wire `RogueCore` into `index.html` and `game.js`` and `Task 3: Isolate Map Mechanics to Classic Mode Only`) actually correct?**
   _`draw()` has 5 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `Flappy Bird HTML Page`, `Game Canvas (#game)` to the rest of the system?**
@@ -185,7 +185,7 @@ _Questions this graph is uniquely positioned to answer:_
 - **Should `game.js` be split into smaller, more focused modules?**
   _Cohesion score 0.022727272727272728 - nodes in this community are weakly interconnected._
 - **Why does `draw()` connect `draw` to `game.js`, `drawHUD`, `handlePointer`, `Task 2: Wire `RogueCore` into `index.html` and `game.js``, `drawRogueDraft`, `drawBirdAt`, `drawParticles`, `drawDiveUpgradeModal`?**
-  _High betweenness centrality (0.075) - this node is a cross-community bridge._
+  _High betweenness centrality (0.076) - this node is a cross-community bridge._
 - **Are the 4 inferred relationships involving `update()` (e.g. with `Task 2: Wire `RogueCore` into `index.html` and `game.js`` and `Task 3: Isolate Map Mechanics to Classic Mode Only`) actually correct?**
   _`update()` has 4 INFERRED edges - model-reasoned connections that need verification._
 - **Should `update` be split into smaller, more focused modules?**

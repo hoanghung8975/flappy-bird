@@ -13652,7 +13652,7 @@
       ctx.fill();
       ctx.save();
       ctx.clip();
-      applySurfaceGrain(ctx, selectedMap, -26, -22, 56, 44, 0.24);
+      applySurfaceGrain(ctx, selectedMap, -26, -22, 56, 44, 0.24, true);
       if (isCharging) {
         ctx.fillStyle = "rgba(251, 146, 60, " + (cProg * 0.42).toFixed(2) + ")";
         ctx.fillRect(-26, -22, 56, 44);
@@ -16543,18 +16543,22 @@
       }
     }
 
-    function applySurfaceGrain(targetCtx, mapId, x, y, w, h, alpha = 0.22) {
+    function applySurfaceGrain(targetCtx, mapId, x, y, w, h, alpha = 0.22, alreadyClipped = false) {
       if (w <= 0 || h <= 0) return false;
       const tile = getSurfaceGrain(mapId);
       if (!tile) return false;
       targetCtx.save();
-      targetCtx.beginPath();
-      targetCtx.rect(x, y, w, h);
-      targetCtx.clip();
+      if (!alreadyClipped) {
+        targetCtx.beginPath();
+        targetCtx.rect(x, y, w, h);
+        targetCtx.clip();
+      }
       targetCtx.globalAlpha *= alpha;
       for (let ty = y; ty < y + h; ty += GRAIN_TILE_SIZE) {
+        const sh = Math.min(GRAIN_TILE_SIZE, y + h - ty);
         for (let tx = x; tx < x + w; tx += GRAIN_TILE_SIZE) {
-          targetCtx.drawImage(tile, tx, ty);
+          const sw = Math.min(GRAIN_TILE_SIZE, x + w - tx);
+          targetCtx.drawImage(tile, 0, 0, sw, sh, tx, ty, sw, sh);
         }
       }
       targetCtx.restore();
@@ -17670,7 +17674,7 @@
           // Nướng thớ đá bazan vào trong silhouette trụ đá
           ctx.save();
           ctx.clip();
-          applySurfaceGrain(ctx, "hell", px - 4, Math.min(farY, edgeY), pw + 8, Math.abs(edgeY - farY), 0.34);
+          applySurfaceGrain(ctx, "hell", px - 4, Math.min(farY, edgeY), pw + 8, Math.abs(edgeY - farY), 0.34, true);
           // Diện đá vát sáng tro đỏ bên trái
           ctx.fillStyle = "rgba(185, 28, 28, 0.20)";
           ctx.fillRect(px - 2, Math.min(farY, edgeY), pw * 0.34, Math.abs(edgeY - farY));
@@ -17824,13 +17828,19 @@
         if (pipe.gapY > 20) {
           roundedRect(px + 6, -4, pw - 12, topH, 4);
           ctx.fill();
-          applySurfaceGrain(ctx, "abyssalSea", px + 6, 0, pw - 12, Math.max(0, pipe.gapY - 18), 0.34);
+          ctx.save();
+          ctx.clip();
+          applySurfaceGrain(ctx, "abyssalSea", px + 6, 0, pw - 12, Math.max(0, pipe.gapY - 18), 0.34, true);
+          ctx.restore();
           ctx.stroke();
         }
         if (groundY - bottomY > 20) {
           roundedRect(px + 6, botY, pw - 12, groundY - bottomY - 14, 4);
           ctx.fill();
-          applySurfaceGrain(ctx, "abyssalSea", px + 6, botY, pw - 12, botH, 0.34);
+          ctx.save();
+          ctx.clip();
+          applySurfaceGrain(ctx, "abyssalSea", px + 6, botY, pw - 12, botH, 0.34, true);
+          ctx.restore();
           ctx.stroke();
         }
 
@@ -18285,7 +18295,10 @@
           ctx.lineWidth = 2.4;
           roundedRect(px - capOver, cy, pw + capOver * 2, capH, 6);
           ctx.fill();
-          applySurfaceGrain(ctx, "default", px - capOver, cy, pw + capOver * 2, capH, 0.22);
+          ctx.save();
+          ctx.clip();
+          applySurfaceGrain(ctx, "default", px - capOver, cy, pw + capOver * 2, capH, 0.22, true);
+          ctx.restore();
           ctx.stroke();
 
           ctx.fillStyle = "rgba(254, 249, 195, 0.34)";

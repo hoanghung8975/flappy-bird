@@ -322,3 +322,90 @@ test("test_painterly_lighting_grain_and_9slice_sprite_architecture", () => {
     delete api.MAP_GROUND_SPRITES[mapId];
   }
 });
+
+test("test_applySurfaceGrain_never_overwrites_active_stroke_path", () => {
+  const noop = () => {};
+  let currentPathKind = "none";
+  let badStrokes = [];
+  let activeLabel = "";
+
+  const ctxMock = new Proxy({}, {
+    get(_t, p) {
+      if (p === "beginPath") return () => { currentPathKind = "empty"; };
+      if (p === "moveTo" || p === "quadraticCurveTo" || p === "bezierCurveTo" || p === "arc" || p === "ellipse") {
+        return () => { currentPathKind = "custom"; };
+      }
+      if (p === "rect") {
+        return () => { if (currentPathKind === "empty") currentPathKind = "rect"; };
+      }
+      if (p === "stroke") {
+        return () => {
+          if (currentPathKind === "rect") badStrokes.push(activeLabel);
+        };
+      }
+      if (p === "measureText") return () => ({ width: 40 });
+      if (p === "createLinearGradient" || p === "createRadialGradient") return () => ({ addColorStop: noop });
+      if (p === "canvas") return { width: 1280, height: 720 };
+      return noop;
+    },
+    set() { return true; }
+  });
+
+  const mainCanvas = {
+    width: 1280, height: 720, style: {},
+    getContext: () => ctxMock,
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 1280, height: 720 }),
+    addEventListener: noop
+  };
+  const offscreenCtx = new Proxy({}, {
+    get(_t, p) {
+      if (p === "createLinearGradient" || p === "createRadialGradient") return () => ({ addColorStop: noop });
+      return noop;
+    },
+    set() { return true; }
+  });
+  const sandbox = {
+    console, Math, Date, JSON, Number, String, Boolean, Array, Object, Set, Map, RegExp, Error, TypeError, ReferenceError, parseInt, parseFloat, isNaN, isFinite,
+    setTimeout: () => 0, clearTimeout: noop, setInterval: () => 0, clearInterval: noop,
+    requestAnimationFrame: () => 0, cancelAnimationFrame: noop,
+    performance: { now: () => 1000 },
+    localStorage: { getItem: () => null, setItem: noop, removeItem: noop },
+    innerWidth: 1280, innerHeight: 720, devicePixelRatio: 1,
+    navigator: { userAgent: "Mozilla/5.0", maxTouchPoints: 0 },
+    location: { protocol: "https:", hostname: "localhost" },
+    addEventListener: noop,
+    document: {
+      getElementById: () => mainCanvas,
+      querySelector: () => null,
+      createElement: () => ({ width: 0, height: 0, getContext: () => offscreenCtx }),
+      addEventListener: noop,
+      hidden: false,
+      body: { style: {}, appendChild: noop },
+      documentElement: { style: {} }
+    }
+  };
+  sandbox.window = sandbox;
+  sandbox.self = sandbox;
+  vm.createContext(sandbox);
+
+  const coreCode = fs.readFileSync(path.join(ROOT_DIR, "roguelike-core.js"), "utf8");
+  const gameCode = fs.readFileSync(path.join(ROOT_DIR, "game.js"), "utf8").replace(
+    /\n\s*requestAnimationFrame\(gameLoop\);\s*$/,
+    `\nwindow.__grainTest = { mapOrder, setup: (m, mapId) => { selectedMode = m; selectedMap = mapId; startGame(); state = "playing"; }, drawPipe, drawDiveCannon, getSamplePipe: () => ({ x: 180, gapY: 180, gap: 160, seed: 1.5, broken: false, isArmored: false, isGold: false, isMidasPipe: false }), getSurfaceGrain };\n`
+  );
+  vm.runInContext(coreCode, sandbox, { filename: "roguelike-core.js" });
+  vm.runInContext(gameCode, sandbox, { filename: "game.js" });
+
+  const t = sandbox.__grainTest;
+  const pipe = t.getSamplePipe();
+  for (const mapId of t.mapOrder) {
+    assert.ok(t.getSurfaceGrain(mapId), `Offscreen grain tile must be created for ${mapId}`);
+    activeLabel = `drawPipe:${mapId}`;
+    t.setup("classic", mapId);
+    t.drawPipe(pipe);
+    activeLabel = `drawDiveCannon:${mapId}`;
+    t.setup("diveBounce", mapId);
+    t.drawDiveCannon();
+  }
+  assert.deepEqual(badStrokes, [], `stroke() must never draw an accidental rect() bounding box from applySurfaceGrain: ${badStrokes.join(", ")}`);
+});

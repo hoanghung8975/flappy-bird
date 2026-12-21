@@ -109,7 +109,25 @@ function createMapsSandbox(innerWidth = 390, innerHeight = 844) {
       spawnRingOnBird: () => {
         const t = tunnels[0] || { x: 200, length: 200, gapY: 200, gap: 150, collectedRings: 0, totalRings: 2 };
         tunnelRings.push({ x: bird.x, y: bird.y, radius: 14, collected: false, isBoost: false, tunnel: t });
-      }
+      },
+      MAP_LIGHTING,
+      getMapLighting,
+      MAP_PIPE_SPRITE_URLS,
+      MAP_PIPE_SPRITES,
+      MAP_GROUND_SPRITE_URLS,
+      MAP_GROUND_SPRITES,
+      drawPipeSprite9Slice,
+      getSurfaceGrain,
+      drawPipe,
+      drawGround,
+      drawTunnels,
+      drawDiveCannon,
+      drawDiveMapBouncer,
+      drawDiveMapTrap,
+      drawDiveRocketRig,
+      drawDiveTreasureRig,
+      drawCoin,
+      getSamplePipe: () => ({ x: 180, gapY: 180, gap: 160, seed: 1.5, broken: false, isArmored: true, isGold: true, isMidasPipe: false })
     };\n`
   );
   vm.runInContext(coreCode, sandbox, { filename: "roguelike-core.js" });
@@ -249,5 +267,57 @@ test("test_hybrid_backdrops_organic_ground_and_sculpted_pipes", () => {
     assert.equal(buf[2], 0xff, `${mapId}.jpg must start with JPEG byte 0xFF`);
     assert.ok(buf.length > 20000 && buf.length < 500000, `${mapId}.jpg size (${buf.length}B) must be compressed within 20KB..500KB`);
     assert.ok(swJs.includes(`./assets/maps/${mapId}.jpg`), `sw.js must precache ./assets/maps/${mapId}.jpg`);
+  }
+});
+
+test("test_painterly_lighting_grain_and_9slice_sprite_architecture", () => {
+  const gameJs = fs.readFileSync(path.join(ROOT_DIR, "game.js"), "utf8");
+  const swJs = fs.readFileSync(path.join(ROOT_DIR, "sw.js"), "utf8");
+  assert.ok(swJs.includes('CACHE_NAME = "flappy-bird-pwa-v4"'), "sw.js must bump CACHE_NAME to v4");
+
+  const pipeFnStart = gameJs.indexOf("function drawPipe(");
+  const pipeFnEnd = gameJs.indexOf("function drawSuckedObjects(", pipeFnStart);
+  const pipeFn = gameJs.slice(pipeFnStart, pipeFnEnd);
+  assert.ok(!pipeFn.includes('const ink = "#090d16"'), "drawPipe must not use flat black #090d16 ink");
+  assert.ok(pipeFn.includes("getMapLighting("), "drawPipe must use getMapLighting");
+  assert.ok(pipeFn.includes("applySurfaceGrain("), "drawPipe must apply procedural surface grain");
+  assert.ok(pipeFn.includes("drawPipeSprite9Slice("), "drawPipe must hook into 9-slice sprite renderer");
+
+  const tunnelStart = gameJs.indexOf("function drawTunnels(");
+  const tunnelEnd = gameJs.indexOf("function drawGusts(", tunnelStart);
+  const tunnelFn = gameJs.slice(tunnelStart, tunnelEnd);
+  assert.ok(tunnelFn.includes("getMapLighting("), "drawTunnels must use getMapLighting");
+  assert.ok(tunnelFn.includes("applySurfaceGrain("), "drawTunnels must apply procedural surface grain");
+
+  const forbiddenInks = new Set(["#000000", "#090d16", "#0f172a", "#020617"]);
+  const api = createMapsSandbox(1280, 720);
+  const samplePipe = api.getSamplePipe();
+
+  for (const mapId of api.mapOrder) {
+    const L = api.MAP_LIGHTING[mapId];
+    assert.ok(L, `MAP_LIGHTING missing entry for ${mapId}`);
+    assert.ok(!forbiddenInks.has(String(L.shadowInk).toLowerCase()), `${mapId} shadowInk must not be harsh black (${L.shadowInk})`);
+    assert.ok(L.rimLight && L.ambientTint && L.contactShadow && L.tunnelWallTop && L.grainStyle, `${mapId} MAP_LIGHTING must define full atmospheric palette`);
+
+    api.setupScenario("classic", mapId);
+    // Procedural painterly path
+    assert.equal(api.getSurfaceGrain(mapId), null, "Node sandbox must guard offscreen canvas returning main canvas");
+    api.drawPipe(samplePipe);
+    api.drawGround();
+    api.drawTunnels();
+    api.drawDiveCannon();
+    api.drawDiveMapBouncer({ x: 240, y: 500, w: 64, h: 24, compress: 0.2 });
+    api.drawDiveMapTrap({ x: 360, y: 500, w: 48, h: 28 });
+    api.drawDiveRocketRig(200, 300, -0.2, 1, true);
+    api.drawDiveTreasureRig(420, 490, 44, 34, 0.4);
+    api.drawCoin({ x: 300, y: 260, radius: 14, phase: 0.5, isFire: false, isJackpot: false });
+
+    // Ready-to-drop 9-slice sprite path (mock loaded Image)
+    api.MAP_PIPE_SPRITES[mapId] = { complete: true, naturalWidth: 128, naturalHeight: 320 };
+    api.MAP_GROUND_SPRITES[mapId] = { complete: true, naturalWidth: 512, naturalHeight: 96 };
+    api.drawPipe(samplePipe);
+    api.drawGround();
+    delete api.MAP_PIPE_SPRITES[mapId];
+    delete api.MAP_GROUND_SPRITES[mapId];
   }
 });

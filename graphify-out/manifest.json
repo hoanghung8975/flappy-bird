@@ -1,8 +1,8 @@
 {
   "game.js": {
-    "mtime": 1797834389.3618224,
-    "seen": 1797834434.8951719,
-    "ast_hash": "97d4fdbf8deea92e82339c4b711b6218",
+    "mtime": 1797835312.0319614,
+    "seen": 1797835378.7379284,
+    "ast_hash": "2d4b0352bae076650a62a0fe02b83050",
     "semantic_hash": ""
   },
   "styles.css": {
@@ -42,9 +42,9 @@
     "semantic_hash": ""
   },
   "tests/tapglide.test.js": {
-    "mtime": 1797367820.1306438,
-    "seen": 1797368003.7641795,
-    "ast_hash": "50b1fd144f17c484ba0ab9742768f3e5",
+    "mtime": 1797835331.776453,
+    "seen": 1797835378.7380292,
+    "ast_hash": "cf902cb259940ae686af35b418e30dc3",
     "semantic_hash": ""
   },
   "docs/superpowers/plans/2026-12-16-tapglide-optimization.md": {
@@ -60,9 +60,9 @@
     "semantic_hash": ""
   },
   "sw.js": {
-    "mtime": 1797834400.4009452,
-    "seen": 1797834434.8951936,
-    "ast_hash": "68c6aeaf793aa7cdadf4bc4fce9e1826",
+    "mtime": 1797835312.0743794,
+    "seen": 1797835378.7379787,
+    "ast_hash": "5896d55958c361a599628a3fa63d8385",
     "semantic_hash": ""
   },
   "tests/pwa.test.js": {
@@ -102,9 +102,9 @@
     "semantic_hash": ""
   },
   "tests/maps.test.js": {
-    "mtime": 1797834400.4726925,
-    "seen": 1797834434.8952045,
-    "ast_hash": "7e4a990094ee54976c01a4f55fd41e88",
+    "mtime": 1797835312.1146612,
+    "seen": 1797835378.7380037,
+    "ast_hash": "2ab04e28a0067efe2e6168e066931694",
     "semantic_hash": ""
   },
   "tests/features.test.js": {

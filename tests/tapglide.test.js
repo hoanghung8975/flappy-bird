@@ -88,8 +88,8 @@ test("test_tapglide_visuals_hud_and_briefing", () => {
   const js = fs.readFileSync(GAME_JS_PATH, "utf8");
 
   const tunnelsBody = getFnBody(js, "drawTunnels");
-  assert.ok(tunnelsBody.includes("rgba(15, 23, 42, 0.22)"), "drawTunnels must shade interior corridor for contrast on light maps");
-  assert.ok(tunnelsBody.includes("#475569") && tunnelsBody.includes("t.x + t.length - 8"), "drawTunnels must draw emitter posts at tunnel ends");
+  assert.ok(tunnelsBody.includes("L.contactShadow") && tunnelsBody.includes("fillRect(t.x, t.gapY, t.length, t.gap)"), "drawTunnels must shade interior corridor for contrast on light maps");
+  assert.ok(tunnelsBody.includes("L.tunnelWallMid") && tunnelsBody.includes("t.x + t.length - 10"), "drawTunnels must draw emitter posts at tunnel ends");
 
   const gustsBody = getFnBody(js, "drawGusts");
   assert.ok(gustsBody.includes("▲ LÊN") && gustsBody.includes("▼ XUỐNG"), "drawGusts must draw direction labels");

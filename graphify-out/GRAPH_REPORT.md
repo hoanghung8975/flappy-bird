@@ -1,7 +1,7 @@
 # Graph Report - flappy-bird  (2026-12-21)
 
 ## Corpus Check
-- 20 files · ~139,080 words
+- 20 files · ~139,142 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
@@ -10,7 +10,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `a3293c1b`
+- Built from commit: `7363c2b5`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 

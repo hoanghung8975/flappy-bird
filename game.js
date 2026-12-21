@@ -13710,14 +13710,18 @@
       ctx.fill();
       ctx.stroke();
 
-      // LỚP 2: Chim nằm chặt ĐÚNG BÊN TRONG miệng nòng (xoay theo pháo, không bao giờ trôi ra ngoài!)
+      // LỚP 2: Chim nằm chặt ĐÚNG BÊN TRONG miệng nòng (cắt clip đúng đường cong miệng nòng để đuôi/cánh không bao giờ lòi ra ngoài thân pháo!)
       if ((state === "ready" || state === "playing") && (divePhase === "aiming" || divePhase === "charging")) {
         const peekBob = Math.sin(worldTime * 0.18) * 1.8;
-        const birdLocalX = isCharging ? (25 - cProg * 15) : (26 + peekBob);
+        const birdLocalX = isCharging ? (27 - cProg * 14) : (27 + peekBob);
         ctx.save();
         ctx.beginPath();
-        // Clip nhẹ quanh phía sau để khi chim thụt sâu lúc nén 0.12s không xuyên ra ngoài đuôi pháo
-        ctx.rect(-2, -28, 66, 56);
+        // Clip theo đường cong lòng miệng nòng -> che kín 100% đuôi, cánh và thân dưới phía sau vành pháo
+        ctx.moveTo(28, -14.5);
+        ctx.quadraticCurveTo(22.5, 0, 28, 14.5);
+        ctx.lineTo(78, 34);
+        ctx.lineTo(78, -34);
+        ctx.closePath();
         ctx.clip();
         drawBirdAt(birdLocalX, 0, 0.78, 0, equippedSkin);
         ctx.restore();

@@ -1,8 +1,8 @@
 {
   "game.js": {
-    "mtime": 1797836790.739595,
-    "seen": 1797836816.2469406,
-    "ast_hash": "6b4dba95e70b82744692027d6392a5bb",
+    "mtime": 1797837001.8688214,
+    "seen": 1797837031.7709863,
+    "ast_hash": "124f415b396e9a1d76cfd2bdb23607c8",
     "semantic_hash": ""
   },
   "styles.css": {
@@ -60,9 +60,9 @@
     "semantic_hash": ""
   },
   "sw.js": {
-    "mtime": 1797836790.7694204,
-    "seen": 1797836816.2469766,
-    "ast_hash": "4e2888784cd50d6bc81763abaf34db92",
+    "mtime": 1797837001.9006486,
+    "seen": 1797837031.771018,
+    "ast_hash": "189599db95bb4edc4685629ff09aecb0",
     "semantic_hash": ""
   },
   "tests/pwa.test.js": {
@@ -114,9 +114,9 @@
     "semantic_hash": ""
   },
   "tests/divebounce.test.js": {
-    "mtime": 1797836790.7934296,
-    "seen": 1797836816.2469852,
-    "ast_hash": "652847c58c6aa33a3392298e9c3dba9e",
+    "mtime": 1797837001.9283307,
+    "seen": 1797837031.7710226,
+    "ast_hash": "ba4cae64e90b4bebf443d1e23f9dded5",
     "semantic_hash": ""
   },
   "tests/dualforms.test.js": {

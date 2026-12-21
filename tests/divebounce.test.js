@@ -523,6 +523,14 @@ test("test_divebounce_playful_cannon_charge_bird_in_barrel_and_object_juice", ()
     drawBirdHead.includes('state === "ready"') && drawBirdHead.includes('divePhase === "charging"'),
     "drawBird must hide standalone bird in ready, aiming, and charging phases"
   );
+  const cannonStart = gameJs.indexOf("function drawDiveCannon()");
+  const cannonEnd = gameJs.indexOf("function drawDiveMilestones()", cannonStart);
+  const cannonFn = gameJs.slice(cannonStart, cannonEnd);
+  assert.ok(!cannonFn.includes("ctx.rect(-2, -28, 66, 56)"), "drawDiveCannon must not let tail/wings poke through barrel");
+  assert.ok(
+    cannonFn.includes("ctx.moveTo(28, -14.5)") && cannonFn.includes("ctx.quadraticCurveTo(22.5, 0, 28, 14.5)"),
+    "drawDiveCannon must clip bird strictly along curved muzzle opening"
+  );
 
   // 3. Tapping cannon triggers 0.12s charging phase, ignores double-tap, then blasts automatically into flying
   api.startGame(true);

@@ -1319,8 +1319,16 @@
       normal: { gravity: 0.28, baseLaunchVx: 10.2, baseLaunchVy: -10.4, slamSpeed: 14.2, groundFriction: 0.72, spacingMin: 440, spacingMax: 650, trapChance: 0.24 },
       hard:   { gravity: 0.31, baseLaunchVx: 9.8,  baseLaunchVy: -10.0, slamSpeed: 15.0, groundFriction: 0.68, spacingMin: 480, spacingMax: 720, trapChance: 0.30 }
     };
+    const DIVE_CHARGE_FRAMES = 7.2; // ~0.12s @ 60 FPS nén phồng trước khi khai hỏa
     let divePhase = "aiming";
     let diveAimPhase = 0;
+    let diveChargeTimer = 0;
+    let divePendingMeter = null;
+    let diveLaunchAnimTimer = 0;
+    let diveBlastFlashTimer = 0;
+    let diveBlastAngle = -0.78;
+    let diveCannonHopY = 0;
+    let diveCannonHopVy = 0;
     let diveVx = 0;
     let diveDistance = 0;
     let diveCamY = 0;
@@ -1336,6 +1344,9 @@
     let diveBestFlagPassed = false;
     let diveRunStartBest = 0;
     let diveOpenedChests = [];
+    let diveDebris = [];
+    let diveRingBursts = [];
+    let diveSmokeRings = [];
     let bounceObjects = [];
     let bounceRings = [];
     let bounceCoins = [];
@@ -1795,7 +1806,7 @@
       }
 
       if (selectedMode === "diveBounce") {
-        speed = divePhase === "aiming" ? 0 : Math.max(0.5, diveVx);
+        speed = (divePhase === "aiming" || divePhase === "charging") ? 0 : Math.max(0.5, diveVx);
       }
 
       if (window.RogueCore.isMapMechanicActive(selectedMode)) {
@@ -3176,6 +3187,13 @@
       }
       divePhase = "aiming";
       diveAimPhase = 0;
+      diveChargeTimer = 0;
+      divePendingMeter = null;
+      diveLaunchAnimTimer = 0;
+      diveBlastFlashTimer = 0;
+      diveBlastAngle = -0.78;
+      diveCannonHopY = 0;
+      diveCannonHopVy = 0;
       diveVx = 0;
       diveDistance = 0;
       diveCamY = 0;
@@ -3190,6 +3208,9 @@
       diveBestFlagPassed = false;
       diveRunStartBest = bestScore;
       diveOpenedChests = [];
+      diveDebris = [];
+      diveRingBursts = [];
+      diveSmokeRings = [];
       bounceObjects = [];
       bounceRings = [];
       bounceCoins = [];
@@ -3311,6 +3332,13 @@
       holdDuration = 0;
       divePhase = "aiming";
       diveAimPhase = 0;
+      diveChargeTimer = 0;
+      divePendingMeter = null;
+      diveLaunchAnimTimer = 0;
+      diveBlastFlashTimer = 0;
+      diveBlastAngle = -0.78;
+      diveCannonHopY = 0;
+      diveCannonHopVy = 0;
       diveVx = 0;
       diveDistance = 0;
       diveCamY = 0;
@@ -3327,6 +3355,9 @@
       diveBestFlagPassed = false;
       diveRunStartBest = 0;
       diveOpenedChests = [];
+      diveDebris = [];
+      diveRingBursts = [];
+      diveSmokeRings = [];
       bounceObjects = [];
       bounceRings = [];
       bounceCoins = [];
@@ -7685,11 +7716,66 @@
       gusts = gusts.filter(g => g.x + g.width > -80);
     }
 
-    function launchDiveBounce(forcedMeter = null) {
+    function getDiveCannonMuzzle(recoil = 0, extraDist = 30) {
+      const pivotX = diveCannonWorldX + 12;
+      const pivotY = groundY - 34 + diveCannonHopY;
+      const dist = extraDist - recoil * 12;
+      return {
+        pivotX,
+        pivotY,
+        x: pivotX + Math.cos(diveCannonAngle) * dist,
+        y: pivotY + Math.sin(diveCannonAngle) * dist
+      };
+    }
+
+    function startDiveCannonCharge(forcedMeter = null) {
       if (selectedMode !== "diveBounce" || divePhase !== "aiming") return;
+      const angleFrac = (Math.sin(diveAimPhase) + 1) * 0.5;
+      divePendingMeter = forcedMeter !== null
+        ? Math.max(0, Math.min(1, forcedMeter))
+        : Math.max(0.18, 1 - Math.abs(angleFrac - 0.5) * 1.75);
+      diveUpgradeModalOpen = false;
+      divePhase = "charging";
+      diveChargeTimer = DIVE_CHARGE_FRAMES;
+      bird.velocity = 0;
+    }
+
+    function makeDiveMapBounceParticles(cx, cy, mapId) {
+      const palette = {
+        default:        ["#86efac", "#fef08a", "spark"],
+        hell:           ["#fb923c", "#fde047", "ember"],
+        heaven:         ["#fef3c7", "#ffffff", "star"],
+        abyssalSea:     ["#67e8f9", "#a5f3fc", "spark"],
+        spaceStation:   ["#38bdf8", "#e0f2fe", "star"],
+        cyberCity:      ["#f472b6", "#22d3ee", "star"],
+        mysticForest:   ["#5eead4", "#c084fc", "spark"],
+        clockworkRealm: ["#fbbf24", "#fde68a", "spark"],
+        metroStreet:    ["#fdba74", "#ffffff", "spark"]
+      }[mapId] || ["#fde047", "#ffffff", "star"];
+      makeParticles(cx, cy, palette[0], palette[2], 7);
+      makeParticles(cx, cy, palette[1], "star", 4);
+    }
+
+    function getDiveTrapShardColors(mapId) {
+      return {
+        hell:           ["#571316", "#f97316", "#fde047"],
+        heaven:         ["#e0f2fe", "#38bdf8", "#ffffff"],
+        abyssalSea:     ["#334155", "#64748b", "#ef4444"],
+        spaceStation:   ["#475569", "#a855f7", "#f43f5e"],
+        cyberCity:      ["#1e1b4b", "#ef4444", "#f472b6"],
+        mysticForest:   ["#581c87", "#c084fc", "#f472b6"],
+        clockworkRealm: ["#92400e", "#d97706", "#fde047"],
+        metroStreet:    ["#facc15", "#3b2b27", "#f97316"]
+      }[mapId] || ["#92400e", "#f87171", "#fef3c7"];
+    }
+
+    function launchDiveBounce(forcedMeter = null) {
+      if (selectedMode !== "diveBounce" || (divePhase !== "aiming" && divePhase !== "charging")) return;
       const cfg = DIVE_BOUNCE_SETTINGS[selectedLevel] || DIVE_BOUNCE_SETTINGS.normal;
       const angleFrac = (Math.sin(diveAimPhase) + 1) * 0.5;
-      const meter = forcedMeter !== null ? Math.max(0, Math.min(1, forcedMeter)) : Math.max(0.18, 1 - Math.abs(angleFrac - 0.5) * 1.75);
+      const meter = forcedMeter !== null
+        ? Math.max(0, Math.min(1, forcedMeter))
+        : (divePendingMeter !== null ? divePendingMeter : Math.max(0.18, 1 - Math.abs(angleFrac - 0.5) * 1.75));
       let qMult = 0.85;
       let qText = "💨 PHÓNG YẾU!";
       let qCol = "#38bdf8";
@@ -7704,41 +7790,63 @@
       }
       diveLaunchQuality = qText;
       diveUpgradeModalOpen = false;
+      diveChargeTimer = 0;
+      divePendingMeter = null;
       diveCannonRecoil = 1.0;
+      diveCannonHopY = 0;
+      diveCannonHopVy = meter >= 0.82 ? -5.0 : -3.8;
+      diveLaunchAnimTimer = 28;
+      diveBlastFlashTimer = 14;
+      diveBlastAngle = diveCannonAngle;
       const launchMult = 1 + (diveUpgrades.launchPower - 1) * 0.12;
+      const muz = getDiveCannonMuzzle(0, 32);
       divePhase = "flying";
       diveVx = cfg.baseLaunchVx * qMult * launchMult;
-      bird.y = groundY - 36 + Math.sin(diveCannonAngle) * 32;
+      bird.y = muz.y;
       bird.velocity = cfg.baseLaunchVy * qMult * (1 + (diveUpgrades.launchPower - 1) * 0.08);
       diveSlamActive = false;
       diveCooldown = 10;
       screenShake = meter >= 0.82 ? 12 : 7;
       triggerPostFxPulse(qCol, meter >= 0.82 ? 0.92 : 0.68);
+      const sk = skins[equippedSkin] || skins.classic;
+      diveSmokeRings.push({
+        x: muz.x,
+        y: muz.y,
+        vx: Math.cos(diveCannonAngle) * 2.4,
+        vy: Math.sin(diveCannonAngle) * 2.4,
+        r: 9,
+        maxR: meter >= 0.82 ? 40 : 31,
+        angle: diveCannonAngle,
+        life: 22,
+        maxLife: 22
+      });
       for (let i = 0; i < 6; i++) {
         particles.push({
-          x: bird.x + 8,
-          y: bird.y + 4,
-          vx: 1.5 + Math.random() * 2.5,
-          vy: (Math.random() - 0.5) * 2.4,
+          x: muz.x,
+          y: muz.y,
+          vx: Math.cos(diveCannonAngle) * (1.8 + Math.random() * 2.8) + (Math.random() - 0.5) * 1.4,
+          vy: Math.sin(diveCannonAngle) * (1.8 + Math.random() * 2.8) + (Math.random() - 0.5) * 1.4,
           life: 18 + Math.random() * 10,
           maxLife: 28,
-          color: "#475569",
+          color: "#64748b",
           kind: "inkCloud",
-          size: 10 + Math.random() * 7
+          size: 9 + Math.random() * 7
         });
       }
-      makeParticles(bird.x + 12, bird.y, "#f97316", "ember", 12);
-      makeParticles(bird.x + 12, bird.y, qCol, "star", 10);
-      particles.push({ x: bird.x + 10, y: bird.y, vx: 0, vy: 0, life: 22, maxLife: 22, color: qCol, kind: "shockwave", size: 26 });
-      floatingTexts.push({ x: bird.x + 12, y: bird.y - 34, text: qText, color: qCol, life: 46, maxLife: 46, vy: -1.1 });
+      makeParticles(muz.x, muz.y, "#f97316", "ember", 12);
+      makeParticles(muz.x, muz.y, sk.particle || qCol, "star", 10);
+      makeParticles(muz.x, muz.y, sk.body1 || "#fef08a", "spark", 7);
+      particles.push({ x: muz.x, y: muz.y, vx: 0, vy: 0, life: 22, maxLife: 22, color: qCol, kind: "shockwave", size: 28 });
+      floatingTexts.push({ x: muz.x + 8, y: muz.y - 36, text: qText, color: qCol, life: 46, maxLife: 46, vy: -1.1 });
     }
 
     function triggerDiveSlam() {
       if (state !== "playing" || selectedMode !== "diveBounce") return;
       if (divePhase === "aiming") {
-        launchDiveBounce();
+        startDiveCannonCharge();
         return;
       }
+      if (divePhase === "charging") return;
       if (diveSlamActive || diveCooldown > 0 || diveRocketTimer > 0) return;
       const cfg = DIVE_BOUNCE_SETTINGS[selectedLevel] || DIVE_BOUNCE_SETTINGS.normal;
       diveSlamActive = true;
@@ -7831,6 +7939,9 @@
       bounceRings = [];
       bounceCoins = [];
       diveOpenedChests = [];
+      diveDebris = [];
+      diveRingBursts = [];
+      diveSmokeRings = [];
       bounceCombo = 0;
       diveBestCombo = 0;
       diveSlamActive = false;
@@ -7843,13 +7954,20 @@
       diveCamZoom = 1;
       diveCamLeadX = 0;
       diveUpgradeModalOpen = false;
+      diveChargeTimer = 0;
+      divePendingMeter = null;
+      diveLaunchAnimTimer = 0;
+      diveBlastFlashTimer = 0;
+      diveBlastAngle = -0.78;
+      diveCannonHopY = 0;
+      diveCannonHopVy = 0;
       diveCannonRecoil = 0;
       diveCannonAngle = -0.78;
       diveCannonWorldX = bird.x - 16;
       diveRunStartBest = bestScore;
       diveBestFlagPassed = false;
       divePhase = "aiming";
-      bird.y = groundY - 36 + Math.sin(diveCannonAngle) * 20;
+      bird.y = getDiveCannonMuzzle(0, 22).y;
       bird.velocity = 0;
       bird.rotation = diveCannonAngle;
 
@@ -7871,7 +7989,7 @@
         const angleFrac = (Math.sin(diveAimPhase) + 1) * 0.5;
         diveCannonAngle = -(0.36 + angleFrac * 0.82);
         diveCannonWorldX = bird.x - 16;
-        bird.y = groundY - 36 + Math.sin(diveCannonAngle) * 20;
+        bird.y = getDiveCannonMuzzle(0, 22).y;
         bird.velocity = 0;
         bird.rotation = diveCannonAngle;
         diveCamZoom += (1 - diveCamZoom) * Math.min(1, 0.14 * dt);
@@ -7880,13 +7998,45 @@
         return;
       }
 
+      if (divePhase === "charging") {
+        diveChargeTimer -= dt;
+        diveCannonWorldX = bird.x - 16;
+        bird.y = getDiveCannonMuzzle(0, 14).y;
+        bird.velocity = 0;
+        bird.rotation = diveCannonAngle;
+        diveCamZoom += (1 - diveCamZoom) * Math.min(1, 0.14 * dt);
+        diveCamLeadX += (0 - diveCamLeadX) * Math.min(1, 0.14 * dt);
+        diveCamY = 0;
+        if (Math.random() < 0.75) {
+          const bp = getDiveCannonMuzzle(0, -18);
+          makeParticles(bp.x, bp.y, "#fde047", "ember", 1);
+        }
+        if (diveChargeTimer <= 0) {
+          launchDiveBounce(divePendingMeter);
+        }
+        return;
+      }
+
       if (diveCannonRecoil > 0) diveCannonRecoil = Math.max(0, diveCannonRecoil - 0.08 * dt);
+      if (diveLaunchAnimTimer > 0) diveLaunchAnimTimer = Math.max(0, diveLaunchAnimTimer - dt);
+      if (diveBlastFlashTimer > 0) diveBlastFlashTimer = Math.max(0, diveBlastFlashTimer - dt);
+      if (diveCannonHopY < 0 || diveCannonHopVy !== 0) {
+        diveCannonHopVy += 0.55 * dt;
+        diveCannonHopY += diveCannonHopVy * dt;
+        if (diveCannonHopY >= 0) {
+          diveCannonHopY = 0;
+          diveCannonHopVy = 0;
+        }
+      }
 
       if (diveRocketTimer > 0) {
         diveRocketTimer = Math.max(0, diveRocketTimer - dt);
         diveVx = Math.max(diveVx, 16.5);
         if (Math.random() < 0.7) {
           particles.push({ x: bird.x - 18, y: bird.y + (Math.random() - 0.5) * 8, vx: -4.8, vy: (Math.random() - 0.5) * 1.4, life: 16, maxLife: 16, color: Math.random() < 0.5 ? "#f97316" : "#fde047", kind: "ember", size: 4.5 });
+        }
+        if (Math.random() < 0.24) {
+          diveSmokeRings.push({ x: bird.x - 26, y: bird.y + 4, vx: -2.2, vy: (Math.random() - 0.5) * 0.6, r: 5, maxR: 22, angle: 0, life: 16, maxLife: 16 });
         }
       } else {
         diveVx *= Math.pow(0.9986, dt);
@@ -7933,7 +8083,10 @@
 
       for (const obj of bounceObjects) {
         obj.x -= dx;
-        if (obj.compress > 0) obj.compress = Math.max(0, obj.compress - 0.08 * dt);
+        if (obj.compress > 0) {
+          obj.compress = Math.max(0, obj.compress - 0.048 * dt);
+          obj.springPhase = (obj.springPhase || 0) + 0.42 * dt;
+        }
         if (obj.broken || hitGroundObj) continue;
 
         const withinX = bird.x + bird.radius * 0.75 >= obj.x && bird.x - bird.radius * 0.75 <= obj.x + obj.w;
@@ -7948,10 +8101,12 @@
           if (obj.type === "bouncer") {
             bird.y = obj.y - bird.radius;
             obj.compress = 1.0;
+            obj.springPhase = 0;
             if (!obj.scored) {
               obj.scored = true;
               padsCleared++;
             }
+            makeDiveMapBounceParticles(center, obj.y, selectedMap);
             if (wasSlam) {
               const slamMult = 1 + (diveUpgrades.slamBoost - 1) * 0.12;
               const bounceMult = 1 + (diveUpgrades.bounciness - 1) * 0.06;
@@ -7985,12 +8140,29 @@
             saveCollection();
             screenShake = 9;
             triggerPostFxPulse("#f97316", 0.9);
+            diveSmokeRings.push({ x: center, y: obj.y + 8, vx: -1.8, vy: -0.6, r: 8, maxR: 32, angle: -0.3, life: 20, maxLife: 20 });
             makeParticles(center, obj.y, "#f97316", "ember", 16);
             particles.push({ x: center, y: obj.y, vx: 0, vy: 0, life: 22, maxLife: 22, color: "#f97316", kind: "shockwave", size: 28 });
             floatingTexts.push({ x: center, y: obj.y - 26, text: "🚀 SIÊU TÊN LỬA +2 XU!", color: "#f97316", life: 44, maxLife: 44, vy: -1.1 });
           } else if (obj.type === "treasure") {
             obj.broken = true;
             diveOpenedChests.push({ x: obj.x, y: obj.y, w: obj.w, h: obj.h, timer: 34, maxTimer: 34 });
+            for (let c = 0; c < 6; c++) {
+              diveDebris.push({
+                kind: "arcCoin",
+                x: center + (c - 2.5) * 4,
+                y: obj.y + 8,
+                vx: (c - 2.5) * 1.9 + (Math.random() - 0.5) * 0.8,
+                vy: -6.8 - Math.random() * 3.8,
+                rot: Math.random() * Math.PI,
+                vrot: (Math.random() - 0.5) * 0.35,
+                size: 5.5,
+                color: "#fde047",
+                life: 44,
+                maxLife: 44,
+                bounced: false
+              });
+            }
             wallet += 5;
             saveCollection();
             bird.velocity = -10.4;
@@ -8005,7 +8177,25 @@
               diveDistance += 15;
               wallet += 2;
               saveCollection();
-              screenShake = 6;
+              screenShake = 8;
+              hitStopTimer = 2;
+              const cols = getDiveTrapShardColors(selectedMap);
+              for (let s = 0; s < 6; s++) {
+                diveDebris.push({
+                  kind: "trapShard",
+                  x: center + (Math.random() - 0.5) * 16,
+                  y: obj.y + 10 + (Math.random() - 0.5) * 10,
+                  vx: 2.2 + (Math.random() - 0.2) * 5.8,
+                  vy: -4.2 - Math.random() * 4.5,
+                  rot: Math.random() * Math.PI * 2,
+                  vrot: (Math.random() - 0.5) * 0.45,
+                  size: 6 + Math.random() * 5,
+                  color: cols[s % cols.length],
+                  life: 38 + Math.random() * 12,
+                  maxLife: 50,
+                  bounced: false
+                });
+              }
               makeParticles(center, obj.y, "#38bdf8", "debris", 12);
               floatingTexts.push({ x: center, y: obj.y - 24, text: "💥 HÚC VỠ +15m +2 XU!", color: "#38bdf8", life: 40, maxLife: 40, vy: -1.1 });
             } else {
@@ -8025,6 +8215,36 @@
         chest.timer -= dt;
       }
       diveOpenedChests = diveOpenedChests.filter(c => c.timer > 0 && c.x + c.w > -100);
+
+      for (const sr of diveSmokeRings) {
+        sr.x += sr.vx * dt - dx * 0.45;
+        sr.y += sr.vy * dt;
+        sr.life -= dt;
+        const p = Math.max(0, Math.min(1, 1 - sr.life / Math.max(1, sr.maxLife)));
+        sr.r = 8 + (sr.maxR - 8) * Math.sqrt(p);
+      }
+      diveSmokeRings = diveSmokeRings.filter(sr => sr.life > 0);
+
+      for (const rb of diveRingBursts) {
+        rb.x -= dx;
+        rb.life -= dt;
+      }
+      diveRingBursts = diveRingBursts.filter(rb => rb.life > 0);
+
+      for (const d of diveDebris) {
+        d.x += d.vx * dt - dx * (d.kind === "arcCoin" ? 0.65 : 0.85);
+        d.vy += 0.34 * dt;
+        d.y += d.vy * dt;
+        d.rot += d.vrot * dt;
+        if (d.y + d.size >= groundY && d.vy > 0 && !d.bounced) {
+          d.y = groundY - d.size;
+          d.vy = -d.vy * 0.46;
+          d.vx *= 0.72;
+          d.bounced = true;
+        }
+        d.life -= dt;
+      }
+      diveDebris = diveDebris.filter(d => d.life > 0);
 
       if (!hitGroundObj && currBottom >= groundY) {
         const wasSlam = diveSlamActive;
@@ -8053,6 +8273,7 @@
         ring.x -= dx;
         if (!ring.collected && Math.hypot(bird.x - ring.x, bird.y - ring.y) < bird.radius + ring.radius + 6) {
           ring.collected = true;
+          diveRingBursts.push({ x: ring.x, y: ring.y, r: ring.radius, life: 18, maxLife: 18 });
           diveVx = Math.min(22, diveVx + 3.2);
           bird.velocity = Math.min(bird.velocity, -5.8);
           wallet += 2;
@@ -12737,10 +12958,32 @@
       }
     }
 
-    function drawDiveRocketRig(cx, cy, tilt, scale, firing) {
+    function drawDiveRocketRig(cx, cy, tilt, scale, firing, onStand = false) {
       const L = getMapLighting(selectedMap);
       const ink = L.shadowInk;
       ctx.save();
+      if (onStand) {
+        // Bóng tiếp đất & giá phóng nghiêng nhỏ trên mặt đất
+        ctx.fillStyle = L.contactShadow;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy + 17, 22, 4.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 3.2;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(cx - 12, cy + 16);
+        ctx.lineTo(cx - 2, cy + 3);
+        ctx.lineTo(cx + 12, cy + 16);
+        ctx.stroke();
+        ctx.strokeStyle = "#94a3b8";
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        // Tia mồi lách tách ở đuôi tên lửa chờ khai hỏa
+        if (Math.sin(worldTime * 0.4) > 0.2) {
+          drawGlowSprite("#fde047", cx - 15, cy + 9, 9, 0.45);
+        }
+      }
       ctx.translate(cx, cy);
       ctx.rotate(tilt);
       ctx.scale(scale, scale);
@@ -12828,6 +13071,7 @@
       const ink = L.shadowInk;
       const cx = x + w * 0.5;
       const idleBob = openProgress > 0 ? 0 : Math.sin(worldTime * 0.14 + x * 0.05) * 1.6;
+      const wobble = openProgress > 0 ? 0 : Math.sin(worldTime * 0.16 + x * 0.04) * 0.06;
       const py = y + idleBob;
       const bodyH = h * 0.62;
       const lidH = h * 0.42;
@@ -12839,6 +13083,30 @@
       ctx.ellipse(cx, y + h + 1, w * 0.56, 5.5, 0, 0, Math.PI * 2);
       ctx.fill();
       drawGlowSprite("#fde047", cx, py + h * 0.45, w * 0.9, openProgress > 0 ? 0.55 : 0.34);
+
+      if (openProgress === 0) {
+        // Sao 4 cánh lấp lánh quanh rương kho báu đóng
+        ctx.fillStyle = "#fef08a";
+        for (let s = 0; s < 2; s++) {
+          const phase = worldTime * 0.14 + s * 2.1 + x * 0.02;
+          const sc = 0.5 + 0.5 * Math.sin(phase);
+          if (sc < 0.25) continue;
+          const sx = x + (s === 0 ? 4 : w - 4);
+          const sy = py - 2 + (s === 0 ? 0 : 6);
+          const r = 4.5 * sc;
+          ctx.beginPath();
+          ctx.moveTo(sx, sy - r);
+          ctx.lineTo(sx + r * 0.32, sy - r * 0.32);
+          ctx.lineTo(sx + r, sy);
+          ctx.lineTo(sx + r * 0.32, sy + r * 0.32);
+          ctx.lineTo(sx, sy + r);
+          ctx.lineTo(sx - r * 0.32, sy + r * 0.32);
+          ctx.lineTo(sx - r, sy);
+          ctx.lineTo(sx - r * 0.32, sy - r * 0.32);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
 
       if (openProgress > 0) {
         ctx.save();
@@ -12853,6 +13121,11 @@
         ctx.fill();
         ctx.restore();
       }
+
+      // Lắc nhẹ bập bênh cho rương sống động
+      ctx.translate(cx, py + h);
+      ctx.rotate(wobble);
+      ctx.translate(-cx, -(py + h));
 
       // Thân rương gỗ viền hòa màu + đai vàng
       const woodG = ctx.createLinearGradient(x, py + lidH, x, py + h);
@@ -12913,8 +13186,11 @@
       const comp = obj.compress || 0;
       const cx = obj.x + obj.w * 0.5;
       const baseBottom = obj.y + obj.h;
-      const sx = 1 + comp * 0.22;
-      const sy = Math.max(0.62, 1 - comp * 0.34);
+      const idle = Math.sin(worldTime * 0.09 + obj.x * 0.03) * 0.035;
+      // Lò xo dao động tắt dần (squash -> bật cao quá đà -> rung nhẹ)
+      const osc = comp > 0 ? Math.cos(obj.springPhase || 0) * comp : 0;
+      const sx = Math.max(0.76, 1 + osc * 0.28 + idle);
+      const sy = Math.max(0.58, 1 - osc * 0.36 - idle * 0.8);
 
       ctx.save();
       ctx.translate(cx, baseBottom);
@@ -13241,168 +13517,328 @@
       ctx.restore();
     }
 
+    // Đại bác hoạt hình mập tròn biến hóa theo đủ 9 bản đồ
+    const DIVE_CANNON_THEMES = {
+      default:        { barrelTop: "#7c512c", barrelMid: "#4d321c", barrelDark: "#2b1a0e", band: "#f59e0b", rim: "#fbbf24", carriage: "#8c4a1d", wheel: "#522a0e", accent: "#4ade80", fuse: "#fde047", motif: "pirateWood" },
+      hell:           { barrelTop: "#6b1f22", barrelMid: "#3c1014", barrelDark: "#21070a", band: "#f97316", rim: "#fb923c", carriage: "#451212", wheel: "#2a090e", accent: "#fde047", fuse: "#fef08a", motif: "lavaCrag" },
+      heaven:         { barrelTop: "#f5f0e6", barrelMid: "#cbd5e1", barrelDark: "#5b6f96", band: "#d97706", rim: "#fcd34d", carriage: "#92612b", wheel: "#6d4518", accent: "#fef3c7", fuse: "#fde047", motif: "marbleWing" },
+      abyssalSea:     { barrelTop: "#1f6f7d", barrelMid: "#11465c", barrelDark: "#08293d", band: "#fb7185", rim: "#67e8f9", carriage: "#5a3d24", wheel: "#2b1d12", accent: "#5eead4", fuse: "#67e8f9", motif: "coralHull" },
+      spaceStation:   { barrelTop: "#dbeafe", barrelMid: "#64748b", barrelDark: "#1e3254", band: "#38bdf8", rim: "#7dd3fc", carriage: "#2b3f63", wheel: "#172542", accent: "#22d3ee", fuse: "#67e8f9", motif: "plasmaTitan" },
+      cyberCity:      { barrelTop: "#4c358f", barrelMid: "#2a1d57", barrelDark: "#181136", band: "#ec4899", rim: "#22d3ee", carriage: "#1c1340", wheel: "#140f30", accent: "#22d3ee", fuse: "#f472b6", motif: "cyberNeon" },
+      mysticForest:   { barrelTop: "#6b4226", barrelMid: "#422714", barrelDark: "#1f150c", band: "#10b981", rim: "#34d399", carriage: "#362010", wheel: "#1d140c", accent: "#c084fc", fuse: "#5eead4", motif: "forestBark" },
+      clockworkRealm: { barrelTop: "#f59e0b", barrelMid: "#a15014", barrelDark: "#3b1b06", band: "#fde047", rim: "#fbbf24", carriage: "#5c2d0c", wheel: "#361905", accent: "#fef08a", fuse: "#fde047", motif: "brassSteam" },
+      metroStreet:    { barrelTop: "#f7f3ed", barrelMid: "#b8aea8", barrelDark: "#5c4e49", band: "#dc2626", rim: "#f59e0b", carriage: "#6e5a54", wheel: "#3b2b27", accent: "#fde047", fuse: "#fb923c", motif: "mapleSteel" }
+    };
+
     function drawDiveCannon() {
       const L = getMapLighting(selectedMap);
+      const T = DIVE_CANNON_THEMES[selectedMap] || DIVE_CANNON_THEMES.default;
       const ink = L.shadowInk;
       const vis = getDiveVisibleWorldBounds();
-      if (diveCannonWorldX < vis.left - 80 || diveCannonWorldX > vis.right + 80) return;
+      if (diveCannonWorldX < vis.left - 100 || diveCannonWorldX > vis.right + 100) return;
+
       const baseX = diveCannonWorldX;
-      const baseY = groundY - 22;
-      const recoilOffX = -Math.cos(diveCannonAngle) * diveCannonRecoil * 12;
-      const recoilOffY = -Math.sin(diveCannonAngle) * diveCannonRecoil * 12;
+      const hopY = diveCannonHopY || 0;
+      const pivotX = baseX + 12;
+      const pivotY = groundY - 34 + hopY;
+      const isCharging = divePhase === "charging";
+      const cProg = isCharging ? Math.max(0, Math.min(1, 1 - diveChargeTimer / Math.max(1, DIVE_CHARGE_FRAMES))) : 0;
+      const recoilOffX = -Math.cos(diveCannonAngle) * (diveCannonRecoil * 13 + cProg * 6);
+      const recoilOffY = -Math.sin(diveCannonAngle) * (diveCannonRecoil * 13 + cProg * 6);
+      const shakeX = isCharging ? Math.sin(worldTime * 2.4) * 1.8 * cProg : 0;
+      const shakeY = isCharging ? Math.cos(worldTime * 2.9) * 1.4 * cProg : 0;
 
       ctx.save();
-      // Bóng tiếp đất mềm neo đại bác trên mặt nền
+      // Bóng tiếp đất co nhẹ khi giá pháo nảy bật khỏi mặt đất
+      const shadowScale = Math.max(0.62, 1 + hopY * 0.02);
       ctx.fillStyle = L.contactShadow;
       ctx.beginPath();
-      ctx.ellipse(baseX + 8, groundY + 1, 30, 6, 0, 0, Math.PI * 2);
+      ctx.ellipse(baseX + 8, groundY + 1, 32 * shadowScale, 6.2 * shadowScale, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // 1. Cung ngắm khi đang Aiming (nét mảnh gọn, vùng vàng đẹp)
+      // 1. Đường ngắm PARABOL chấm bi cong từ miệng nòng (khi aiming)
       if (divePhase === "aiming") {
-        const arcR = 88;
+        const angleFrac = (Math.sin(diveAimPhase) + 1) * 0.5;
+        const isSweet = Math.abs(angleFrac - 0.5) <= 0.14;
+        const muzStart = getDiveCannonMuzzle(0, 36);
+        const vx0 = Math.cos(diveCannonAngle) * 10.6;
+        const vy0 = Math.sin(diveCannonAngle) * 10.6;
+        const gSim = 0.28;
+
         ctx.save();
-        ctx.translate(baseX + 12, baseY - 12);
-        ctx.strokeStyle = "rgba(148, 163, 184, 0.35)";
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.arc(0, 0, arcR, -1.18, -0.36);
-        ctx.stroke();
-
-        // Vùng vàng hoàn hảo quanh góc 45 độ
-        ctx.strokeStyle = "rgba(250, 204, 21, 0.85)";
-        ctx.lineWidth = 5;
-        ctx.beginPath();
-        ctx.arc(0, 0, arcR, -0.88, -0.66);
-        ctx.stroke();
-
-        // 3 chấm dẫn hướng từ nòng pháo
-        for (let d = 1; d <= 3; d++) {
-          const dist = 48 + d * 18;
-          ctx.fillStyle = d === 3 ? "#fde047" : "#e0f2fe";
+        for (let d = 1; d <= 8; d++) {
+          const tSim = d * 2.9;
+          const dx = muzStart.x + vx0 * tSim;
+          const dy = muzStart.y + vy0 * tSim + 0.5 * gSim * tSim * tSim;
+          if (dy > groundY - 4) break;
+          const pulse = isSweet ? (1 + Math.sin(worldTime * 0.3 + d * 0.6) * 0.22) : 1;
+          const dotR = Math.max(2.1, (5.0 - d * 0.34) * pulse);
+          const alpha = Math.max(0.28, 0.96 - d * 0.085);
+          ctx.globalAlpha = alpha;
+          if (isSweet && d <= 5) drawGlowSprite("#fde047", dx, dy, dotR * 2.6, 0.35);
+          ctx.fillStyle = isSweet ? "#fde047" : "#f8fafc";
+          ctx.strokeStyle = ink;
+          ctx.lineWidth = 1.4;
           ctx.beginPath();
-          ctx.arc(Math.cos(diveCannonAngle) * dist, Math.sin(diveCannonAngle) * dist, 3.6 - d * 0.6, 0, Math.PI * 2);
+          ctx.arc(dx, dy, dotR, 0, Math.PI * 2);
           ctx.fill();
+          ctx.stroke();
         }
         ctx.restore();
       }
 
-      // 2. Giá gỗ & nòng đại bác xoay theo góc ngắm
+      // 2. XẾP 3 LỚP ĐẠI BÁC HOẠT HÌNH (Lớp 1: Bầu pháo & Lòng nòng → Lớp 2: Chim chui trong nòng → Lớp 3: Vành miệng nòng trước)
       ctx.save();
-      ctx.translate(baseX + 12 + recoilOffX, baseY - 12 + recoilOffY);
+      ctx.translate(pivotX + recoilOffX + shakeX, pivotY + recoilOffY + shakeY);
       ctx.rotate(diveCannonAngle);
+      const barrelScaleX = isCharging ? (1 - cProg * 0.22) : (1 - diveCannonRecoil * 0.16);
+      const barrelScaleY = isCharging ? (1 + cProg * 0.26) : (1 + diveCannonRecoil * 0.14);
+      ctx.scale(barrelScaleX, barrelScaleY);
 
-      // Mồi lửa cháy lách tách phía đuôi pháo
-      const fuseSpark = 3 + Math.sin(worldTime * 0.5) * 1.4;
-      ctx.strokeStyle = "#fde047";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(-22, -4);
-      ctx.quadraticCurveTo(-28, -11, -24, -15);
-      ctx.stroke();
-      drawGlowSprite("#f97316", -24, -15, 11, 0.55);
-      ctx.fillStyle = "#fef08a";
-      ctx.beginPath();
-      ctx.arc(-24, -15, fuseSpark, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Thân nòng đại bác kim loại tối + viền hòa màu + rim-light
-      const barGrad = ctx.createLinearGradient(0, -14, 0, 14);
-      barGrad.addColorStop(0, "#526580");
-      barGrad.addColorStop(0.45, "#26344b");
-      barGrad.addColorStop(1, ink);
-      ctx.fillStyle = barGrad;
-      ctx.strokeStyle = ink;
+      // Dây mồi cháy lách tách phía đuôi pháo (tự rút ngắn khi nén 0.12s)
+      const fuseLen = isCharging ? Math.max(0.25, 1 - cProg * 0.72) : 1;
+      const fx = -24 - 6 * fuseLen;
+      const fy = -11 * fuseLen - 3;
+      ctx.strokeStyle = "#fef3c7";
       ctx.lineWidth = 2.4;
       ctx.beginPath();
-      ctx.moveTo(-24, -11);
-      ctx.lineTo(28, -14);
-      ctx.lineTo(28, 14);
-      ctx.lineTo(-24, 11);
+      ctx.moveTo(-22, -4);
+      ctx.quadraticCurveTo(fx - 4, fy + 4, fx, fy);
+      ctx.stroke();
+      const fuseSpark = (3.0 + Math.sin(worldTime * 0.65) * 1.4) * (isCharging ? 1.55 : 1);
+      drawGlowSprite("#f97316", fx, fy, isCharging ? 16 : 11, isCharging ? 0.8 : 0.55);
+      ctx.fillStyle = "#fef08a";
+      ctx.beginPath();
+      ctx.arc(fx, fy, fuseSpark, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Cánh/vây trang trí đặc trưng sau nòng cho một số map
+      if (T.motif === "marbleWing") {
+        ctx.fillStyle = "#fffbeb";
+        ctx.strokeStyle = "#d97706";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(-8, -12);
+        ctx.quadraticCurveTo(-22, -26, -30, -14);
+        ctx.quadraticCurveTo(-18, -8, -8, -6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else if (T.motif === "brassSteam") {
+        ctx.fillStyle = "#b45309";
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 1.6;
+        roundedRect(-16, -21, 9, 8, 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // LỚP 1: Bầu pháo mập tròn hoạt hình + họa tiết theo map
+      const barGrad = ctx.createLinearGradient(0, -18, 0, 18);
+      barGrad.addColorStop(0, T.barrelTop);
+      barGrad.addColorStop(0.45, T.barrelMid);
+      barGrad.addColorStop(1, T.barrelDark);
+      ctx.fillStyle = barGrad;
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(-24, -10);
+      ctx.quadraticCurveTo(-10, -21, 6, -15);
+      ctx.lineTo(27, -14);
+      ctx.lineTo(27, 14);
+      ctx.lineTo(6, 15);
+      ctx.quadraticCurveTo(-10, 21, -24, 10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.save();
+      ctx.clip();
+      applySurfaceGrain(ctx, selectedMap, -26, -22, 56, 44, 0.24);
+      if (isCharging) {
+        ctx.fillStyle = "rgba(251, 146, 60, " + (cProg * 0.42).toFixed(2) + ")";
+        ctx.fillRect(-26, -22, 56, 44);
+      }
+      ctx.restore();
+      ctx.stroke();
+
+      // Núm đuôi pháo tròn
+      ctx.fillStyle = T.band;
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.arc(-25, 0, 6.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Đai trang trí giữa thân pháo
+      ctx.fillStyle = T.band;
+      roundedRect(-2, -16, 7, 32, 2.5);
+      ctx.fill();
+      ctx.stroke();
+
+      // Điểm nhấn đặc trưng từng map trên thân pháo
+      if (T.motif === "lavaCrag") {
+        ctx.strokeStyle = "#fb923c";
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(-14, -4); ctx.lineTo(-4, 2); ctx.lineTo(14, -3); ctx.stroke();
+      } else if (T.motif === "cyberNeon" || T.motif === "plasmaTitan") {
+        ctx.strokeStyle = T.accent;
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(20, 0); ctx.stroke();
+      } else if (T.motif === "forestBark") {
+        ctx.strokeStyle = "#10b981";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.moveTo(-12, -12); ctx.quadraticCurveTo(2, 0, 14, -10); ctx.stroke();
+      } else if (T.motif === "mapleSteel") {
+        ctx.fillStyle = "#dc2626";
+        ctx.beginPath(); ctx.ellipse(-10, -7, 4.5, 2.4, -0.4, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // Phản quang rim-light trên lưng nòng pháo
+      ctx.strokeStyle = L.rimLight;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(-16, -12);
+      ctx.quadraticCurveTo(-2, -17, 20, -11.5);
+      ctx.stroke();
+
+      // Lòng nòng tối sâu (nửa sau của miệng pháo)
+      ctx.fillStyle = "#0b0f17";
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(27, 0, 7.5, 14.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // LỚP 2: Chim nằm chặt ĐÚNG BÊN TRONG miệng nòng (xoay theo pháo, không bao giờ trôi ra ngoài!)
+      if ((state === "ready" || state === "playing") && (divePhase === "aiming" || divePhase === "charging")) {
+        const peekBob = Math.sin(worldTime * 0.18) * 1.8;
+        const birdLocalX = isCharging ? (25 - cProg * 15) : (26 + peekBob);
+        ctx.save();
+        ctx.beginPath();
+        // Clip nhẹ quanh phía sau để khi chim thụt sâu lúc nén 0.12s không xuyên ra ngoài đuôi pháo
+        ctx.rect(-2, -28, 66, 56);
+        ctx.clip();
+        drawBirdAt(birdLocalX, 0, 0.78, 0, equippedSkin);
+        ctx.restore();
+      }
+
+      // LỚP 3: Vành miệng nòng phía trước đè che nửa thân dưới chim -> tạo cảm giác chui lọt vào nòng
+      const lipG = ctx.createLinearGradient(20, -17, 20, 17);
+      lipG.addColorStop(0, "#fef3c7");
+      lipG.addColorStop(0.35, T.rim);
+      lipG.addColorStop(1, T.band);
+      ctx.fillStyle = lipG;
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(20, -16);
+      ctx.lineTo(28, -16);
+      ctx.quadraticCurveTo(22, 0, 28, 16);
+      ctx.lineTo(20, 16);
+      ctx.quadraticCurveTo(15, 0, 20, -16);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
-      ctx.strokeStyle = L.rimLight;
-      ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.moveTo(-20, -9); ctx.lineTo(22, -11.5); ctx.stroke();
-
-      // Đai vàng miệng nòng pháo
-      ctx.fillStyle = "#f59e0b";
-      ctx.strokeStyle = ink;
-      ctx.lineWidth = 2.0;
-      roundedRect(22, -16, 9, 32, 3);
-      ctx.fill();
-      ctx.stroke();
       ctx.restore();
 
-      // 3. Chim ló đầu từ miệng đại bác (khi aiming)
-      if (divePhase === "aiming") {
-        drawBirdAt(bird.x, bird.y, 0.78, diveCannonAngle * 0.5, equippedSkin);
+      // 3. Chớp lửa răng cưa hoạt hình đúng ngay miệng nòng khi vừa khai hỏa!
+      if (diveBlastFlashTimer > 0) {
+        const bp = diveBlastFlashTimer / 14;
+        const muz = getDiveCannonMuzzle(diveCannonRecoil * 0.5, 32);
+        ctx.save();
+        ctx.translate(muz.x, muz.y);
+        ctx.rotate(diveBlastAngle);
+        const fScale = 0.65 + (1 - bp) * 0.75;
+        ctx.globalAlpha = Math.min(1, bp * 1.4);
+        ctx.scale(fScale, fScale);
+        drawGlowSprite("#f97316", 14, 0, 44, 0.65 * bp);
+        // Tia lửa ngoài cam
+        ctx.fillStyle = "#f97316";
+        ctx.beginPath();
+        ctx.moveTo(0, -12); ctx.lineTo(20, -24); ctx.lineTo(16, -8); ctx.lineTo(42, 0);
+        ctx.lineTo(16, 8); ctx.lineTo(20, 24); ctx.lineTo(0, 12);
+        ctx.closePath();
+        ctx.fill();
+        // Lõi vàng trắng
+        ctx.fillStyle = "#fef08a";
+        ctx.beginPath();
+        ctx.moveTo(0, -7); ctx.lineTo(12, -13); ctx.lineTo(10, -4); ctx.lineTo(28, 0);
+        ctx.lineTo(10, 4); ctx.lineTo(12, 13); ctx.lineTo(0, 7);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
       }
 
-      // 4. Bánh xe & khung gỗ dưới đất đè lên trục pháo
-      ctx.fillStyle = "#78350f";
+      // 4. Giá pháo & bánh xe bật nảy theo hopY
+      ctx.fillStyle = T.carriage;
       ctx.strokeStyle = ink;
-      ctx.lineWidth = 2.0;
-      roundedRect(baseX - 10, baseY - 6, 36, 16, 4);
+      ctx.lineWidth = 2.2;
+      roundedRect(baseX - 11, groundY - 28 + hopY, 38, 16, 5);
       ctx.fill();
       ctx.stroke();
 
       ctx.save();
-      ctx.translate(baseX + 8, groundY - 11);
-      ctx.rotate(diveCannonWorldX * 0.05);
-      ctx.fillStyle = "#451a03";
+      ctx.translate(baseX + 8, groundY - 12 + hopY);
+      ctx.rotate(diveCannonWorldX * 0.05 + diveCannonRecoil * 0.4);
+      ctx.fillStyle = T.wheel;
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
-      ctx.arc(0, 0, 12, 0, Math.PI * 2);
+      ctx.arc(0, 0, 12.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-      ctx.strokeStyle = "#f59e0b";
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = T.rim;
+      ctx.lineWidth = 2.1;
       ctx.beginPath();
-      ctx.moveTo(-9, 0);
-      ctx.lineTo(9, 0);
-      ctx.moveTo(0, -9);
-      ctx.lineTo(0, 9);
+      ctx.moveTo(-9, 0); ctx.lineTo(9, 0);
+      ctx.moveTo(0, -9); ctx.lineTo(0, 9);
       ctx.stroke();
+      ctx.fillStyle = T.accent;
+      ctx.beginPath();
+      ctx.arc(0, 0, 3.2, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
 
       // Nhắc thao tác khi aiming & đóng drawer
-      if (divePhase === "aiming" && !diveUpgradeModalOpen) {
+      if (state === "playing" && divePhase === "aiming" && !diveUpgradeModalOpen) {
         ctx.textAlign = "center";
         ctx.textBaseline = "alphabetic";
         ctx.font = "bold 13.5px Arial";
         ctx.lineWidth = 3.5;
-        ctx.strokeStyle = "rgba(15, 23, 42, 0.9)";
+        ctx.strokeStyle = ink;
         const prompt = "💥 CHẠM ĐỂ KHAI HỎA!";
-        ctx.strokeText(prompt, W / 2, Math.max(150, baseY - 96));
+        ctx.strokeText(prompt, W / 2, Math.max(150, groundY - 120));
         ctx.fillStyle = "#fde047";
-        ctx.fillText(prompt, W / 2, Math.max(150, baseY - 96));
+        ctx.fillText(prompt, W / 2, Math.max(150, groundY - 120));
       }
       ctx.restore();
     }
 
     function drawDiveMilestones() {
+      const L = getMapLighting(selectedMap);
+      const ink = L.shadowInk;
       const pxPerM = 6.25;
       const vis = getDiveVisibleWorldBounds();
-      // Cột mốc mỗi 100m
+      // Cột mốc mỗi 100m hòa màu theo bản đồ
       const startM = Math.max(100, Math.ceil((diveDistance + (vis.left - bird.x) / pxPerM) / 100) * 100);
       const endM = Math.floor(diveDistance + (vis.right - bird.x) / pxPerM);
       for (let m = startM; m <= endM; m += 100) {
         const mx = bird.x + (m - diveDistance) * pxPerM;
         ctx.save();
-        ctx.fillStyle = "#475569";
-        ctx.fillRect(mx - 1.5, groundY - 26, 3, 26);
-        ctx.fillStyle = "#0f172a";
-        roundedRect(mx - 18, groundY - 40, 36, 16, 4);
+        ctx.fillStyle = L.tunnelWallMid;
+        ctx.fillRect(mx - 2, groundY - 26, 4, 26);
+        ctx.fillStyle = L.tunnelWallTop;
+        roundedRect(mx - 19, groundY - 41, 38, 17, 5);
         ctx.fill();
-        ctx.strokeStyle = "#94a3b8";
-        ctx.lineWidth = 1.2;
+        ctx.strokeStyle = L.rimLight;
+        ctx.lineWidth = 1.4;
         ctx.stroke();
-        ctx.fillStyle = "#f8fafc";
+        ctx.fillStyle = "#fefce8";
         ctx.font = "bold 9.5px Arial";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(m + "m", mx, groundY - 32);
+        ctx.fillText(m + "m", mx, groundY - 32.5);
         ctx.restore();
       }
 
@@ -13420,7 +13856,7 @@
           ctx.stroke();
 
           ctx.fillStyle = "#facc15";
-          ctx.strokeStyle = "#0f172a";
+          ctx.strokeStyle = ink;
           ctx.lineWidth = 1.8;
           ctx.beginPath();
           ctx.moveTo(fx, groundY - 56);
@@ -13430,7 +13866,7 @@
           ctx.fill();
           ctx.stroke();
 
-          ctx.fillStyle = "#0f172a";
+          ctx.fillStyle = ink;
           ctx.font = "bold 9px Arial";
           ctx.textAlign = "center";
           ctx.fillText("BEST", fx + 15, groundY - 43);
@@ -13440,61 +13876,75 @@
     }
 
     function drawDiveBounce() {
+      const L = getMapLighting(selectedMap);
+      const ink = L.shadowInk;
       const vis = getDiveVisibleWorldBounds();
       // 0. Cột mốc, Cờ kỷ lục & Đại bác xuất phát
       drawDiveMilestones();
       drawDiveCannon();
 
-      // 1. Vẽ Xu vòng cung trên không
+      // 1. Vẽ Xu vòng cung trên không (dùng drawCoin xoay 3D đồng bộ)
       for (const coin of bounceCoins) {
         if (coin.collected || coin.x < vis.left || coin.x > vis.right) continue;
         const bob = Math.sin(worldTime * 0.1 + coin.phase) * 2.5;
-        drawGlowSprite("#fde047", coin.x, coin.y + bob, 16, 0.35);
+        drawCoin({ x: coin.x, y: coin.y + bob, radius: coin.radius, phase: coin.phase, isFire: false, isJackpot: false });
+      }
+
+      // 2. Vẽ Vòng Tăng Tốc trên không (Cổng gió năng lượng kép + mũi tên >>, bỏ chữ ⚡+VX)
+      for (const ring of bounceRings) {
+        if (ring.collected || ring.x < vis.left || ring.x > vis.right) continue;
+        drawGlowSprite("#38bdf8", ring.x, ring.y, ring.radius * 1.9, 0.40);
         ctx.save();
-        ctx.translate(coin.x, coin.y + bob);
-        const grad = ctx.createRadialGradient(-3, -3, 1, 0, 0, coin.radius);
-        grad.addColorStop(0, "#fffbeb");
-        grad.addColorStop(0.55, "#facc15");
-        grad.addColorStop(1, "#d97706");
-        ctx.fillStyle = grad;
+        ctx.translate(ring.x, ring.y);
+
+        // Vòng ngoài hơi dẹt tạo phối cảnh 3D hướng bay ngang
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 6.2;
         ctx.beginPath();
-        ctx.arc(0, 0, coin.radius, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = "#fef08a";
-        ctx.lineWidth = 1.6;
+        ctx.ellipse(0, 0, ring.radius * 0.68, ring.radius, 0, 0, Math.PI * 2);
         ctx.stroke();
-        ctx.fillStyle = "#92400e";
-        ctx.font = "bold 10px Arial";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText("★", 0, 0.5);
+
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 3.6;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, ring.radius * 0.68, ring.radius, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Vòng năng lượng nét đứt xoay trong
+        ctx.save();
+        ctx.rotate(worldTime * 0.08 + ring.phase);
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 1.8;
+        ctx.setLineDash([7, 6]);
+        ctx.beginPath();
+        ctx.arc(0, 0, Math.max(8, ring.radius - 7), 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+
+        // 2 mũi tên chevron >> trượt xuyên tâm
+        const slide = ((worldTime * 0.9) % 10) - 5;
+        ctx.strokeStyle = "#fef9c3";
+        ctx.lineWidth = 2.6;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        ctx.moveTo(-8 + slide, -7); ctx.lineTo(-1 + slide, 0); ctx.lineTo(-8 + slide, 7);
+        ctx.moveTo(0 + slide, -7);  ctx.lineTo(7 + slide, 0);  ctx.lineTo(0 + slide, 7);
+        ctx.stroke();
         ctx.restore();
       }
 
-      // 2. Vẽ Vòng Tăng Tốc trên không (Sky Boost Rings)
-      for (const ring of bounceRings) {
-        if (ring.collected || ring.x < vis.left || ring.x > vis.right) continue;
-        drawGlowSprite("#38bdf8", ring.x, ring.y, ring.radius * 1.9, 0.42);
+      // 2b. Vòng bung nổ khi bay xuyên qua Vòng Tăng Tốc
+      for (const rb of diveRingBursts) {
+        const p = Math.max(0, Math.min(1, 1 - rb.life / Math.max(1, rb.maxLife)));
         ctx.save();
-        ctx.translate(ring.x, ring.y);
-        ctx.rotate(worldTime * 0.05 + ring.phase);
-        ctx.strokeStyle = "#38bdf8";
-        ctx.lineWidth = 3.2;
+        ctx.globalAlpha = 1 - p;
+        ctx.strokeStyle = "#67e8f9";
+        ctx.lineWidth = 4 * (1 - p) + 1;
         ctx.beginPath();
-        ctx.arc(0, 0, ring.radius, 0, Math.PI * 2);
+        ctx.ellipse(rb.x, rb.y, rb.r * (0.7 + p * 0.8), rb.r * (1 + p * 0.9), 0, 0, Math.PI * 2);
         ctx.stroke();
-        ctx.strokeStyle = "#fef08a";
-        ctx.lineWidth = 1.6;
-        ctx.setLineDash([7, 6]);
-        ctx.beginPath();
-        ctx.arc(0, 0, Math.max(8, ring.radius - 6), 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.fillStyle = "#e0f2fe";
-        ctx.font = "bold 11px Arial";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText("⚡+VX", 0, 0);
         ctx.restore();
       }
 
@@ -13504,8 +13954,8 @@
         if (obj.type === "bouncer") {
           drawDiveMapBouncer(obj);
         } else if (obj.type === "rocket") {
-          const rBob = Math.sin(worldTime * 0.22 + obj.x * 0.05) * 2.5;
-          drawDiveRocketRig(obj.x + obj.w * 0.5, obj.y + obj.h * 0.5 + rBob, -0.35, 1.05, false);
+          const rBob = Math.sin(worldTime * 0.22 + obj.x * 0.05) * 1.6;
+          drawDiveRocketRig(obj.x + obj.w * 0.5, obj.y + obj.h * 0.5 + rBob, -0.35, 1.05, false, true);
         } else if (obj.type === "treasure") {
           drawDiveTreasureRig(obj.x, obj.y, obj.w, obj.h, 0);
         } else if (obj.type === "trap") {
@@ -13517,6 +13967,53 @@
       for (const chest of diveOpenedChests) {
         const openProgress = Math.min(1, 1 - chest.timer / Math.max(1, chest.maxTimer));
         drawDiveTreasureRig(chest.x, chest.y, chest.w, chest.h, openProgress);
+      }
+
+      // 5. Vòng khói tròn hoạt hình từ miệng pháo & tên lửa
+      for (const sr of diveSmokeRings) {
+        const alpha = Math.max(0, sr.life / Math.max(1, sr.maxLife)) * 0.72;
+        ctx.save();
+        ctx.translate(sr.x, sr.y);
+        ctx.rotate(sr.angle || 0);
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = "#f1f5f9";
+        ctx.lineWidth = Math.max(1.5, 6 * (sr.life / Math.max(1, sr.maxLife)));
+        ctx.beginPath();
+        ctx.ellipse(0, 0, sr.r * 0.42, sr.r, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 6. Mảnh bẫy vỡ xoay tròn & đồng xu văng vòng cung từ rương
+      for (const d of diveDebris) {
+        const alpha = Math.max(0, Math.min(1, d.life / Math.max(1, d.maxLife * 0.45)));
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(d.x, d.y);
+        if (d.kind === "arcCoin") {
+          ctx.scale(Math.max(0.35, Math.abs(Math.cos(d.rot))), 1);
+          ctx.fillStyle = "#fde047";
+          ctx.strokeStyle = ink;
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.arc(0, 0, d.size, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          ctx.rotate(d.rot);
+          ctx.fillStyle = d.color;
+          ctx.strokeStyle = ink;
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(-d.size, -d.size * 0.5);
+          ctx.lineTo(d.size, -d.size * 0.2);
+          ctx.lineTo(d.size * 0.4, d.size * 0.8);
+          ctx.lineTo(-d.size * 0.6, d.size * 0.5);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.restore();
       }
     }
 
@@ -21745,7 +22242,7 @@
     }
 
     function drawBird() {
-      if (selectedMode === "diveBounce" && state === "playing" && divePhase === "aiming") {
+      if (selectedMode === "diveBounce" && (state === "ready" || state === "playing") && (divePhase === "aiming" || divePhase === "charging")) {
         return;
       }
       drawBirdRibbonTrail();
@@ -21910,7 +22407,16 @@
           ctx.restore();
         }
         if (diveRocketTimer > 0) {
-          drawDiveRocketRig(bird.x - 14, bird.y + 4, bird.rotation * 0.35, 0.92, true);
+          drawDiveRocketRig(bird.x - 14, bird.y + 4, bird.rotation * 0.35, 0.92, true, false);
+          // Vòng nón nén gió phía mũi tên lửa
+          ctx.save();
+          ctx.globalCompositeOperation = "lighter";
+          ctx.strokeStyle = "rgba(254, 240, 138, 0.72)";
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.arc(bird.x + 12, bird.y, bird.radius + 9, -Math.PI * 0.38, Math.PI * 0.38);
+          ctx.stroke();
+          ctx.restore();
         } else if (diveVx >= 14.5) {
           drawGlowSprite("#38bdf8", bird.x - 10, bird.y, bird.radius + 16, 0.34);
           ctx.save();
@@ -21968,7 +22474,19 @@
         ctx.save();
         ctx.globalAlpha = 0.48;
       }
-      drawBirdAt(bird.x, bird.y, bScale, bird.rotation, equippedSkin);
+      if (state === "playing" && selectedMode === "diveBounce" && divePhase === "flying" && diveLaunchAnimTimer > 0) {
+        const t = Math.max(0, Math.min(1, diveLaunchAnimTimer / 28));
+        const velAng = Math.atan2(bird.velocity, Math.max(4, diveVx));
+        ctx.save();
+        ctx.translate(bird.x, bird.y);
+        ctx.rotate(velAng);
+        ctx.scale(1 + t * 0.34, 1 - t * 0.22);
+        ctx.rotate(-velAng);
+        drawBirdAt(0, 0, bScale, bird.rotation + t * Math.PI * 3.5, equippedSkin);
+        ctx.restore();
+      } else {
+        drawBirdAt(bird.x, bird.y, bScale, bird.rotation, equippedSkin);
+      }
       if (state === "playing" && selectedMode === "roguelike" && roguePhaseTimer > 0) {
         ctx.restore();
 

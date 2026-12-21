@@ -105,10 +105,15 @@ function createDiveSandbox(innerWidth = 844, innerHeight = 390, initialStorage =
       drawHUD,
       handlePointer,
       launchDiveBounce,
+      startDiveCannonCharge,
+      getDiveCannonMuzzle,
+      DIVE_CANNON_THEMES,
+      DIVE_CHARGE_FRAMES,
       triggerDiveSlam,
       spawnDiveCluster,
       seedInitialDiveWorld,
       updateDiveBounce,
+      drawBird,
       isMobileDevice,
       needsDiveLandscapeRotate,
       tryLockDiveLandscape,
@@ -147,13 +152,15 @@ function createDiveSandbox(innerWidth = 844, innerHeight = 390, initialStorage =
         if ("wallet" in opts) wallet = opts.wallet;
         if ("devMode" in opts) devMode = opts.devMode;
         if ("state" in opts) state = opts.state;
+        if ("hitStopTimer" in opts) hitStopTimer = opts.hitStopTimer;
       },
       getState: () => ({
         W, H, groundY, state, selectedMode, selectedLevel, selectedMap,
-        score, bestScore, wallet, bird: { ...bird }, pipes,
+        score, bestScore, wallet, bird: { ...bird }, pipes, hitStopTimer,
         divePhase, diveVx, diveDistance, diveCamY, diveCamZoom, diveCamLeadX, divePortraitOverride,
         diveRocketTimer, diveUpgradeModalOpen, diveCannonRecoil, diveCannonAngle, diveCannonWorldX,
-        diveBestFlagPassed, diveRunStartBest, diveOpenedChests, diveAimPhase,
+        diveChargeTimer, diveLaunchAnimTimer, diveBlastFlashTimer, diveCannonHopY,
+        diveBestFlagPassed, diveRunStartBest, diveOpenedChests, diveDebris, diveSmokeRings, diveRingBursts, diveAimPhase,
         diveUpgrades: { ...diveUpgrades },
         bounceObjects, bounceRings, bounceCoins,
         bounceCombo, diveBestCombo, diveSlamActive, diveCooldown, padsCleared, devMode
@@ -491,5 +498,80 @@ test("test_divebounce_all_9_maps_rigs_hud_and_radar", () => {
     assert.ok(texts.some(t => t.endsWith("m")), `${mapId}: Minimalist HUD must render distance in meters`);
     assert.ok(texts.some(t => t.includes("KỶ LỤC MỚI")), `${mapId}: Crossing bestScore must show KỶ LỤC MỚI`);
     assert.ok(!texts.some(t => t.includes("RADAR ĐẤT:")), `${mapId}: Bulky RADAR ĐẤT text bar must be gone`);
+  }
+});
+
+test("test_divebounce_playful_cannon_charge_bird_in_barrel_and_object_juice", () => {
+  const { api } = createDiveSandbox(844, 390);
+  const gameJs = fs.readFileSync(path.join(ROOT_DIR, "game.js"), "utf8");
+  const swJs = fs.readFileSync(path.join(ROOT_DIR, "sw.js"), "utf8");
+  assert.ok(swJs.includes('CACHE_NAME = "flappy-bird-pwa-v5"'), "sw.js must bump CACHE_NAME to v5");
+  assert.ok(!gameJs.includes('fillText("⚡+VX"'), "Sky boost ring must replace debug text ⚡+VX with vector chevrons");
+
+  // 1. All 9 maps have distinct playful cannon themes
+  for (const mapId of api.mapOrder) {
+    assert.ok(api.DIVE_CANNON_THEMES[mapId], `DIVE_CANNON_THEMES missing ${mapId}`);
+  }
+
+  // 2. Standalone drawBird() is hidden in ready, aiming, AND charging so bird never floats outside cannon
+  api.setMode("diveBounce", "normal", "default");
+  api.startGame(false);
+  const drawBirdStart = gameJs.indexOf("function drawBird()");
+  const drawBirdHead = gameJs.slice(drawBirdStart, drawBirdStart + 260);
+  assert.ok(
+    drawBirdHead.includes('state === "ready"') && drawBirdHead.includes('divePhase === "charging"'),
+    "drawBird must hide standalone bird in ready, aiming, and charging phases"
+  );
+
+  // 3. Tapping cannon triggers 0.12s charging phase, ignores double-tap, then blasts automatically into flying
+  api.startGame(true);
+  assert.equal(api.getState().divePhase, "aiming");
+  api.triggerDiveSlam();
+  let st = api.getState();
+  assert.equal(st.divePhase, "charging", "First tap must enter 0.12s charging anticipation phase");
+  assert.equal(st.diveChargeTimer, api.DIVE_CHARGE_FRAMES, "diveChargeTimer must start at DIVE_CHARGE_FRAMES (~7.2)");
+  api.triggerDiveSlam();
+  assert.equal(api.getState().divePhase, "charging", "Duplicate tap during charging must stay locked");
+
+  for (let i = 0; i < 8; i++) api.update(1);
+  st = api.getState();
+  assert.equal(st.divePhase, "flying", "Cannon must blast into flying after 0.12s charging completes");
+  assert.ok(st.diveLaunchAnimTimer > 0, "Launch must trigger bird stretch/tumble animation");
+  assert.ok(st.diveBlastFlashTimer > 0, "Launch must trigger jagged cartoon muzzle blast cone");
+  assert.ok(st.diveSmokeRings.length >= 1, "Launch must puff a cartoon smoke ring from muzzle");
+
+  // 4. Treasure chest spawns bouncing arc coins; supersonic trap shatter triggers hit-stop & spinning shards
+  st.bounceObjects.length = 0;
+  st.bounceObjects.push({ x: st.bird.x - 24, y: st.groundY - 30, w: 48, h: 30, type: "treasure", compress: 0, broken: false, scored: false });
+  api.setDiveState({ diveRocketTimer: 0, diveDebris: undefined, hitStopTimer: 0 });
+  api.setBird({ y: st.groundY - 28, velocity: 4.0 });
+  api.updateDiveBounce(1, { gravity: 0.28 }, 8.0);
+  st = api.getState();
+  assert.ok(st.diveDebris.some(d => d.kind === "arcCoin"), "Treasure chest must spawn arcCoin debris fountain");
+
+  st.bounceObjects.length = 0;
+  st.bounceObjects.push({ x: st.bird.x - 24, y: st.groundY - 28, w: 48, h: 28, type: "trap", compress: 0, broken: false, scored: false });
+  api.setDiveState({ diveRocketTimer: 30, diveVx: 17.0, hitStopTimer: 0 });
+  api.setBird({ y: st.groundY - 26, velocity: 2.0 });
+  api.updateDiveBounce(1, { gravity: 0.28 }, 17.0);
+  st = api.getState();
+  assert.equal(st.hitStopTimer, 2, "Shattering a trap must trigger 2-frame hit-stop");
+  assert.ok(st.diveDebris.some(d => d.kind === "trapShard"), "Shattering a trap must spawn spinning trapShard debris");
+
+  // 5. Render ready, aiming, charging, and flying across all 9 maps cleanly without ⚡+VX
+  for (const mapId of api.mapOrder) {
+    api.setMode("diveBounce", "normal", mapId);
+    api.startGame(false);
+    api.draw();
+    api.startGame(true);
+    api.draw();
+    api.triggerDiveSlam();
+    api.draw();
+    api.clearDrawnTexts();
+    api.launchDiveBounce(0.85);
+    st = api.getState();
+    st.bounceRings.push({ x: st.bird.x + 160, y: st.groundY - 180, radius: 26, collected: false, phase: 0 });
+    api.draw();
+    assert.ok(!api.getDrawnTexts().some(t => t.includes("⚡+VX")), `${mapId}: Must not draw debug text ⚡+VX`);
   }
 });

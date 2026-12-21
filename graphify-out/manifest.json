@@ -1,8 +1,8 @@
 {
   "game.js": {
-    "mtime": 1797835312.0319614,
-    "seen": 1797835378.7379284,
-    "ast_hash": "2d4b0352bae076650a62a0fe02b83050",
+    "mtime": 1797836552.153468,
+    "seen": 1797836599.2303202,
+    "ast_hash": "39059529822acca76cf81c1473e03715",
     "semantic_hash": ""
   },
   "styles.css": {
@@ -60,9 +60,9 @@
     "semantic_hash": ""
   },
   "sw.js": {
-    "mtime": 1797835312.0743794,
-    "seen": 1797835378.7379787,
-    "ast_hash": "5896d55958c361a599628a3fa63d8385",
+    "mtime": 1797836562.6465874,
+    "seen": 1797836599.230342,
+    "ast_hash": "0f4fd56728fa1425e6fcf715e6564c83",
     "semantic_hash": ""
   },
   "tests/pwa.test.js": {
@@ -102,9 +102,9 @@
     "semantic_hash": ""
   },
   "tests/maps.test.js": {
-    "mtime": 1797835312.1146612,
-    "seen": 1797835378.7380037,
-    "ast_hash": "2ab04e28a0067efe2e6168e066931694",
+    "mtime": 1797836574.528687,
+    "seen": 1797836599.2303524,
+    "ast_hash": "8306d2eefdf912423b39a4fbe45e0dfd",
     "semantic_hash": ""
   },
   "tests/features.test.js": {
@@ -114,9 +114,9 @@
     "semantic_hash": ""
   },
   "tests/divebounce.test.js": {
-    "mtime": 1797392918.3620756,
-    "seen": 1797392938.3051417,
-    "ast_hash": "c13b962f53bd2fe4425f91095fd8c4f2",
+    "mtime": 1797836562.674809,
+    "seen": 1797836599.2303464,
+    "ast_hash": "417d1e4878c344fca5602e8e59ac22da",
     "semantic_hash": ""
   },
   "tests/dualforms.test.js": {
@@ -183,6 +183,12 @@
     "mtime": 1797834240.6633673,
     "seen": 1797834434.895242,
     "ast_hash": "770b02fb9fb32e27593a2deddecc140e",
+    "semantic_hash": ""
+  },
+  "docs/superpowers/specs/2026-12-21-divebounce-cannon-objects-design.md": {
+    "mtime": 1797836406.5794675,
+    "seen": 1797836599.2303743,
+    "ast_hash": "6b3eec19410509ab30d0f09cbb9eeccd",
     "semantic_hash": ""
   }
 }

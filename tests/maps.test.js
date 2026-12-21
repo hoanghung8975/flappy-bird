@@ -273,7 +273,8 @@ test("test_hybrid_backdrops_organic_ground_and_sculpted_pipes", () => {
 test("test_painterly_lighting_grain_and_9slice_sprite_architecture", () => {
   const gameJs = fs.readFileSync(path.join(ROOT_DIR, "game.js"), "utf8");
   const swJs = fs.readFileSync(path.join(ROOT_DIR, "sw.js"), "utf8");
-  assert.ok(swJs.includes('CACHE_NAME = "flappy-bird-pwa-v4"'), "sw.js must bump CACHE_NAME to v4");
+  const swCacheMatch = swJs.match(/CACHE_NAME\s*=\s*"flappy-bird-pwa-v(\d+)"/);
+  assert.ok(swCacheMatch && Number(swCacheMatch[1]) >= 4, "sw.js CACHE_NAME must be v4 or newer");
 
   const pipeFnStart = gameJs.indexOf("function drawPipe(");
   const pipeFnEnd = gameJs.indexOf("function drawSuckedObjects(", pipeFnStart);

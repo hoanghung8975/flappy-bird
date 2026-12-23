@@ -626,4 +626,87 @@ test("test_all_44_skins_have_explicit_hit_impacts_and_sculpted_weapons", () => {
   }
 });
 
+const ALL_16_PROPS = [
+  "crown", "scythe", "sword", "clockHand", "trident", "butterfly",
+  "horn", "featherPlume", "visorShard", "dragonPearl", "haloRing",
+  "oniMask", "kitsuneBell", "ankhCharm", "shuriken", "musicNote"
+];
+
+test("test_all_16_death_props_render_sculpted_no_rect_boxes", () => {
+  const api = createSkinsSandbox();
+  for (const subKind of ALL_16_PROPS) {
+    api.clearLists();
+    api.pushParticle({ x: 160, y: 240, vx: 0, vy: 0, life: 30, maxLife: 40, color: "#fde047", kind: "prop", subKind, rot: 0.25, size: 1 });
+    api.resetMetrics();
+    assert.doesNotThrow(() => api.drawParticles());
+    const m = api.getMetrics();
+    assert.ok(m.pathOps >= 3, `Death prop '${subKind}' must draw sculpted geometry (pathOps=${m.pathOps})`);
+    assert.equal(m.fillRectOps, 0, `Death prop '${subKind}' must have zero fillRectOps (got ${m.fillRectOps})`);
+    assert.equal(m.strokeRectOps, 0, `Death prop '${subKind}' must have zero strokeRectOps (got ${m.strokeRectOps})`);
+    assert.equal(m.saveCount, m.restoreCount, `Death prop '${subKind}' must balance save/restore`);
+    assert.equal(m.shadowBlurSets.length, 0);
+  }
+});
+
+test("test_death_effects_all_44_skins_and_phantom_rule", () => {
+  const api = createSkinsSandbox();
+  const dualForms = {
+    immortalPhoenix: ["solar", "azure"],
+    symbioteWeaver: ["spider", "venom"],
+    bladeSovereign: ["divine", "abyssal"],
+    pixelOverlord: ["8bit", "16bit", "neon", "glitch"],
+    cyberPrime: ["prime", "nemesis"],
+    kitsuneSpirit: ["celestial", "crimson"],
+    celestialFallen: ["angel", "demon"],
+    twinDragon: ["jade", "obsidian"],
+    shinobiShogun: ["shinobi", "oni"],
+    anubisHorus: ["horus", "anubis"]
+  };
+  const mustHaveProp = new Set(["cyberPrime", "kitsuneSpirit", "celestialFallen", "twinDragon", "shinobiShogun", "anubisHorus"]);
+
+  for (const id of Object.keys(api.skins)) {
+    const forms = dualForms[id] || [undefined];
+    for (const form of forms) {
+      for (const cause of ["impact", "bossLaser", "bossBullet"]) {
+        api.setState({
+          state: "playing", selectedMode: cause === "impact" ? "classic" : "bossRaid",
+          equippedSkin: id, form, phoenixForm: id === "immortalPhoenix" ? form : "solar"
+        });
+        api.clearLists();
+        api.spawnSkinDeathEffect(id, cause);
+        const pts = api.getState().particles;
+        assert.ok(pts.length >= 6, `spawnSkinDeathEffect('${id}:${form}', '${cause}') must emit >= 6 particles (got ${pts.length})`);
+        if (id === "phantom" && cause === "impact") {
+          const whiteShock = pts.some(p => p.kind === "shockwave" && (p.color || "").toLowerCase() === "#ffffff");
+          assert.equal(whiteShock, false, "phantom impact death must never emit a #ffffff shockwave");
+        }
+        if (cause === "bossLaser") {
+          assert.ok(pts.some(p => p.kind === "vaporStreak"), `bossLaser death for '${id}:${form}' must include vaporStreak`);
+        }
+        if (mustHaveProp.has(id)) {
+          assert.ok(pts.some(p => p.kind === "prop" && ALL_16_PROPS.includes(p.subKind)),
+            `Dual-form skin '${id}:${form}' death ('${cause}') must spawn a sculpted prop from ALL_16_PROPS`);
+        }
+      }
+    }
+  }
+});
+
+test("test_glitchClone_uses_skin_silhouette_not_plain_ellipse", () => {
+  for (const allowOffscreenCanvas of [false, true]) {
+    const api = createSkinsSandbox({ allowOffscreenCanvas });
+    for (const skinId of ["cyberpunk", "quantumGlitch"]) {
+      api.clearLists();
+      api.pushParticle({ x: 140, y: 220, vx: 0, vy: 0, life: 15, maxLife: 20, color: "#06b6d4", kind: "glitchClone", skinId, formKey: "default" });
+      api.resetMetrics();
+      assert.doesNotThrow(() => api.drawParticles());
+      const m = api.getMetrics();
+      assert.equal(m.fillRectOps, 0, `glitchClone('${skinId}', offscreen=${allowOffscreenCanvas}) must have zero fillRectOps`);
+      assert.equal(m.saveCount, m.restoreCount, `glitchClone('${skinId}') must balance save/restore`);
+      assert.ok(m.pathOps + m.drawImageCalls >= 2, `glitchClone('${skinId}', offscreen=${allowOffscreenCanvas}) must draw silhouette or sprite`);
+    }
+  }
+});
+
+
 

@@ -16024,6 +16024,7 @@
       if (skinId === "classic") {
         emitDeathBurst(bx, by, 14, { kind: "feather", colors: ["#fff36b", "#ffffff"], gravity: 0.05, size: 4 }, cause, meta);
         emitDeathBurst(bx, by, 6, { kind: "spark", color: "#fde047", size: 3.5 }, cause, meta);
+        emitDeathBurst(bx, by, 1, { kind: "prop", subKind: "featherPlume", color: "#fde047" }, cause, meta);
       } else if (skinId === "ocean") {
         emitDeathBurst(bx, by, 16, { kind: "bubble", colors: ["#38bdf8", "#e0f2fe"], size: 3.5 }, cause, meta);
         emitDeathBurst(bx, by, 8, { kind: "spark", color: "#7dd3fc", size: 3 }, cause, meta);
@@ -16059,8 +16060,9 @@
         particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 22, maxLife: 22, color: "#a855f7", kind: "shockwave", size: 12 });
       } else if (skinId === "cyberpunk") {
         emitDeathBurst(bx, by, 18, { kind: "pixel", colors: ["#00f5d4", "#ff2a85"], size: 3.5 }, cause, meta);
-        particles.push({ x: bx - 12, y: by, vx: -2.5 + (cause === "bossLaser" ? -4.8 : 0), vy: 0, life: 20, maxLife: 20, color: "#00f5d4", kind: "glitchClone" });
-        particles.push({ x: bx + 12, y: by, vx: 2.5 + (cause === "bossLaser" ? -4.8 : 0), vy: 0, life: 20, maxLife: 20, color: "#ff2a85", kind: "glitchClone" });
+        particles.push({ x: bx - 12, y: by, vx: -2.5 + (cause === "bossLaser" ? -4.8 : 0), vy: 0, life: 20, maxLife: 20, color: "#00f5d4", kind: "glitchClone", skinId, formKey: getSkinFormKey(skinId) });
+        particles.push({ x: bx + 12, y: by, vx: 2.5 + (cause === "bossLaser" ? -4.8 : 0), vy: 0, life: 20, maxLife: 20, color: "#ff2a85", kind: "glitchClone", skinId, formKey: getSkinFormKey(skinId) });
+        emitDeathBurst(bx, by, 1, { kind: "prop", subKind: "visorShard", color: "#00f5d4" }, cause, meta);
       } else if (skinId === "magma") {
         emitDeathBurst(bx, by, 12, { kind: "debris", color: "#292524", gravity: 0.16, size: 4.5 }, cause, meta);
         emitDeathBurst(bx, by, 12, { kind: "lava", colors: ["#ff5400", "#ffb703"], size: 3.5 }, cause, meta);
@@ -16076,6 +16078,7 @@
       else if (skinId === "shadowDragon") {
         emitDeathBurst(bx, by, 16, { kind: "wisp", colors: ["#7e22ce", "#ec4899"], size: 3.5 }, cause, meta);
         emitDeathBurst(bx, by, 6, { kind: "ember", color: "#c084fc", size: 3 }, cause, meta);
+        emitDeathBurst(bx, by, 1, { kind: "prop", subKind: "horn", color: "#a855f7" }, cause, meta);
         particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 22, maxLife: 22, color: "#a855f7", kind: "shockwave", size: 14 });
       } else if (skinId === "thunderGod") {
         emitDeathBurst(bx, by, 6, { kind: "bolt", colors: ["#38bdf8", "#fef08a"], size: 14 }, cause, meta);
@@ -16084,6 +16087,7 @@
       } else if (skinId === "nebulaPhoenix") {
         emitDeathBurst(bx, by, 9, { kind: "royal", colors: ["#2dd4bf", "#f43f5e", "#a855f7", "#fde047"], size: 3.8 }, cause, meta);
         emitDeathBurst(bx, by, 9, { kind: "star", colors: ["#2dd4bf", "#f43f5e", "#a855f7", "#fde047"], size: 3.5 }, cause, meta);
+        emitDeathBurst(bx, by, 1, { kind: "prop", subKind: "featherPlume", color: "#2dd4bf" }, cause, meta);
       } else if (skinId === "bloodMoon") {
         emitDeathBurst(bx, by, 18, { kind: "leaf", colors: ["#fb7185", "#be123c"], size: 3.5 }, cause, meta);
         particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 18, maxLife: 18, color: "#ef4444", kind: "slash", size: 28 });
@@ -16091,6 +16095,7 @@
         emitDeathBurst(bx, by, 12, { kind: "debris", colors: ["#94a3b8", "#334155"], gravity: 0.18, size: 4.5 }, cause, meta);
         emitDeathBurst(bx, by, 5, { kind: "bolt", colors: ["#38bdf8", "#f97316"], size: 10 }, cause, meta);
         emitDeathBurst(bx, by, 5, { kind: "spark", colors: ["#38bdf8", "#f97316"], size: 3 }, cause, meta);
+        emitDeathBurst(bx, by, 1, { kind: "prop", subKind: "visorShard", color: "#f97316" }, cause, meta);
       }
       // Nhóm Tối Thượng
       else if (skinId === "cosmicSovereign") {
@@ -16108,20 +16113,23 @@
         emitDeathBurst(bx, by, 16, { kind: "star", colors: ["#f97316", "#a855f7"], size: 3.5 }, cause, meta);
       } else if (skinId === "celestialDragon") {
         emitDeathBurst(bx, by, 14, { kind: "royal", colors: ["#34d399", "#fde047"], size: 3.8 }, cause, meta);
+        emitDeathBurst(bx, by, 1, { kind: "prop", subKind: "dragonPearl", color: "#10b981" }, cause, meta);
         particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 20, maxLife: 20, color: "#34d399", kind: "shockwave", size: 10 });
         particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 25, maxLife: 25, color: "#fde047", kind: "shockwave", size: 16 });
       } else if (skinId === "archangelSeraph") {
         emitDeathBurst(bx, by, 20, { kind: "feather", colors: ["#ffffff", "#fef08a"], gravity: 0.04, size: 4 }, cause, meta);
+        emitDeathBurst(bx, by, 1, { kind: "prop", subKind: "haloRing", color: "#fde047" }, cause, meta);
         particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 22, maxLife: 22, color: "#fef08a", kind: "shockwave", size: 12 });
       } else if (skinId === "abyssalOverlord") {
         emitDeathBurst(bx, by, 14, { kind: "ember", colors: ["#ef4444", "#f97316"], size: 3 }, cause, meta);
         emitDeathBurst(bx, by, 8, { kind: "debris", colors: ["#1c1917", "#dc2626"], gravity: 0.14, size: 4 }, cause, meta);
+        emitDeathBurst(bx, by, 1, { kind: "prop", subKind: "horn", color: "#dc2626" }, cause, meta);
         particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 20, maxLife: 20, color: "#ef4444", kind: "shockwave", size: 10 });
         particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 25, maxLife: 25, color: "#f97316", kind: "shockwave", size: 16 });
       } else if (skinId === "quantumGlitch") {
         emitDeathBurst(bx, by, 18, { kind: "pixel", colors: ["#22d3ee", "#e879f9"], size: 3.5 }, cause, meta);
-        particles.push({ x: bx - 14, y: by, vx: -3.0 + (cause === "bossLaser" ? -4.8 : 0), vy: 0, life: 22, maxLife: 22, color: "#22d3ee", kind: "glitchClone" });
-        particles.push({ x: bx + 14, y: by, vx: 3.0 + (cause === "bossLaser" ? -4.8 : 0), vy: 0, life: 22, maxLife: 22, color: "#e879f9", kind: "glitchClone" });
+        particles.push({ x: bx - 14, y: by, vx: -3.0 + (cause === "bossLaser" ? -4.8 : 0), vy: 0, life: 22, maxLife: 22, color: "#22d3ee", kind: "glitchClone", skinId, formKey: getSkinFormKey(skinId) });
+        particles.push({ x: bx + 14, y: by, vx: 3.0 + (cause === "bossLaser" ? -4.8 : 0), vy: 0, life: 22, maxLife: 22, color: "#e879f9", kind: "glitchClone", skinId, formKey: getSkinFormKey(skinId) });
       } else if (skinId === "oceanEmperor") {
         emitDeathBurst(bx, by, 16, { kind: "bubble", colors: ["#0284c7", "#38bdf8"], size: 3.5 }, cause, meta);
         emitDeathBurst(bx, by, 1, { kind: "prop", subKind: "trident" }, cause, meta);
@@ -16133,9 +16141,11 @@
       } else if (skinId === "cyberSamurai") {
         particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 18, maxLife: 18, color: "#dc2626", kind: "slash", size: 32 });
         emitDeathBurst(bx, by, 18, { kind: "leaf", colors: ["#f472b6", "#ffffff"], size: 3.5 }, cause, meta);
+        emitDeathBurst(bx, by, 1, { kind: "prop", subKind: "shuriken", color: "#f472b6" }, cause, meta);
       } else if (skinId === "pharaohRa") {
         emitDeathBurst(bx, by, 10, { kind: "royal", colors: ["#fde047", "#b45309"], size: 3.8 }, cause, meta);
         emitDeathBurst(bx, by, 10, { kind: "spark", colors: ["#fde047", "#b45309"], size: 3 }, cause, meta);
+        emitDeathBurst(bx, by, 1, { kind: "prop", subKind: "ankhCharm", color: "#fde047" }, cause, meta);
         particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 22, maxLife: 22, color: "#f59e0b", kind: "shockwave", size: 12 });
       } else if (skinId === "sylvanQueen") {
         emitDeathBurst(bx, by, 16, { kind: "star", colors: ["#6ee7b7", "#f472b6"], size: 3.5 }, cause, meta);
@@ -16172,12 +16182,15 @@
         particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 22, maxLife: 22, color: "#38bdf8", subColor: "#ffffff", kind: "bladeCross", size: 26 });
         emitDeathBurst(bx, by, 12, { kind: "debris", colors: ["#ffffff", "#3b82f6", "#ef4444"], gravity: 0.16, size: 4.5 }, cause, meta);
         emitDeathBurst(bx, by, 10, { kind: "pixel", color: "#38bdf8", size: 3.5 }, cause, meta);
+        emitDeathBurst(bx, by, 1, { kind: "prop", subKind: "visorShard", color: "#38bdf8" }, cause, meta);
       } else if (skinId === "sacredQilin") {
         emitDeathBurst(bx, by, 16, { kind: "wisp", colors: ["#ffffff", "#fde047"], size: 3.5 }, cause, meta);
         emitDeathBurst(bx, by, 12, { kind: "royal", colors: ["#ef4444", "#3b82f6", "#10b981", "#f59e0b", "#ffffff"], size: 3.8 }, cause, meta);
+        emitDeathBurst(bx, by, 1, { kind: "prop", subKind: "dragonPearl", color: "#fde047" }, cause, meta);
       } else if (skinId === "celestialMaestro") {
         particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 20, maxLife: 20, color: "#fde047", kind: "shockwave", size: 10 });
         particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 25, maxLife: 25, color: "#c084fc", kind: "shockwave", size: 16 });
+        emitDeathBurst(bx, by, 1, { kind: "prop", subKind: "musicNote", color: "#fde047" }, cause, meta);
         const notes = ["♪", "♫", "𝄞", "♩"];
         for (let i = 0; i < 8; i++) {
           const ang = Math.random() * Math.PI * 2;
@@ -16188,6 +16201,7 @@
       // Nhóm Độc Tôn & Thành Tựu 2 Dạng
       else if (skinId === "immortalPhoenix") {
         const isAzure = (typeof phoenixForm !== "undefined" && phoenixForm === "azure") || (skinForms && skinForms.immortalPhoenix === "azure");
+        emitDeathBurst(bx, by, 1, { kind: "prop", subKind: "featherPlume", color: isAzure ? "#38bdf8" : "#f97316" }, cause, meta);
         if (isAzure) {
           particles.push({ x: bx, y: by, vx: -1.5 + (cause === "bossLaser" ? -4.8 : 0), vy: 0, life: 28, maxLife: 28, color: "#38bdf8", subColor: "#ffffff", kind: "phoenixWingBurst", size: 1.45 });
           emitDeathBurst(bx, by, 16, { kind: "snowflake", colors: ["#ffffff", "#7dd3fc"], size: 4.5 }, cause, meta);
@@ -16280,35 +16294,41 @@
         particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 32, maxLife: 32, color: sCol, kind: "shockwave", size: 32 });
         emitDeathBurst(bx, by, 18, { kind: "debris", colors: ["#cbd5e1", "#475569", sCol], gravity: 0.16, size: 4.5 }, cause, meta);
         emitDeathBurst(bx, by, 14, { kind: "bolt", color: pCol, size: 9 }, cause, meta);
+        emitDeathBurst(bx, by, 1, { kind: "prop", subKind: "visorShard", color: pCol }, cause, meta);
       } else if (skinId === "kitsuneSpirit") {
         const isCrim = skinForms && skinForms.kitsuneSpirit === "crimson";
         const pCol = isCrim ? "#ef4444" : "#38bdf8";
         const sCol = isCrim ? "#f97316" : "#fef08a";
         particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 24, maxLife: 24, color: pCol, kind: "shockwave", size: 22 });
         emitDeathBurst(bx, by, 16, { kind: "ember", colors: [pCol, sCol], size: 4 }, cause, meta);
+        emitDeathBurst(bx, by, 1, { kind: "prop", subKind: "kitsuneBell", color: pCol }, cause, meta);
       } else if (skinId === "celestialFallen") {
         const isDemon = skinForms && skinForms.celestialFallen === "demon";
         const pCol = isDemon ? "#dc2626" : "#fde047";
         particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 26, maxLife: 26, color: pCol, kind: "shockwave", size: 24 });
         emitDeathBurst(bx, by, 16, { kind: isDemon ? "ember" : "feather", colors: [pCol, "#ffffff"], size: 4.2 }, cause, meta);
+        emitDeathBurst(bx, by, 1, { kind: "prop", subKind: isDemon ? "horn" : "haloRing", color: pCol }, cause, meta);
       } else if (skinId === "twinDragon") {
         const isObs = skinForms && skinForms.twinDragon === "obsidian";
         const pCol = isObs ? "#a855f7" : "#10b981";
         const sCol = isObs ? "#f43f5e" : "#fde047";
         particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 26, maxLife: 26, color: pCol, kind: "shockwave", size: 24 });
         emitDeathBurst(bx, by, 14, { kind: "bolt", colors: [pCol, sCol], size: 8 }, cause, meta);
+        emitDeathBurst(bx, by, 1, { kind: "prop", subKind: "dragonPearl", color: pCol }, cause, meta);
       } else if (skinId === "shinobiShogun") {
         const isOni = skinForms && skinForms.shinobiShogun === "oni";
         const pCol = isOni ? "#ef4444" : "#38bdf8";
         const sCol = isOni ? "#fbbf24" : "#e2e8f0";
         particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 24, maxLife: 24, color: pCol, kind: "shockwave", size: 22 });
         emitDeathBurst(bx, by, 14, { kind: "slash", colors: [pCol, sCol], size: 7 }, cause, meta);
+        emitDeathBurst(bx, by, 1, { kind: "prop", subKind: isOni ? "oniMask" : "shuriken", color: pCol }, cause, meta);
       } else if (skinId === "anubisHorus") {
         const isAnubis = skinForms && skinForms.anubisHorus === "anubis";
         const pCol = isAnubis ? "#8b5cf6" : "#fbbf24";
         const sCol = isAnubis ? "#2dd4bf" : "#ffffff";
         particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 26, maxLife: 26, color: pCol, kind: "shockwave", size: 24 });
         emitDeathBurst(bx, by, 16, { kind: "royal", colors: [pCol, sCol], size: 4.2 }, cause, meta);
+        emitDeathBurst(bx, by, 1, { kind: "prop", subKind: isAnubis ? "ankhCharm" : "featherPlume", color: pCol }, cause, meta);
       } else {
         emitDeathBurst(bx, by, 16, { kind: "spark", colors: ["#fff36b", "#ffffff"], size: 3.5 }, cause, meta);
       }
@@ -23680,62 +23700,163 @@
           ctx.lineTo(particle.x + len, particle.y);
           ctx.stroke();
         } else if (particle.kind === "glitchClone") {
-          ctx.fillStyle = particle.color;
-          ctx.globalAlpha = alpha * 0.55;
-          const jx = (Math.random() - 0.5) * 4;
-          const jy = (Math.random() - 0.5) * 4;
-          ctx.beginPath();
-          ctx.ellipse(particle.x + jx, particle.y + jy, 18, 14, 0, 0, Math.PI * 2);
-          ctx.fill();
+          const sid = particle.skinId || equippedSkin;
+          const fk = particle.formKey || getSkinFormKey(sid);
+          const jx = Math.sin(worldTime * 0.9 + (particle.life || 0) * 0.8) * 3.0;
+          const jy = Math.cos(worldTime * 0.7 + (particle.life || 0) * 0.6) * 2.0;
+          const drawGhost = (ox, oy, col, op) => {
+            ctx.save();
+            ctx.translate(particle.x + ox, particle.y + oy);
+            ctx.globalAlpha = alpha * op;
+            const sp = getSkinAfterimageSprite(sid, fk, col);
+            if (sp) {
+              ctx.drawImage(sp, -48, -48);
+            } else {
+              ctx.fillStyle = col;
+              drawSkinSilhouetteShape(ctx, sid, fk);
+            }
+            ctx.restore();
+          };
+          drawGhost(jx - 3, jy, particle.color || "#06b6d4", 0.55);
+          drawGhost(-jx + 3, -jy, "#ec4899", 0.42);
+          // Tapered scanline tear streak (zero fillRect)
+          ctx.save();
+          ctx.globalAlpha = alpha * 0.8;
           ctx.fillStyle = "#ffffff";
-          ctx.fillRect(particle.x - 18 + jx, particle.y + jy - 2, 36, 1.5);
+          ctx.beginPath();
+          ctx.moveTo(particle.x - 19 + jx, particle.y + jy - 0.6);
+          ctx.quadraticCurveTo(particle.x + jx, particle.y + jy - 2.2, particle.x + 19 + jx, particle.y + jy - 0.5);
+          ctx.quadraticCurveTo(particle.x + jx, particle.y + jy + 1.2, particle.x - 19 + jx, particle.y + jy + 0.6);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
         } else if (particle.kind === "prop") {
           ctx.translate(particle.x, particle.y);
           ctx.rotate(particle.rot || 0);
+          const pc = particle.color || "#fde047";
           if (particle.subKind === "crown") {
-            ctx.fillStyle = "#fde047";
+            ctx.fillStyle = "#fde047"; ctx.strokeStyle = "#78350f"; ctx.lineWidth = 1.1;
             ctx.beginPath();
-            ctx.moveTo(-9, 5); ctx.lineTo(9, 5); ctx.lineTo(8, -4);
-            ctx.lineTo(4, -1); ctx.lineTo(0, -6); ctx.lineTo(-4, -1);
-            ctx.lineTo(-8, -4); ctx.closePath();
-            ctx.fill();
+            ctx.moveTo(-9, 5); ctx.quadraticCurveTo(0, 7, 9, 5); ctx.lineTo(8, -4);
+            ctx.quadraticCurveTo(5, 0, 4, -1); ctx.lineTo(0, -7); ctx.lineTo(-4, -1);
+            ctx.quadraticCurveTo(-5, 0, -8, -4); ctx.closePath();
+            ctx.fill(); ctx.stroke();
+            // Diamond ruby gem (zero fillRect)
             ctx.fillStyle = "#ef4444";
-            ctx.fillRect(-2, 0, 4, 3);
+            ctx.beginPath(); ctx.moveTo(0, -1.5); ctx.lineTo(2.4, 1.2); ctx.lineTo(0, 3.8); ctx.lineTo(-2.4, 1.2); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = "#fef9c3";
+            ctx.beginPath(); ctx.arc(0, -7.2, 1.5, 0, Math.PI * 2); ctx.fill();
           } else if (particle.subKind === "scythe") {
-            ctx.strokeStyle = "#475569";
-            ctx.lineWidth = 2;
-            ctx.beginPath(); ctx.moveTo(-6, 10); ctx.lineTo(6, -8); ctx.stroke();
-            ctx.fillStyle = "#0f172a";
+            ctx.strokeStyle = "#475569"; ctx.lineWidth = 2.2; ctx.lineCap = "round";
+            ctx.beginPath(); ctx.moveTo(-7, 11); ctx.quadraticCurveTo(-1, 1, 6, -8); ctx.stroke();
+            ctx.fillStyle = "#0f172a"; ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 1.2;
             ctx.beginPath();
-            ctx.moveTo(6, -8);
-            ctx.bezierCurveTo(14, -12, 14, -2, 4, -1);
-            ctx.closePath();
-            ctx.fill();
-            ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 1; ctx.stroke();
+            ctx.moveTo(6, -8); ctx.bezierCurveTo(16, -12, 15, -1, 4, -1); ctx.quadraticCurveTo(8, -5, 6, -8); ctx.closePath();
+            ctx.fill(); ctx.stroke();
           } else if (particle.subKind === "sword") {
-            ctx.fillStyle = "#f8fafc";
-            ctx.beginPath(); ctx.moveTo(0, -14); ctx.lineTo(2.5, 4); ctx.lineTo(-2.5, 4); ctx.closePath(); ctx.fill();
-            ctx.fillStyle = "#fbbf24";
-            ctx.fillRect(-6, 4, 12, 2.5);
-            ctx.fillRect(-1.5, 6.5, 3, 5);
+            ctx.fillStyle = "#f8fafc"; ctx.strokeStyle = "#475569"; ctx.lineWidth = 0.9;
+            ctx.beginPath(); ctx.moveTo(0, -14); ctx.quadraticCurveTo(3.2, -4, 2.2, 4); ctx.lineTo(-2.2, 4); ctx.quadraticCurveTo(-3.2, -4, 0, -14); ctx.closePath(); ctx.fill(); ctx.stroke();
+            // Curved crossguard + tapered grip + pommel (zero fillRect)
+            ctx.fillStyle = pc; ctx.strokeStyle = "#78350f"; ctx.lineWidth = 0.9;
+            ctx.beginPath(); ctx.moveTo(-6.5, 4.2); ctx.quadraticCurveTo(0, 2.2, 6.5, 4.2); ctx.quadraticCurveTo(0, 6.8, -6.5, 4.2); ctx.closePath(); ctx.fill(); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(-1.4, 5.5); ctx.lineTo(1.4, 5.5); ctx.lineTo(1.0, 10.5); ctx.lineTo(-1.0, 10.5); ctx.closePath(); ctx.fill();
+            ctx.beginPath(); ctx.arc(0, 11.4, 1.8, 0, Math.PI * 2); ctx.fill();
           } else if (particle.subKind === "clockHand") {
-            ctx.fillStyle = "#fbbf24";
-            ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(2, -12); ctx.lineTo(0, -15); ctx.lineTo(-2, -12); ctx.closePath(); ctx.fill();
-            ctx.fillStyle = "#b45309"; ctx.beginPath(); ctx.arc(0, 0, 2.5, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = "#fbbf24"; ctx.strokeStyle = "#78350f"; ctx.lineWidth = 1.0;
+            ctx.beginPath(); ctx.moveTo(0, 2); ctx.quadraticCurveTo(2.8, -7, 0, -15); ctx.quadraticCurveTo(-2.8, -7, 0, 2); ctx.closePath(); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = "#fef08a"; ctx.beginPath(); ctx.arc(0, 0, 3.0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = "#b45309"; ctx.beginPath(); ctx.arc(0, 0, 1.3, 0, Math.PI * 2); ctx.fill();
           } else if (particle.subKind === "trident") {
-            ctx.strokeStyle = "#fde047"; ctx.lineWidth = 2;
-            ctx.beginPath(); ctx.moveTo(0, 10); ctx.lineTo(0, -10); ctx.stroke();
-            ctx.beginPath(); ctx.moveTo(-6, -4); ctx.lineTo(-6, -11); ctx.stroke();
-            ctx.beginPath(); ctx.moveTo(6, -4); ctx.lineTo(6, -11); ctx.stroke();
-            ctx.beginPath(); ctx.moveTo(-6, -4); ctx.lineTo(6, -4); ctx.stroke();
+            ctx.strokeStyle = "#fde047"; ctx.lineWidth = 2.0; ctx.lineCap = "round";
+            ctx.beginPath(); ctx.moveTo(0, 11); ctx.lineTo(0, -11); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(-6.5, -10); ctx.quadraticCurveTo(-7, -3.5, 0, -3); ctx.quadraticCurveTo(7, -3.5, 6.5, -10); ctx.stroke();
+            ctx.fillStyle = "#fef08a";
+            ctx.beginPath(); ctx.moveTo(0, -14); ctx.lineTo(2.4, -8); ctx.lineTo(-2.4, -8); ctx.closePath(); ctx.fill();
           } else if (particle.subKind === "butterfly") {
-            ctx.fillStyle = particle.color || "#6ee7b7";
-            const flap = Math.sin((particle.life || 0) * 0.4);
+            const flap = Math.max(0.28, Math.abs(Math.sin((particle.life || 0) * 0.4)));
+            ctx.fillStyle = pc; ctx.strokeStyle = "#065f46"; ctx.lineWidth = 0.9;
+            for (const s of [-1, 1]) {
+              ctx.beginPath();
+              ctx.moveTo(0, -1); ctx.bezierCurveTo(s * 7 * flap, -7, s * 10 * flap, 0, s * 5 * flap, 2.5);
+              ctx.quadraticCurveTo(s * 3 * flap, 6, 0, 2.5); ctx.closePath(); ctx.fill(); ctx.stroke();
+            }
+            // Tapered body (zero fillRect)
+            ctx.fillStyle = "#064e3b";
+            ctx.beginPath(); ctx.ellipse(0, 0.5, 1.1, 4.4, 0, 0, Math.PI * 2); ctx.fill();
+          } else if (particle.subKind === "horn") {
+            ctx.fillStyle = "#1c1917"; ctx.strokeStyle = pc; ctx.lineWidth = 1.4;
             ctx.beginPath();
-            ctx.ellipse(-4 * flap, -2, Math.abs(5 * flap), 4, -0.3, 0, Math.PI * 2);
-            ctx.ellipse(4 * flap, -2, Math.abs(5 * flap), 4, 0.3, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = "#065f46"; ctx.fillRect(-0.8, -4, 1.6, 8);
+            ctx.moveTo(-5, 8); ctx.bezierCurveTo(-6, -2, -2, -10, 7, -12);
+            ctx.quadraticCurveTo(2, -4, 3, 8); ctx.closePath(); ctx.fill(); ctx.stroke();
+            ctx.strokeStyle = pc; ctx.lineWidth = 1.0;
+            ctx.beginPath(); ctx.moveTo(-2, 3); ctx.quadraticCurveTo(0, -4, 4, -8); ctx.stroke();
+          } else if (particle.subKind === "featherPlume") {
+            ctx.fillStyle = pc; ctx.strokeStyle = "#09090b"; ctx.lineWidth = 0.9;
+            ctx.beginPath();
+            ctx.moveTo(0, 10); ctx.bezierCurveTo(-6, 4, -5, -7, 1, -12);
+            ctx.bezierCurveTo(6, -6, 6, 4, 0, 10); ctx.closePath(); ctx.fill(); ctx.stroke();
+            ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.1;
+            ctx.beginPath(); ctx.moveTo(0, 9); ctx.quadraticCurveTo(0, -2, 0.8, -10); ctx.stroke();
+          } else if (particle.subKind === "visorShard") {
+            ctx.fillStyle = pc; ctx.strokeStyle = "#0f172a"; ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.moveTo(-10, -2); ctx.lineTo(-2, -6); ctx.lineTo(10, -1); ctx.lineTo(5, 5); ctx.lineTo(-7, 4); ctx.closePath();
+            ctx.fill(); ctx.stroke();
+            ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.2;
+            ctx.beginPath(); ctx.moveTo(-6, -2); ctx.lineTo(3, -3.5); ctx.stroke();
+          } else if (particle.subKind === "dragonPearl") {
+            ctx.fillStyle = pc; ctx.strokeStyle = "#fde047"; ctx.lineWidth = 1.4;
+            ctx.beginPath(); ctx.arc(0, 0, 6.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.2;
+            ctx.beginPath(); ctx.arc(0, 0, 3.6, -1.2, 1.3); ctx.stroke();
+            ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.arc(-2, -2, 1.6, 0, Math.PI * 2); ctx.fill();
+          } else if (particle.subKind === "haloRing") {
+            ctx.strokeStyle = "#78350f"; ctx.lineWidth = 3.8;
+            ctx.beginPath(); ctx.ellipse(0, 0, 10, 4.0, 0, 0, Math.PI * 2); ctx.stroke();
+            ctx.strokeStyle = pc; ctx.lineWidth = 2.1;
+            ctx.beginPath(); ctx.ellipse(0, 0, 10, 4.0, 0, 0, Math.PI * 2); ctx.stroke();
+            ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 0.9;
+            ctx.beginPath(); ctx.ellipse(0, 0, 7.2, 2.4, 0, 0, Math.PI * 2); ctx.stroke();
+          } else if (particle.subKind === "oniMask") {
+            ctx.fillStyle = "#f8fafc"; ctx.strokeStyle = "#991b1b"; ctx.lineWidth = 1.3;
+            ctx.beginPath();
+            ctx.moveTo(-7, -5); ctx.quadraticCurveTo(0, -10, 7, -5); ctx.quadraticCurveTo(8, 3, 4, 8);
+            ctx.quadraticCurveTo(0, 10, -4, 8); ctx.quadraticCurveTo(-8, 3, -7, -5); ctx.closePath();
+            ctx.fill(); ctx.stroke();
+            ctx.fillStyle = pc;
+            ctx.beginPath(); ctx.moveTo(-4, -2); ctx.lineTo(-1, -1); ctx.lineTo(-3, 1); ctx.closePath(); ctx.fill();
+            ctx.beginPath(); ctx.moveTo(4, -2); ctx.lineTo(1, -1); ctx.lineTo(3, 1); ctx.closePath(); ctx.fill();
+          } else if (particle.subKind === "kitsuneBell") {
+            ctx.fillStyle = "#fde047"; ctx.strokeStyle = "#78350f"; ctx.lineWidth = 1.1;
+            ctx.beginPath(); ctx.arc(0, 1, 5.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = pc;
+            ctx.beginPath(); ctx.moveTo(-6, -4.5); ctx.quadraticCurveTo(0, -7, 6, -4.5); ctx.quadraticCurveTo(0, -2, -6, -4.5); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = "#09090b"; ctx.beginPath(); ctx.arc(0, 2.5, 1.3, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = "#09090b"; ctx.lineWidth = 1.1;
+            ctx.beginPath(); ctx.moveTo(-3.2, 2.5); ctx.lineTo(3.2, 2.5); ctx.stroke();
+          } else if (particle.subKind === "ankhCharm") {
+            ctx.strokeStyle = "#09090b"; ctx.lineWidth = 4.2; ctx.lineCap = "round";
+            const traceAnkh = () => {
+              ctx.beginPath(); ctx.ellipse(0, -4.5, 3.2, 4.2, 0, 0, Math.PI * 2);
+              ctx.moveTo(-5.5, 1); ctx.lineTo(5.5, 1);
+              ctx.moveTo(0, -0.3); ctx.lineTo(0, 9.5);
+            };
+            traceAnkh(); ctx.stroke();
+            ctx.strokeStyle = pc; ctx.lineWidth = 2.0;
+            traceAnkh(); ctx.stroke();
+          } else if (particle.subKind === "shuriken") {
+            ctx.fillStyle = "#e2e8f0"; ctx.strokeStyle = pc; ctx.lineWidth = 1.1;
+            for (let b = 0; b < 4; b++) {
+              ctx.rotate(Math.PI / 2);
+              ctx.beginPath(); ctx.moveTo(0, -1.6); ctx.quadraticCurveTo(5.5, -3.5, 9.5, -2); ctx.lineTo(7, 1.8); ctx.closePath(); ctx.fill(); ctx.stroke();
+            }
+            ctx.fillStyle = "#0f172a"; ctx.beginPath(); ctx.arc(0, 0, 2.0, 0, Math.PI * 2); ctx.fill();
+          } else if (particle.subKind === "musicNote") {
+            ctx.fillStyle = pc; ctx.strokeStyle = "#1e1b4b"; ctx.lineWidth = 1.0;
+            ctx.beginPath(); ctx.ellipse(-2.5, 4.5, 4.2, 2.8, -0.35, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.strokeStyle = pc; ctx.lineWidth = 2.1; ctx.lineCap = "round";
+            ctx.beginPath(); ctx.moveTo(0.8, 3.5); ctx.lineTo(0.8, -8.5); ctx.quadraticCurveTo(7.0, -6.5, 5.2, -0.5); ctx.stroke();
+            ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.arc(-3.6, 3.7, 1.0, 0, Math.PI * 2); ctx.fill();
           }
         } else if (particle.kind === "glyph") {
           ctx.font = "bold " + particle.size + "px serif";
@@ -27027,10 +27148,21 @@
         ctx.globalAlpha = deathBird.alpha;
         drawBirdAt(deathBird.x, deathBird.y, deathBird.scale, deathBird.rot, equippedSkin);
         if (deathBird.mode === "vaporize") {
-          ctx.fillStyle = (Math.floor(Date.now() / 50) % 2 === 0) ? "rgba(255, 255, 255, 0.45)" : "rgba(239, 68, 68, 0.45)";
-          ctx.beginPath();
-          ctx.ellipse(deathBird.x, deathBird.y, 22 * deathBird.scale, 16 * deathBird.scale, 0, 0, Math.PI * 2);
-          ctx.fill();
+          const flashCol = (Math.floor(Date.now() / 50) % 2 === 0) ? "#ffffff" : "#ef4444";
+          const fk = getSkinFormKey(equippedSkin);
+          ctx.save();
+          ctx.translate(deathBird.x, deathBird.y);
+          ctx.rotate(deathBird.rot);
+          ctx.scale(deathBird.scale, deathBird.scale);
+          ctx.globalAlpha = deathBird.alpha * 0.52;
+          const sp = getSkinAfterimageSprite(equippedSkin, fk, flashCol);
+          if (sp) {
+            ctx.drawImage(sp, -48, -48);
+          } else {
+            ctx.fillStyle = flashCol;
+            drawSkinSilhouetteShape(ctx, equippedSkin, fk);
+          }
+          ctx.restore();
         }
         ctx.restore();
       }

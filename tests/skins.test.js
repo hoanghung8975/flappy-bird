@@ -460,3 +460,26 @@ test("test_tier_7_supreme_all_11_sculpted_without_flat_rects", () => {
     }
   }
 });
+
+const TIER_8_IDS = [
+  "chronosEternal", "genesisPrimordial", "stormLeviathan",
+  "eclipseReaper", "astralMecha", "sacredQilin", "celestialMaestro"
+];
+
+test("test_tier_8_eternal_all_7_multi_layer_no_flat_boxes", () => {
+  const api = createSkinsSandbox();
+  for (const id of TIER_8_IDS) {
+    for (const sc of [1.0, 1.45]) {
+      api.setState({ state: sc >= 1.25 ? "shop" : "playing", selectedMode: "classic", selectedMap: "clockworkRealm", equippedSkin: id, worldTime: 30, flapPulse: 0.45 });
+      api.resetMetrics();
+      api.drawBirdAt(150, 260, sc, 0, id);
+      const m = api.getMetrics();
+      assert.ok(m.bezierOrQuadOps >= 18, `Tier 8 skin '${id}'@${sc} must render multi-layer curves (bezierOrQuadOps=${m.bezierOrQuadOps})`);
+      assert.ok(m.gradientCount >= 2, `Tier 8 skin '${id}'@${sc} must use >= 2 gradients (got ${m.gradientCount})`);
+      assert.equal(m.fillRectOps, 0, `Tier 8 skin '${id}'@${sc} must have zero fillRect boxes (got ${m.fillRectOps})`);
+      assert.equal(m.fillTextCalls, 0, `Tier 8 skin '${id}'@${sc} must use path art instead of fillText`);
+      assert.equal(m.saveCount, m.restoreCount, `Tier 8 skin '${id}'@${sc} must balance save/restore`);
+      assert.equal(m.shadowBlurSets.length, 0);
+    }
+  }
+});

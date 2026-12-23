@@ -556,3 +556,74 @@ test("test_back_motif_lod_and_showcase_wiring", () => {
   assert.ok(sc.pathOps >= 35, `drawShowcaseCard('cyberPrime') must include motif + sculpted bird (got ${sc.pathOps})`);
 });
 
+test("test_all_44_skins_have_explicit_hit_impacts_and_sculpted_weapons", () => {
+  const api = createSkinsSandbox();
+  const dualForms = {
+    immortalPhoenix: ["solar", "azure"],
+    symbioteWeaver: ["spider", "venom"],
+    bladeSovereign: ["divine", "abyssal"],
+    pixelOverlord: ["8bit", "16bit", "neon", "glitch"],
+    cyberPrime: ["prime", "nemesis"],
+    kitsuneSpirit: ["celestial", "crimson"],
+    celestialFallen: ["angel", "demon"],
+    twinDragon: ["jade", "obsidian"],
+    shinobiShogun: ["shinobi", "oni"],
+    anubisHorus: ["horus", "anubis"]
+  };
+  const missing12 = new Set([
+    "phantom", "cyberpunk", "galaxy", "rainbow", "royal",
+    "shadowDragon", "nebulaPhoenix", "mechaTitan",
+    "cosmicSovereign", "celestialDragon", "archangelSeraph", "abyssalOverlord"
+  ]);
+  const allIds = Object.keys(api.skins);
+  assert.equal(allIds.length, 44, "Expected 44 skins");
+
+  // Verify Round 1 normal damage balance unchanged
+  api.setState({ state: "playing", selectedMode: "bossRaid", equippedSkin: "classic", worldTime: 10 });
+  api.clearLists();
+  api.spawnPlayerAttack(false);
+  const classicMain = api.getState().playerProjectiles.find(p => !p.isCompanion);
+  assert.equal(classicMain.dmg, 10, "Round 1 normal damage must stay 10");
+
+  for (const id of allIds) {
+    const forms = dualForms[id] || [undefined];
+    for (const form of forms) {
+      for (const isHeavy of [false, true]) {
+        api.setState({
+          state: "playing", selectedMode: "bossRaid", equippedSkin: id,
+          form, phoenixForm: id === "immortalPhoenix" ? form : "solar",
+          worldTime: 24, flapPulse: 0.4
+        });
+        api.clearLists();
+        api.spawnPlayerAttack(isHeavy);
+        const projs = api.getState().playerProjectiles;
+        assert.ok(projs.length >= 1, `spawnPlayerAttack(${isHeavy}) for '${id}:${form}' must spawn projectile`);
+        const mainProj = projs.find(p => !p.isCompanion) || projs[0];
+
+        if (id !== "pixelOverlord") {
+          api.resetMetrics();
+          assert.doesNotThrow(() => api.drawPlayerProjectiles());
+          const m = api.getMetrics();
+          assert.equal(m.fillRectOps, 0, `Projectile '${id}:${form}' (heavy=${isHeavy}, style=${mainProj.style}) must have zero fillRectOps (got ${m.fillRectOps})`);
+          assert.equal(m.strokeRectOps, 0, `Projectile '${id}:${form}' (heavy=${isHeavy}, style=${mainProj.style}) must have zero strokeRectOps (got ${m.strokeRectOps})`);
+          assert.equal(m.fillTextCalls, 0, `Projectile '${id}:${form}' (heavy=${isHeavy}, style=${mainProj.style}) must have zero fillTextCalls (got ${m.fillTextCalls})`);
+          assert.equal(m.saveCount, m.restoreCount);
+        }
+
+        if (missing12.has(id)) {
+          api.clearLists();
+          api.spawnHitImpact(mainProj, api.getState().boss);
+          const pts = api.getState().particles;
+          const kinds = new Set(pts.map(p => p.kind));
+          const isGenericFallback = pts.length === 18 && kinds.size === 2 && kinds.has("star") && kinds.has("spark")
+            && pts.filter(p => p.kind === "star").length === 10 && pts.filter(p => p.kind === "spark").length === 8;
+          assert.equal(isGenericFallback, false, `Skin '${id}' (style=${mainProj.style}, heavy=${isHeavy}) hit impact must not fall through to generic 10 star + 8 spark`);
+          const nonShock = pts.filter(p => p.kind !== "shockwave");
+          assert.ok(nonShock.length <= 18, `New hit impact for '${id}' (heavy=${isHeavy}) must stay <= 18 non-shockwave particles (got ${nonShock.length})`);
+        }
+      }
+    }
+  }
+});
+
+

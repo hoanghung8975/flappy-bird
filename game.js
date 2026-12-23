@@ -6110,6 +6110,18 @@
         kind: "shockwave",
         size: isHeavy ? 18 : 8
       });
+      const sl = (style || "").toLowerCase();
+      let muzzleKind = isHeavy ? "star" : "spark";
+      if (sl.includes("pixel")) muzzleKind = "pixel";
+      else if (sl.includes("feather") || sl.includes("seraph") || sl.includes("angel")) muzzleKind = "feather";
+      else if (sl.includes("water") || sl.includes("trident")) muzzleKind = "bubble";
+      else if (sl.includes("ice") || sl.includes("frost") || sl.includes("azure")) muzzleKind = "snowflake";
+      else if (sl.includes("emerald") || sl.includes("petal") || sl.includes("sakura")) muzzleKind = "leaf";
+      else if (sl.includes("thunder") || sl.includes("storm") || sl.includes("laser") || sl.includes("cannon") || sl.includes("photon")) muzzleKind = "bolt";
+      else if (sl.includes("fire") || sl.includes("magma") || sl.includes("solar") || sl.includes("foxfire") || sl.includes("abyssal")) muzzleKind = "ember";
+      else if (sl.includes("ghost") || sl.includes("soul") || sl.includes("void") || sl.includes("shadow")) muzzleKind = "wisp";
+      else if (sl.includes("royal") || sl.includes("divine") || sl.includes("ankh") || sl.includes("horus") || sl.includes("qilin")) muzzleKind = "royal";
+
       const muzzleCount = isHeavy ? 8 : 4;
       for (let i = 0; i < muzzleCount; i++) {
         const ang = (Math.random() - 0.5) * 1.3;
@@ -6122,8 +6134,8 @@
           life: 14 + Math.random() * 10,
           maxLife: 24,
           color: Math.random() < 0.5 ? color1 : color2,
-          kind: isHeavy ? "star" : "spark",
-          size: isHeavy ? 2.5 : 1.5
+          kind: muzzleKind,
+          size: isHeavy ? (muzzleKind === "pixel" ? 4.5 : 2.8) : (muzzleKind === "pixel" ? 3.2 : 1.9)
         });
       }
 
@@ -6541,6 +6553,57 @@
           particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 24, maxLife: 24, color: proj.color1, subColor: proj.color2, kind: style.includes("anubis") ? "anubisSoulVortex" : "horusSunGlyph", size: 1.2, rot: 0 });
           triggerPostFxPulse(proj.color1, 0.72);
         }
+      } else if (style.includes("ghostflame")) {
+        makeParticles(bx, by, "#8b5cf6", "wisp", 8);
+        makeParticles(bx, by, "#38bdf8", "wisp", 6);
+        if (proj.isHeavy) particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 22, maxLife: 22, color: "#8b5cf6", kind: "shockwave", size: 20 });
+      } else if (style.includes("neonlaser")) {
+        makeParticles(bx, by, "#06b6d4", "bolt", 8);
+        makeParticles(bx, by, "#ec4899", "pixel", 6);
+        particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 20, maxLife: 20, color: "#06b6d4", kind: "shockwave", size: proj.isHeavy ? 24 : 14 });
+      } else if (style.includes("galaxystar")) {
+        makeParticles(bx, by, "#a855f7", "star", 8);
+        makeParticles(bx, by, "#38bdf8", "royal", 6);
+        if (proj.isHeavy) particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 24, maxLife: 24, color: "#ec4899", kind: "shockwave", size: 22 });
+      } else if (style.includes("rainboworb")) {
+        const rbCols = ["#f43f5e", "#f59e0b", "#10b981", "#38bdf8", "#a855f7"];
+        for (const rc of rbCols) makeParticles(bx, by, rc, "royal", 2);
+        makeParticles(bx, by, "#ffffff", "spark", 4);
+        if (proj.isHeavy) particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 24, maxLife: 24, color: "#f43f5e", kind: "shockwave", size: 22 });
+      } else if (style.includes("royalspear")) {
+        makeParticles(bx, by, "#eab308", "royal", 9);
+        makeParticles(bx, by, "#ffffff", "feather", 5);
+        if (proj.isHeavy) particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 24, maxLife: 24, color: "#fde047", kind: "shockwave", size: 22 });
+      } else if (style.includes("shadowdragon")) {
+        makeParticles(bx, by, "#a855f7", "wisp", 7);
+        makeParticles(bx, by, "#ec4899", "ember", 6);
+        particles.push({ x: bx, y: by, vx: 1.5, vy: 0, life: 18, maxLife: 18, color: "#c084fc", kind: "slash", size: proj.isHeavy ? 28 : 18 });
+        if (proj.isHeavy) particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 24, maxLife: 24, color: "#7e22ce", kind: "shockwave", size: 26 });
+      } else if (style.includes("nebulacomet")) {
+        makeParticles(bx, by, "#2dd4bf", "ember", 8);
+        makeParticles(bx, by, "#f43f5e", "feather", 6);
+        if (proj.isHeavy) particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 24, maxLife: 24, color: "#c084fc", kind: "shockwave", size: 24 });
+      } else if (style.includes("mechamissile")) {
+        makeParticles(bx, by, "#f97316", "ember", 7);
+        makeParticles(bx, by, "#64748b", "debris", 7);
+        particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 22, maxLife: 22, color: "#f97316", kind: "shockwave", size: proj.isHeavy ? 26 : 16 });
+      } else if (style.includes("cosmicplanet")) {
+        makeParticles(bx, by, "#6366f1", "royal", 6);
+        makeParticles(bx, by, "#f59e0b", "star", 6);
+        makeParticles(bx, by, "#38bdf8", "bubble", 4);
+        if (proj.isHeavy) particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 24, maxLife: 24, color: "#fde047", kind: "shockwave", size: 26 });
+      } else if (style.includes("celestialpearl")) {
+        makeParticles(bx, by, "#10b981", "bubble", 8);
+        makeParticles(bx, by, "#fde047", "royal", 6);
+        if (proj.isHeavy) particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 24, maxLife: 24, color: "#34d399", kind: "shockwave", size: 24 });
+      } else if (style.includes("seraphspear")) {
+        makeParticles(bx, by, "#ffffff", "feather", 9);
+        makeParticles(bx, by, "#fde047", "royal", 6);
+        if (proj.isHeavy) particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 24, maxLife: 24, color: "#fde047", kind: "shockwave", size: 24 });
+      } else if (style.includes("abyssalorb")) {
+        makeParticles(bx, by, "#dc2626", "lava", 8);
+        makeParticles(bx, by, "#f97316", "ember", 7);
+        if (proj.isHeavy) particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 24, maxLife: 24, color: "#dc2626", kind: "shockwave", size: 26 });
       } else {
         makeParticles(bx, by, proj.color1 || "#ffd700", "star", 10);
         makeParticles(bx, by, proj.color2 || "#ffffff", "spark", 8);
@@ -10753,47 +10816,64 @@
     }
 
     function drawPlayerProjectiles() {
-      // PASS 1: World-space motion trails (tapered ribbons behind every projectile)
+      // PASS 1: World-space motion trails (styled by weapon family)
       for (const p of playerProjectiles) {
         if (!p.trail || p.trail.length < 1) continue;
         const pts = [...p.trail, { x: p.x, y: p.y }];
         const total = pts.length;
         if (total < 2) continue;
+        const tStyle = (p.style || "").toLowerCase();
+        const isPixelTrail = tStyle.includes("pixel");
+        const isWavyTrail = /silk|wave|feather|water|petal|foxfire|soundwave|pearl/.test(tStyle);
+        const isBeamTrail = /laser|cannon|beam|spear|lance|photon/.test(tStyle);
 
         ctx.save();
-        ctx.lineCap = "round";
-        ctx.lineJoin = "round";
+        ctx.lineCap = isPixelTrail ? "butt" : "round";
+        ctx.lineJoin = isPixelTrail ? "miter" : "round";
 
         for (let i = 0; i < total - 1; i++) {
           const p1 = pts[i];
           const p2 = pts[i + 1];
           const t = (i + 1) / total;
+          const sway1 = isWavyTrail ? Math.sin((worldTime + i) * 0.45) * 3.2 * (1 - t) : 0;
+          const sway2 = isWavyTrail ? Math.sin((worldTime + i + 1) * 0.45) * 3.2 * (1 - t) : 0;
 
-          // Layer 0: Dark ink contrast backing so bullets pop on light & dark maps
+          if (isPixelTrail) {
+            const bs = Math.max(2, Math.round((p.isHeavy ? p.size * 0.55 : p.size * 0.4) * t));
+            ctx.fillStyle = "#09090b";
+            ctx.globalAlpha = 0.4 * t;
+            ctx.fillRect(Math.round(p1.x - bs * 0.6), Math.round(p1.y - bs * 0.6), bs + 2, bs + 2);
+            ctx.fillStyle = i % 2 === 0 ? (p.color1 || "#00ffcc") : (p.color2 || "#ff2a85");
+            ctx.globalAlpha = 0.72 * t;
+            ctx.fillRect(Math.round(p1.x - bs * 0.5), Math.round(p1.y - bs * 0.5), bs, bs);
+            continue;
+          }
+
+          // Layer 0: Dark ink contrast backing
           ctx.strokeStyle = "#09090b";
-          ctx.globalAlpha = 0.42 * t;
+          ctx.globalAlpha = (isBeamTrail ? 0.36 : 0.42) * t;
           ctx.lineWidth = (p.isHeavy ? p.size * 1.15 : p.size * 0.92) * t;
           ctx.beginPath();
-          ctx.moveTo(p1.x, p1.y);
-          ctx.lineTo(p2.x, p2.y);
+          ctx.moveTo(p1.x, p1.y + sway1);
+          ctx.lineTo(p2.x, p2.y + sway2);
           ctx.stroke();
 
           // Layer 1: Outer color trail
           ctx.strokeStyle = p.color1 || "#ffd700";
-          ctx.globalAlpha = 0.58 * t;
-          ctx.lineWidth = (p.isHeavy ? p.size * 0.95 : p.size * 0.75) * t;
+          ctx.globalAlpha = (isBeamTrail ? 0.7 : 0.58) * t;
+          ctx.lineWidth = (p.isHeavy ? p.size * (isBeamTrail ? 0.85 : 0.95) : p.size * 0.75) * t;
           ctx.beginPath();
-          ctx.moveTo(p1.x, p1.y);
-          ctx.lineTo(p2.x, p2.y);
+          ctx.moveTo(p1.x, p1.y + sway1);
+          ctx.lineTo(p2.x, p2.y + sway2);
           ctx.stroke();
 
           // Layer 2: Inner white core trail
           ctx.strokeStyle = "#ffffff";
-          ctx.globalAlpha = 0.78 * t;
+          ctx.globalAlpha = (isBeamTrail ? 0.9 : 0.78) * t;
           ctx.lineWidth = Math.max(1, (p.isHeavy ? p.size * 0.38 : p.size * 0.28) * t);
           ctx.beginPath();
-          ctx.moveTo(p1.x, p1.y);
-          ctx.lineTo(p2.x, p2.y);
+          ctx.moveTo(p1.x, p1.y + sway1);
+          ctx.lineTo(p2.x, p2.y + sway2);
           ctx.stroke();
         }
         ctx.restore();
@@ -11460,7 +11540,14 @@
           if (isH) {
             ctx.fillStyle = "#fde047";
             for (let r = 0; r < 3; r++) {
-              ctx.fillRect(size * 0.1 + r * size * 0.35, -1.2, size * 0.18, 2.4);
+              const rx = size * 0.16 + r * size * 0.35;
+              ctx.beginPath();
+              ctx.moveTo(rx - size * 0.1, 0);
+              ctx.lineTo(rx, -1.9);
+              ctx.lineTo(rx + size * 0.1, 0);
+              ctx.lineTo(rx, 1.9);
+              ctx.closePath();
+              ctx.fill();
             }
           }
 
@@ -11479,7 +11566,13 @@
           ctx.stroke();
 
           ctx.fillStyle = "#94a3b8";
-          ctx.fillRect(-size * 0.75, -2, size * 0.35, 4);
+          ctx.beginPath();
+          ctx.moveTo(-size * 0.4, -2.2);
+          ctx.lineTo(-size * 0.76, -1.5);
+          ctx.lineTo(-size * 0.76, 1.5);
+          ctx.lineTo(-size * 0.4, 2.2);
+          ctx.closePath();
+          ctx.fill();
           ctx.fillStyle = "#38bdf8";
           ctx.beginPath();
           ctx.arc(-size * 0.82, 0, isH ? 3.5 : 2.5, 0, Math.PI * 2);
@@ -11894,23 +11987,30 @@
         } else if (style.includes("photonbeam")) {
           // Pháo Hạt Photon / Chùm Laser Gundam Đại Bác
           if (isH) {
-            // Chùm Laser Gundam dày rộng + 2 vòng nạp
-            const pLen = size * 2.2;
-            const pH = size * 0.8;
-            // Lớp ngoài
-            ctx.fillStyle = "rgba(56, 189, 248, 0.45)";
-            ctx.fillRect(-pLen * 0.4, -pH * 0.9, pLen, pH * 1.8);
-            // Lớp giữa
-            ctx.fillStyle = "#38bdf8";
-            ctx.fillRect(-pLen * 0.35, -pH * 0.55, pLen * 0.95, pH * 1.1);
-            // Lõi trắng
-            ctx.fillStyle = "#ffffff";
-            ctx.fillRect(-pLen * 0.3, -pH * 0.25, pLen * 0.9, pH * 0.5);
-            // 2 vòng nạp hội tụ
+            const pLen = size * 2.3;
+            const pH = size * 0.78;
+            const drawTaperBeam = (hScale, col, alpha) => {
+              ctx.save();
+              ctx.globalAlpha = alpha;
+              ctx.fillStyle = col;
+              ctx.beginPath();
+              ctx.moveTo(-pLen * 0.45, -pH * 0.35 * hScale);
+              ctx.quadraticCurveTo(pLen * 0.1, -pH * 1.05 * hScale, pLen * 0.58, 0);
+              ctx.quadraticCurveTo(pLen * 0.1, pH * 1.05 * hScale, -pLen * 0.45, pH * 0.35 * hScale);
+              ctx.closePath();
+              ctx.fill();
+              ctx.restore();
+            };
+            drawTaperBeam(1.0, "#0284c7", 0.48);
+            drawTaperBeam(0.65, "#38bdf8", 0.95);
+            drawTaperBeam(0.32, "#ffffff", 1.0);
             ctx.strokeStyle = "#fbbf24";
-            ctx.lineWidth = 2.2;
-            ctx.strokeRect(-pLen * 0.2, -pH * 1.1, 4, pH * 2.2);
-            ctx.strokeRect(pLen * 0.2, -pH * 1.1, 4, pH * 2.2);
+            ctx.lineWidth = 2.0;
+            for (const rx of [-pLen * 0.16, pLen * 0.18]) {
+              ctx.beginPath();
+              ctx.ellipse(rx, 0, 3.8, pH * 0.92, 0, 0, Math.PI * 2);
+              ctx.stroke();
+            }
           } else {
             // 3 lớp tia photon
             ctx.fillStyle = "#38bdf8";
@@ -11929,7 +12029,6 @@
         } else if (style.includes("qilinorb")) {
           // Ngọc Tứ Linh / Ấn Kỳ Lân Ngũ Sắc
           if (isH) {
-            // Ấn Kỳ Lân Ngũ Sắc với 5 nguyên tố
             ctx.fillStyle = "#10b981";
             ctx.strokeStyle = "#fde047";
             ctx.lineWidth = 2.4;
@@ -11947,7 +12046,6 @@
               ctx.fill();
             }
           } else {
-            // Ngọc Tứ Linh lục bảo viền vàng
             ctx.fillStyle = "#10b981";
             ctx.strokeStyle = "#fbbf24";
             ctx.lineWidth = 1.8;
@@ -11955,48 +12053,51 @@
             ctx.arc(0, 0, size * 0.6, 0, Math.PI * 2);
             ctx.fill();
             ctx.stroke();
-            // Lõi ngọc
             ctx.fillStyle = "#fde047";
             ctx.beginPath();
             ctx.arc(size * 0.15, -size * 0.15, size * 0.2, 0, Math.PI * 2);
             ctx.fill();
           }
         } else if (style.includes("soundwave")) {
-          // Sóng Âm Giao Hưởng / Khóa Sol Hoàng Kim
+          // Sóng Âm Giao Hưởng / Khóa Sol & Nốt Nhạc vẽ bằng đường cong Bezier (zero fillText)
           if (isH) {
-            // Khóa Sol Hoàng Kim tỏa 3 tầng sóng âm
-            ctx.fillStyle = "#fde047";
-            ctx.font = "bold " + Math.round(size * 1.4) + "px serif";
-            ctx.textAlign = "center";
-            ctx.textBaseline = "middle";
-            ctx.fillText("𝄞", 0, 0);
-
-            ctx.strokeStyle = "rgba(253, 224, 71, 0.75)";
-            ctx.lineWidth = 1.6;
-            for (let r = 1; r <= 3; r++) {
+            const hs = size * 0.72;
+            ctx.strokeStyle = "#09090b";
+            ctx.lineWidth = 5.0;
+            ctx.lineCap = "round";
+            const traceClef = () => {
               ctx.beginPath();
-              ctx.arc(0, 0, size * 0.5 + r * 6, -1.2, 1.2);
-              ctx.stroke();
+              ctx.moveTo(0, hs * 0.85);
+              ctx.bezierCurveTo(-hs * 0.1, hs * 0.25, hs * 0.45, -hs * 0.15, hs * 0.1, -hs * 0.78);
+              ctx.bezierCurveTo(-hs * 0.28, -hs * 0.95, -hs * 0.15, -hs * 0.15, hs * 0.25, hs * 0.18);
+              ctx.bezierCurveTo(hs * 0.45, hs * 0.48, -hs * 0.15, hs * 0.68, -hs * 0.35, hs * 0.3);
+              ctx.bezierCurveTo(-hs * 0.5, -hs * 0.05, -hs * 0.05, -hs * 0.3, hs * 0.15, -hs * 0.05);
+            };
+            traceClef();
+            ctx.stroke();
+            ctx.strokeStyle = "#fde047";
+            ctx.lineWidth = 2.6;
+            traceClef();
+            ctx.stroke();
+            ctx.fillStyle = "#fde047";
+            ctx.beginPath(); ctx.arc(-hs * 0.1, hs * 0.9, 2.6, 0, Math.PI * 2); ctx.fill();
+
+            ctx.strokeStyle = "rgba(253, 224, 71, 0.8)";
+            ctx.lineWidth = 1.8;
+            for (let r = 1; r <= 3; r++) {
+              ctx.beginPath(); ctx.arc(0, 0, size * 0.5 + r * 6, -1.2, 1.2); ctx.stroke();
             }
           } else {
-            // 2 vòng cung sóng âm vàng-tím
-            ctx.strokeStyle = "#fde047";
-            ctx.lineWidth = 2.4;
-            ctx.beginPath();
-            ctx.arc(-size * 0.2, 0, size * 0.7, -1.0, 1.0);
-            ctx.stroke();
-
-            ctx.strokeStyle = "#c084fc";
-            ctx.lineWidth = 2.0;
-            ctx.beginPath();
-            ctx.arc(size * 0.2, 0, size * 0.9, -1.0, 1.0);
-            ctx.stroke();
-
-            ctx.fillStyle = "#fde047";
-            ctx.font = "bold 14px serif";
-            ctx.textAlign = "center";
-            ctx.textBaseline = "middle";
-            ctx.fillText("♪", -size * 0.4, 0);
+            ctx.strokeStyle = "#fde047"; ctx.lineWidth = 2.4; ctx.lineCap = "round";
+            ctx.beginPath(); ctx.arc(-size * 0.2, 0, size * 0.7, -1.0, 1.0); ctx.stroke();
+            ctx.strokeStyle = "#c084fc"; ctx.lineWidth = 2.0;
+            ctx.beginPath(); ctx.arc(size * 0.2, 0, size * 0.9, -1.0, 1.0); ctx.stroke();
+            // Path-drawn eighth note
+            const nx = -size * 0.42;
+            ctx.fillStyle = "#fde047"; ctx.strokeStyle = "#1e1b4b"; ctx.lineWidth = 1.1;
+            ctx.beginPath(); ctx.ellipse(nx, 3.5, 4.0, 2.8, -0.35, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.strokeStyle = "#fde047"; ctx.lineWidth = 2.1; ctx.lineCap = "round";
+            ctx.beginPath(); ctx.moveTo(nx + 3.0, 2.5); ctx.lineTo(nx + 3.0, -9.5); ctx.quadraticCurveTo(nx + 9.0, -7.2, nx + 7.2, -1.5); ctx.stroke();
           }
         } else if (style.includes("pixel8bit")) {
           if (isH) {
@@ -12343,52 +12444,57 @@
           ctx.fill();
           ctx.restore();
         } else if (style.includes("mechamissile") || style === "mechamissile") {
-          // Alloy rocket with red nose, fins, and dual-color exhaust flame
+          // Sculpted aerodynamic alloy rocket (zero fillRect)
           const ml = size * 1.3;
-          const mw = size * 0.42;
+          const mw = size * 0.44;
+          const hullGrad = ctx.createLinearGradient(0, -mw, 0, mw);
+          hullGrad.addColorStop(0, "#cbd5e1");
+          hullGrad.addColorStop(0.5, "#64748b");
+          hullGrad.addColorStop(1, "#1e293b");
+          ctx.fillStyle = hullGrad;
+          ctx.strokeStyle = "#0f172a";
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.moveTo(-ml * 0.62, -mw * 0.72);
+          ctx.quadraticCurveTo(0, -mw * 1.15, ml * 0.56, -mw * 0.82);
+          ctx.quadraticCurveTo(ml * 0.65, 0, ml * 0.56, mw * 0.82);
+          ctx.quadraticCurveTo(0, mw * 1.15, -ml * 0.62, mw * 0.72);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
 
-          ctx.fillStyle = "#475569";
-          ctx.strokeStyle = "#94a3b8";
-          ctx.lineWidth = 1.2;
-          ctx.fillRect(-ml * 0.6, -mw, ml * 1.1, mw * 2);
-          ctx.strokeRect(-ml * 0.6, -mw, ml * 1.1, mw * 2);
-
+          // Red nose cone
           ctx.fillStyle = "#ef4444";
           ctx.beginPath();
-          ctx.moveTo(ml * 0.5, -mw);
-          ctx.lineTo(ml * 1.15, 0);
-          ctx.lineTo(ml * 0.5, mw);
+          ctx.moveTo(ml * 0.5, -mw * 0.82);
+          ctx.quadraticCurveTo(ml * 0.95, -mw * 0.45, ml * 1.22, 0);
+          ctx.quadraticCurveTo(ml * 0.95, mw * 0.45, ml * 0.5, mw * 0.82);
           ctx.closePath();
           ctx.fill();
+          ctx.stroke();
 
+          // Curved swept stabilizer fins
           ctx.fillStyle = "#1e293b";
-          ctx.beginPath();
-          ctx.moveTo(-ml * 0.6, -mw * 1.8);
-          ctx.lineTo(-ml * 0.3, -mw);
-          ctx.lineTo(-ml * 0.6, -mw);
-          ctx.closePath();
-          ctx.fill();
-          ctx.beginPath();
-          ctx.moveTo(-ml * 0.6, mw * 1.8);
-          ctx.lineTo(-ml * 0.3, mw);
-          ctx.lineTo(-ml * 0.6, mw);
-          ctx.closePath();
-          ctx.fill();
+          for (const side of [-1, 1]) {
+            ctx.beginPath();
+            ctx.moveTo(-ml * 0.62, side * mw * 0.68);
+            ctx.quadraticCurveTo(-ml * 0.55, side * mw * 1.85, -ml * 0.72, side * mw * 1.9);
+            ctx.quadraticCurveTo(-ml * 0.36, side * mw * 1.35, -ml * 0.25, side * mw * 0.85);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          }
 
-          const flen = size * 0.9 + Math.sin((worldTime + age) * 0.6) * 4;
-          ctx.fillStyle = "#f97316";
+          const flen = size * 0.95 + Math.sin((worldTime + age) * 0.6) * 4;
+          const fGrad = ctx.createLinearGradient(-ml * 0.6, 0, -ml * 0.6 - flen, 0);
+          fGrad.addColorStop(0, "#ffffff");
+          fGrad.addColorStop(0.35, "#fde047");
+          fGrad.addColorStop(1, "rgba(249,115,22,0)");
+          ctx.fillStyle = fGrad;
           ctx.beginPath();
-          ctx.moveTo(-ml * 0.6, -mw * 0.7);
-          ctx.lineTo(-ml * 0.6 - flen, 0);
-          ctx.lineTo(-ml * 0.6, mw * 0.7);
-          ctx.closePath();
-          ctx.fill();
-
-          ctx.fillStyle = "#fde047";
-          ctx.beginPath();
-          ctx.moveTo(-ml * 0.6, -mw * 0.4);
-          ctx.lineTo(-ml * 0.6 - flen * 0.55, 0);
-          ctx.lineTo(-ml * 0.6, mw * 0.4);
+          ctx.moveTo(-ml * 0.6, -mw * 0.62);
+          ctx.quadraticCurveTo(-ml * 0.6 - flen * 0.5, -mw * 0.5, -ml * 0.6 - flen, 0);
+          ctx.quadraticCurveTo(-ml * 0.6 - flen * 0.5, mw * 0.5, -ml * 0.6, mw * 0.62);
           ctx.closePath();
           ctx.fill();
         } else if (style.includes("cosmicplanet") || style === "cosmicplanet") {
@@ -12556,22 +12662,37 @@
             ctx.restore();
           }
         } else if (style.includes("quantumcube") || style === "quantumcube") {
-          // Chromatic-aberration dual jittering glitch cubes
+          // 3D isometric glitch cube wireframes with RGB offset (zero fillRect/strokeRect)
           ctx.save();
           ctx.rotate(p.rot || 0);
-          const cs = size * 0.85;
-          const jit = Math.sin((worldTime + age) * 0.9) * 2;
-
-          ctx.strokeStyle = "#06b6d4";
-          ctx.lineWidth = 2.2;
-          ctx.strokeRect(-cs * 0.5 - 2, -cs * 0.5 + jit, cs, cs);
-
-          ctx.strokeStyle = "#ec4899";
-          ctx.lineWidth = 2.2;
-          ctx.strokeRect(-cs * 0.5 + 2, -cs * 0.5 - jit, cs, cs);
-
+          const cs = size * 0.62;
+          const jit = Math.sin((worldTime + age) * 0.9) * 2.0;
+          const drawIsoCube = (ox, oy, col) => {
+            ctx.strokeStyle = col;
+            ctx.lineWidth = 1.9;
+            ctx.beginPath();
+            for (let i = 0; i < 6; i++) {
+              const a = (i * Math.PI) / 3 - Math.PI / 6;
+              const px = ox + Math.cos(a) * cs, py = oy + Math.sin(a) * cs;
+              if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            }
+            ctx.closePath();
+            ctx.stroke();
+            ctx.beginPath();
+            for (let i = 0; i < 3; i++) {
+              const a = (i * 2 * Math.PI) / 3 - Math.PI / 6;
+              ctx.moveTo(ox, oy);
+              ctx.lineTo(ox + Math.cos(a) * cs, oy + Math.sin(a) * cs);
+            }
+            ctx.stroke();
+          };
+          drawIsoCube(-2.4, jit, "#06b6d4");
+          drawIsoCube(2.4, -jit, "#ec4899");
           ctx.fillStyle = "#ffffff";
-          ctx.fillRect(-cs * 0.2, -cs * 0.2, cs * 0.4, cs * 0.4);
+          ctx.beginPath();
+          ctx.moveTo(0, -cs * 0.34); ctx.lineTo(cs * 0.34, 0); ctx.lineTo(0, cs * 0.34); ctx.lineTo(-cs * 0.34, 0);
+          ctx.closePath();
+          ctx.fill();
           ctx.restore();
         } else if (style === "feather") {
           // Classic Feather

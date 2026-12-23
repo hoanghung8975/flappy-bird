@@ -18705,19 +18705,21 @@
     }
 
     // ---- Hàm vẽ đặc biệt cho Skin 10.000 xu: Phượng Hoàng Bất Tử (2 Dạng) ----
-    function drawImmortalPhoenix(scale, rotation) {
+    function drawImmortalPhoenix(scale, rotation, rigPose) {
       const isAzure = phoenixForm === "azure";
       const cPrimary = isAzure ? "#0284c7" : "#dc2626";
       const cLight = isAzure ? "#f0f9ff" : "#fde047";
       const cMid = isAzure ? "#38bdf8" : "#f97316";
       const cDark = isAzure ? "#0c4a6e" : "#7f1d1d";
       const cEye = isAzure ? "#7dd3fc" : "#fbbf24";
+      const mat = isAzure ? "crystal" : "feather";
+      if (rigPose) ctx.scale(rigPose.squashX, rigPose.squashY);
 
       // 1. 5 dải lụa thuôn nhọn có khối uốn sóng vật lý theo vận tốc
       const velWave = Math.max(-1, Math.min(1, bird.velocity * 0.12));
       for (let t = 0; t < 5; t++) {
         const offset = (t - 2) * 3.8;
-        const len = t === 2 ? 52 : (t === 1 || t === 3) ? 44 : 35;
+        const len = t === 2 ? 54 : (t === 1 || t === 3) ? 45 : 36;
         const w1 = Math.sin(worldTime * 0.24 + t * 0.9) * 6 - velWave * 8;
         const w2 = Math.cos(worldTime * 0.24 + t * 0.9) * 8 - velWave * 12;
 
@@ -18726,7 +18728,7 @@
         const c2x = -14 - len * 0.75, c2y = offset + w2;
         const p3x = -14 - len, p3y = offset + w1 * 0.8;
 
-        const baseWidth = t === 2 ? 5.2 : 4.4;
+        const baseWidth = t === 2 ? 5.6 : 4.6;
         const steps = 10;
         const upperPts = [];
         const lowerPts = [];
@@ -18743,12 +18745,11 @@
           const nx = -ty / tLen;
           const ny = tx / tLen;
 
-          const halfW = inv * (baseWidth * 0.5) + 0.3;
+          const halfW = inv * (baseWidth * 0.5) + 0.35;
           upperPts.push({ x: bx + nx * halfW, y: by + ny * halfW });
           lowerPts.push({ x: bx - nx * halfW, y: by - ny * halfW });
         }
 
-        // Tô LinearGradient dọc theo chiều dài đuôi
         const ribbonGrad = ctx.createLinearGradient(p0x, 0, p3x, 0);
         if (isAzure) {
           ribbonGrad.addColorStop(0, "#ffffff");
@@ -18769,965 +18770,873 @@
         for (let k = steps; k >= 0; k--) ctx.lineTo(lowerPts[k].x, lowerPts[k].y);
         ctx.closePath();
         ctx.fill();
+        ctx.strokeStyle = cDark;
+        ctx.lineWidth = 0.7;
+        ctx.stroke();
 
-        // Mắt phượng hình giọt nước phát sáng ở đầu đuôi
+        // Mắt phượng giọt nước phát sáng ở đầu đuôi
         if (t >= 1 && t <= 3) {
-          const ex = p3x;
-          const ey = p3y;
+          const ex = p3x, ey = p3y;
           ctx.fillStyle = cLight;
           ctx.beginPath();
-          ctx.ellipse(ex, ey, 4.6, 2.6, 0, 0, Math.PI * 2);
+          ctx.moveTo(ex - 5.2, ey);
+          ctx.quadraticCurveTo(ex, ey - 3.6, ex + 4.4, ey);
+          ctx.quadraticCurveTo(ex, ey + 3.6, ex - 5.2, ey);
+          ctx.closePath();
           ctx.fill();
           ctx.fillStyle = cPrimary;
           ctx.beginPath();
-          ctx.arc(ex, ey, 1.6, 0, Math.PI * 2);
+          ctx.arc(ex, ey, 1.7, 0, Math.PI * 2);
           ctx.fill();
         }
       }
 
-      // 2. Cánh sau tạo chiều sâu
+      // 2. Cánh sau điêu khắc tạo chiều sâu
       const wingSpread = Math.sin(worldTime * 0.45) * 5 + flapPulse * 8;
-      ctx.fillStyle = cDark;
-      ctx.beginPath();
-      ctx.moveTo(-2, -6);
-      ctx.quadraticCurveTo(-16, -24 - wingSpread, -28, -12 - wingSpread * 0.5);
-      ctx.quadraticCurveTo(-16, -4, -2, -2);
-      ctx.fill();
+      const farWingP = () => {
+        ctx.beginPath();
+        ctx.moveTo(-2, -6);
+        ctx.bezierCurveTo(-14, -26 - wingSpread, -28, -22 - wingSpread * 0.7, -32, -11 - wingSpread * 0.5);
+        ctx.quadraticCurveTo(-18, -3, -2, -2);
+        ctx.closePath();
+      };
+      drawPainterlyPath(ctx, farWingP, {
+        bx: -32, by: -26, bw: 32, bh: 26, c1: cMid, c2: cDark, material: mat, ink: cDark, lineWidth: 1.2
+      });
 
-      // 3. Thân giáp lông vũ chuyển sắc phân lớp nổi khối
+      // 3. Thân phượng điêu khắc raptor thuôn mượt + vật liệu lông vũ + rim light
       const bodyGrad = ctx.createLinearGradient(-16, -15, 16, 15);
       bodyGrad.addColorStop(0, cLight);
-      bodyGrad.addColorStop(0.5, cMid);
+      bodyGrad.addColorStop(0.45, cMid);
       bodyGrad.addColorStop(1, cPrimary);
-
+      const traceBody = () => {
+        ctx.beginPath();
+        ctx.moveTo(-18, 2);
+        ctx.bezierCurveTo(-15, -13, 3, -17, 15, -8);
+        ctx.quadraticCurveTo(21, -2, 18, 6);
+        ctx.bezierCurveTo(10, 15, -9, 15, -18, 2);
+        ctx.closePath();
+      };
       ctx.fillStyle = bodyGrad;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, 19, 15, 0, 0, Math.PI * 2);
+      traceBody();
       ctx.fill();
-      ctx.strokeStyle = cDark;
+      applySkinMaterial(ctx, mat, { x: -20, y: -18, w: 42, h: 35 }, 0.28, traceBody);
+      // Rim light lưng
+      ctx.strokeStyle = isAzure ? "rgba(255,255,255,0.82)" : "rgba(254,240,138,0.88)";
       ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-12, -8);
+      ctx.quadraticCurveTo(3, -15, 13, -8);
+      ctx.stroke();
+      ctx.strokeStyle = cDark;
+      ctx.lineWidth = 1.8;
+      traceBody();
       ctx.stroke();
 
-      // Các lớp vảy lông vũ xếp ngói rõ nét trên thân
-      ctx.strokeStyle = isAzure ? "rgba(255,255,255,0.75)" : "rgba(254,240,138,0.75)";
+      // Vảy lông vũ xếp ngói trên thân
+      ctx.strokeStyle = isAzure ? "rgba(255,255,255,0.75)" : "rgba(254,240,138,0.78)";
       ctx.lineWidth = 1.2;
       for (let row = 0; row < 2; row++) {
         for (let col = 0; col < 3; col++) {
           ctx.beginPath();
-          ctx.arc(-8 + col * 6, -2 + row * 6, 3.2, 0.15 * Math.PI, 0.85 * Math.PI);
+          ctx.arc(-8 + col * 6, -1 + row * 5.5, 3.2, 0.15 * Math.PI, 0.85 * Math.PI);
           ctx.stroke();
         }
       }
 
-      // 4. Đôi cánh chính 7 lông vũ xòe quạt khớp nối
+      // 4. Đôi cánh chính 7 lông vũ nhọn cong xòe quạt khớp nối
       ctx.save();
       ctx.translate(-3, 2);
       ctx.rotate(-0.15 - flapPulse * 0.35 + Math.sin(worldTime * 0.45) * 0.2);
       for (let f = 0; f < 7; f++) {
-        const ang = -0.55 + f * 0.22;
-        const flen = 18 - Math.abs(f - 3) * 1.8;
+        const ang = -0.58 + f * 0.22;
+        const flen = 22 - Math.abs(f - 3) * 2.0;
         ctx.save();
         ctx.rotate(ang);
-        ctx.fillStyle = f % 2 === 0 ? cLight : cMid;
-        ctx.strokeStyle = cPrimary;
-        ctx.lineWidth = 1;
+        const fGrad = ctx.createLinearGradient(0, 0, -flen, 0);
+        fGrad.addColorStop(0, cLight);
+        fGrad.addColorStop(0.55, f % 2 === 0 ? cMid : cLight);
+        fGrad.addColorStop(1, cPrimary);
+        ctx.fillStyle = fGrad;
+        ctx.strokeStyle = cDark;
+        ctx.lineWidth = 0.95;
         ctx.beginPath();
-        ctx.ellipse(-flen * 0.5, 0, flen * 0.55, 2.7, 0, 0, Math.PI * 2);
+        ctx.moveTo(0, -1.6);
+        ctx.quadraticCurveTo(-flen * 0.55, -4.6, -flen, 0);
+        ctx.quadraticCurveTo(-flen * 0.55, 3.8, 0, 1.8);
+        ctx.closePath();
         ctx.fill();
         ctx.stroke();
         ctx.restore();
       }
       ctx.restore();
 
-      // 5. Mào 3 lông phượng hoàng uốn cong uy nghi
-      ctx.strokeStyle = cLight;
-      ctx.lineWidth = 2.4;
-      ctx.lineCap = "round";
+      // 5. Mào 3 lông phượng hoàng thuôn nhọn uốn cong uy nghi
       const crests = [
-        [2, -14, -8, -28, -18, -24],
-        [6, -14, -2, -26, -12, -29],
-        [9, -13, 4, -22, -4, -24]
+        [{ x: 2, y: -13 }, { x: -8, y: -28 }, { x: -19, y: -24 }],
+        [{ x: 6, y: -13 }, { x: -2, y: -27 }, { x: -13, y: -30 }],
+        [{ x: 9, y: -12 }, { x: 4, y: -22 }, { x: -5, y: -25 }]
       ];
-      for (const c of crests) {
-        ctx.beginPath();
-        ctx.moveTo(c[0], c[1]);
-        ctx.quadraticCurveTo(c[2], c[3], c[4], c[5]);
-        ctx.stroke();
+      for (const pts of crests) {
+        drawFlowingAppendage(ctx, pts, 3.8, 0.55, cLight, cPrimary, 0.85);
       }
 
-      // 6. Mỏ thanh thoát & mắt sắc bén có vệt lửa đuôi mắt
-      ctx.fillStyle = cLight;
-      ctx.strokeStyle = cDark;
-      ctx.lineWidth = 1.1;
-      ctx.beginPath();
-      ctx.moveTo(14, -3);
-      ctx.lineTo(29, 2);
-      ctx.lineTo(14, 6);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
+      // 6. Mỏ 2 mảnh cong sắc sảo & mắt biểu cảm chớp mở theo rigPose
+      drawExpressiveBeakAndEye(ctx, "raptor", rigPose || { eyeBlink: 0, pupilX: 0.6, pupilY: 0 }, {
+        beak: cLight, beakDark: cMid, ink: cDark, iris: cEye, pupilColor: "#0f172a"
+      });
 
-      // Vệt đuôi mắt sắc sảo
+      // Vệt lửa đuôi mắt sắc sảo
       ctx.strokeStyle = cPrimary;
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2.0;
+      ctx.lineCap = "round";
       ctx.beginPath();
-      ctx.moveTo(3, -8);
-      ctx.lineTo(14, -11);
+      ctx.moveTo(2, -8);
+      ctx.quadraticCurveTo(9, -12, 15, -10.5);
       ctx.stroke();
-
-      ctx.fillStyle = "#ffffff";
-      ctx.beginPath();
-      ctx.arc(9, -6, 5.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = cEye;
-      ctx.beginPath();
-      ctx.arc(10.5, -6, 2.8, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#0f172a";
-      ctx.beginPath();
-      ctx.arc(11.2, -6, 1.3, 0, Math.PI * 2);
-      ctx.fill();
     }
 
     // ---- Hàm vẽ đặc biệt cho Skin Thành Tựu 250 Điểm: Dệt Hồn Cộng Sinh (2 Dạng) ----
-    function drawSymbioteWeaver(scale, rotation) {
+    function drawSymbioteWeaver(scale, rotation, rigPose) {
       const isVenom = skinForms.symbioteWeaver === "venom";
+      if (rigPose) ctx.scale(rigPose.squashX, rigPose.squashY);
 
       if (isVenom) {
-        // ================= DẠNG 2: VENOM (QUÁI VẬT CỘNG SINH) =================
         const cMain = "#09090b";
         const cPurple = "#3b0764";
-        const cAccent = "#9333ea";
+        const cAccent = "#a855f7";
 
-        // 1. 4 Xúc tu cộng sinh (tentacles) uốn lượn phía sau lưng
+        // 1. 4 Xúc tu cộng sinh thuôn nhọn uốn sóng theo vận tốc
         for (let t = 0; t < 4; t++) {
-          const offY = (t - 1.5) * 7;
-          const tLen = 38 + (t % 2) * 8;
+          const offY = (t - 1.5) * 6.5;
+          const tLen = 40 + (t % 2) * 8;
           const w1 = Math.sin(worldTime * 0.22 + t * 1.4) * 8 - (bird.velocity || 0) * 0.6;
           const w2 = Math.cos(worldTime * 0.28 + t * 1.4) * 10;
-
-          ctx.strokeStyle = cPurple;
-          ctx.lineWidth = 3.8;
-          ctx.lineCap = "round";
-          ctx.beginPath();
-          ctx.moveTo(-10, offY);
-          ctx.bezierCurveTo(-10 - tLen * 0.4, offY + w1, -10 - tLen * 0.75, offY + w2, -10 - tLen, offY + w1 * 0.9);
-          ctx.stroke();
-
-          // Lõi phát sáng ánh tím bên trong
-          ctx.strokeStyle = cAccent;
-          ctx.lineWidth = 1.6;
-          ctx.beginPath();
-          ctx.moveTo(-10, offY);
-          ctx.bezierCurveTo(-10 - tLen * 0.4, offY + w1, -10 - tLen * 0.75, offY + w2, -10 - tLen, offY + w1 * 0.9);
-          ctx.stroke();
+          drawFlowingAppendage(ctx, [
+            { x: -10, y: offY },
+            { x: -10 - tLen * 0.45, y: offY + w1 },
+            { x: -10 - tLen, y: offY + w2 * 0.85 }
+          ], 5.6, 0.7, cPurple, cAccent, 0.9);
         }
 
-        // 2. Thân thể đen tuyền mun cơ bắp khối tím
+        // 2. Thân quái vật cộng sinh điêu khắc cơ bắp + vật liệu mực
+        const traceVenom = () => {
+          ctx.beginPath();
+          ctx.moveTo(-18, 2);
+          ctx.bezierCurveTo(-15, -14, 2, -18, 17, -7);
+          ctx.quadraticCurveTo(22, 0, 18, 8);
+          ctx.bezierCurveTo(9, 17, -11, 16, -18, 2);
+          ctx.closePath();
+        };
         const venomGrad = ctx.createLinearGradient(-18, -16, 18, 16);
         venomGrad.addColorStop(0, "#4c1d95");
         venomGrad.addColorStop(0.35, "#1e1b4b");
-        venomGrad.addColorStop(0.7, cMain);
+        venomGrad.addColorStop(0.75, cMain);
         venomGrad.addColorStop(1, "#020617");
-
         ctx.fillStyle = venomGrad;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, 20, 16, 0, 0, Math.PI * 2);
+        traceVenom();
         ctx.fill();
-
+        applySkinMaterial(ctx, "ink", { x: -20, y: -19, w: 43, h: 37 }, 0.34, traceVenom);
+        // Rim light tím neon dọc lưng
+        ctx.strokeStyle = "rgba(192,132,252,0.75)";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(-12, -9);
+        ctx.quadraticCurveTo(3, -16, 14, -8);
+        ctx.stroke();
         ctx.strokeStyle = "#581c87";
         ctx.lineWidth = 1.8;
+        traceVenom();
         ctx.stroke();
 
-        // 3. Biểu tượng nhện Venom trắng sắc nhọn ngoằn ngoèo trên ngực
+        // 3. Biểu tượng nhện Venom trắng sắc nhọn
         ctx.strokeStyle = "#ffffff";
         ctx.lineWidth = 1.5;
         ctx.lineJoin = "round";
         ctx.beginPath();
-        // Tâm biểu tượng
-        ctx.moveTo(2, -4);
-        ctx.lineTo(6, 0);
-        ctx.lineTo(2, 4);
-        ctx.lineTo(-2, 0);
-        ctx.closePath();
-        // Chân nhện vươn ra sắc bén
-        ctx.moveTo(3, -2); ctx.lineTo(10, -7); ctx.lineTo(15, -6);
-        ctx.moveTo(3, -1); ctx.lineTo(12, -2); ctx.lineTo(17, -1);
-        ctx.moveTo(3, 1); ctx.lineTo(12, 3); ctx.lineTo(16, 5);
-        ctx.moveTo(3, 2); ctx.lineTo(9, 8); ctx.lineTo(14, 9);
-        // Chân sau
-        ctx.moveTo(-1, -2); ctx.lineTo(-7, -8); ctx.lineTo(-12, -9);
-        ctx.moveTo(-1, 2); ctx.lineTo(-7, 8); ctx.lineTo(-12, 9);
+        ctx.moveTo(2, -4); ctx.lineTo(6, 0); ctx.lineTo(2, 4); ctx.lineTo(-2, 0); ctx.closePath();
+        ctx.moveTo(3, -2); ctx.quadraticCurveTo(10, -8, 15, -6);
+        ctx.moveTo(3, -1); ctx.quadraticCurveTo(12, -3, 17, -1);
+        ctx.moveTo(3, 1); ctx.quadraticCurveTo(12, 3, 16, 5);
+        ctx.moveTo(3, 2); ctx.quadraticCurveTo(9, 8, 14, 9);
+        ctx.moveTo(-1, -2); ctx.quadraticCurveTo(-7, -8, -12, -9);
+        ctx.moveTo(-1, 2); ctx.quadraticCurveTo(-7, 8, -12, 9);
         ctx.stroke();
 
-        // 4. Mỏ ngăm đen + hàm răng nanh trắng buốt (4 chiếc nanh sắc)
-        ctx.fillStyle = "#18181b";
-        ctx.strokeStyle = "#3f3f46";
+        // 4. Hàm trên & hàm dưới cong sắc bén + 4 răng nanh
+        const jawGrad = ctx.createLinearGradient(12, -5, 29, 9);
+        jawGrad.addColorStop(0, "#4c1d95");
+        jawGrad.addColorStop(0.55, "#18181b");
+        jawGrad.addColorStop(1, "#020617");
+        ctx.fillStyle = jawGrad;
+        ctx.strokeStyle = "#7e22ce";
         ctx.lineWidth = 1.2;
         ctx.beginPath();
         ctx.moveTo(13, -5);
-        ctx.lineTo(28, 2);
-        ctx.lineTo(13, 8);
+        ctx.quadraticCurveTo(23, -3, 29, 1);
+        ctx.quadraticCurveTo(21, 3, 14, 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(13, 3);
+        ctx.quadraticCurveTo(21, 4, 26, 6);
+        ctx.quadraticCurveTo(19, 10, 12, 8);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
 
-        // Răng nanh trắng buốt
         ctx.fillStyle = "#ffffff";
-        const fangs = [
-          [16, -2, 18, 1, 19, -2],
-          [21, -1, 23, 2, 24, -1],
-          [17, 5, 19, 2, 20, 5],
-          [22, 4, 24, 2, 25, 4]
-        ];
-        for (const f of fangs) {
-          ctx.beginPath();
-          ctx.moveTo(f[0], f[1]);
-          ctx.lineTo(f[2], f[3]);
-          ctx.lineTo(f[4], f[5]);
-          ctx.closePath();
-          ctx.fill();
+        for (const f of [[16, -1, 18, 2.5, 19.5, -1], [21, 0, 23, 3, 24.5, 0], [16.5, 6, 18.5, 3, 20, 6], [21.5, 5.5, 23, 3, 24.5, 5.5]]) {
+          ctx.beginPath(); ctx.moveTo(f[0], f[1]); ctx.lineTo(f[2], f[3]); ctx.lineTo(f[4], f[5]); ctx.closePath(); ctx.fill();
         }
 
-        // 5. Mắt Venom xếch dài, góc cạnh hung hãn đặc trưng
+        // 5. Mắt Venom xếch dài phát sáng
         ctx.save();
         ctx.fillStyle = "#ffffff";
         ctx.strokeStyle = "#3b0764";
         ctx.lineWidth = 1.4;
         ctx.beginPath();
         ctx.moveTo(5, -9);
-        ctx.quadraticCurveTo(14, -14, 18, -4);
-        ctx.quadraticCurveTo(12, -4, 7, -5);
+        ctx.quadraticCurveTo(14, -14.5, 18.5, -4);
+        ctx.quadraticCurveTo(12, -3.5, 7, -5);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
-
-        // Vết tím phát quang mờ nhẹ ở đuôi mắt
         ctx.fillStyle = "#c084fc";
         ctx.beginPath();
         ctx.arc(14, -7, 1.3, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
-
       } else {
         // ================= DẠNG 1: SPIDER (CHIẾN Y TƠ NHỆN) =================
-        // 1. Cánh màng tơ nhện trong mờ độc đáo (Web-wings)
         const flapAng = Math.sin(worldTime * 0.42) * 5 + flapPulse * 6;
         ctx.save();
         ctx.translate(-4, 2);
         ctx.rotate(-0.1 - flapPulse * 0.3 + Math.sin(worldTime * 0.42) * 0.18);
-
-        // Màng tơ trong suốt
-        ctx.fillStyle = "rgba(255, 255, 255, 0.4)";
-        ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
-        ctx.lineWidth = 1.2;
+        const wGrad = ctx.createLinearGradient(0, -18, -28, 6);
+        wGrad.addColorStop(0, "rgba(255,255,255,0.62)");
+        wGrad.addColorStop(1, "rgba(186,230,253,0.28)");
+        ctx.fillStyle = wGrad;
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.9)";
+        ctx.lineWidth = 1.25;
         ctx.beginPath();
         ctx.moveTo(0, -4);
-        ctx.quadraticCurveTo(-14, -22 - flapAng, -28, -12 - flapAng * 0.5);
+        ctx.bezierCurveTo(-12, -22 - flapAng, -24, -20 - flapAng * 0.6, -30, -11 - flapAng * 0.4);
         ctx.quadraticCurveTo(-26, 4, -4, 6);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
-
-        // Nan tơ nhện trên cánh
         ctx.beginPath();
-        ctx.moveTo(0, -2); ctx.lineTo(-24, -10 - flapAng * 0.4);
-        ctx.moveTo(0, 0); ctx.lineTo(-26, -2);
-        ctx.moveTo(0, 2); ctx.lineTo(-20, 5);
-        ctx.stroke();
-
-        // Cung tơ nối
-        ctx.beginPath();
-        ctx.arc(-14, -5, 8, -0.6, 1.2);
+        ctx.moveTo(0, -2); ctx.quadraticCurveTo(-13, -8 - flapAng * 0.3, -25, -10 - flapAng * 0.4);
+        ctx.moveTo(0, 0); ctx.quadraticCurveTo(-14, -1, -26, -2);
+        ctx.moveTo(0, 2); ctx.quadraticCurveTo(-11, 4, -20, 5);
         ctx.stroke();
         ctx.restore();
 
-        // 2. Thân chim phân chia 2 nửa Đỏ / Xanh lam (Spider-Man Suit)
-        ctx.fillStyle = "#1d4ed8";
-        ctx.beginPath();
-        ctx.ellipse(0, 0, 19, 15, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = "#dc2626";
-        ctx.beginPath();
-        ctx.ellipse(4, 0, 14, 14, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.strokeStyle = "#991b1b";
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-
-        // 3. Họa tiết lưới tơ nhện sắc nét trên ngực đỏ
-        ctx.strokeStyle = "rgba(15, 23, 42, 0.75)";
-        ctx.lineWidth = 1.1;
-        for (let a = -0.7; a <= 0.7; a += 0.35) {
+        // 2. Thân chim điêu khắc cắt mảng Đỏ / Xanh (không chồng 2 hình ellipse thô)
+        const traceSpider = () => {
           ctx.beginPath();
-          ctx.moveTo(4, 0);
-          ctx.lineTo(4 + Math.cos(a) * 14, Math.sin(a) * 14);
+          ctx.moveTo(-18, 1);
+          ctx.bezierCurveTo(-15, -13, 3, -16, 16, -7);
+          ctx.quadraticCurveTo(21, -1, 17, 6);
+          ctx.bezierCurveTo(9, 15, -10, 15, -18, 1);
+          ctx.closePath();
+        };
+        const blueGrad = ctx.createLinearGradient(-18, -14, 16, 15);
+        blueGrad.addColorStop(0, "#3b82f6");
+        blueGrad.addColorStop(0.55, "#1d4ed8");
+        blueGrad.addColorStop(1, "#1e3a8a");
+        ctx.fillStyle = blueGrad;
+        traceSpider();
+        ctx.fill();
+
+        // Mảng giáp đỏ & lưới tơ uốn cong clip trong thân
+        ctx.save();
+        traceSpider();
+        ctx.clip();
+        const redGrad = ctx.createLinearGradient(-2, -16, 20, 14);
+        redGrad.addColorStop(0, "#f87171");
+        redGrad.addColorStop(0.45, "#dc2626");
+        redGrad.addColorStop(1, "#991b1b");
+        ctx.fillStyle = redGrad;
+        ctx.beginPath();
+        ctx.moveTo(-6, -18);
+        ctx.bezierCurveTo(-10, -4, -3, 6, 4, 16);
+        ctx.lineTo(24, 16);
+        ctx.lineTo(24, -18);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = "rgba(15, 23, 42, 0.72)";
+        ctx.lineWidth = 1.0;
+        for (let a = -0.8; a <= 0.8; a += 0.4) {
+          ctx.beginPath();
+          ctx.moveTo(6, -1);
+          ctx.quadraticCurveTo(6 + Math.cos(a) * 9, -1 + Math.sin(a) * 7, 6 + Math.cos(a) * 16, -1 + Math.sin(a) * 15);
           ctx.stroke();
         }
         ctx.beginPath();
-        ctx.ellipse(4, 0, 7, 7, 0, -0.9, 0.9);
+        ctx.moveTo(-3, -9); ctx.quadraticCurveTo(4, -2, -2, 8);
+        ctx.moveTo(4, -12); ctx.quadraticCurveTo(10, -1, 5, 11);
+        ctx.moveTo(11, -11); ctx.quadraticCurveTo(16, 0, 12, 10);
         ctx.stroke();
+        ctx.restore();
+
+        applySkinMaterial(ctx, "silk", { x: -20, y: -17, w: 42, h: 34 }, 0.22, traceSpider);
+        ctx.strokeStyle = "rgba(255,255,255,0.6)";
+        ctx.lineWidth = 1.4;
         ctx.beginPath();
-        ctx.ellipse(4, 0, 12, 12, 0, -0.85, 0.85);
+        ctx.moveTo(-12, -8); ctx.quadraticCurveTo(2, -14, 14, -7);
+        ctx.stroke();
+        ctx.strokeStyle = "#7f1d1d";
+        ctx.lineWidth = 1.7;
+        traceSpider();
         ctx.stroke();
 
-        // 4. Biểu tượng nhện đen cách điệu trên ngực
+        // 3. Biểu tượng nhện đen cách điệu trên ngực
         ctx.fillStyle = "#09090b";
         ctx.beginPath();
-        ctx.ellipse(2, 0, 2.5, 4.2, 0, 0, Math.PI * 2);
+        ctx.moveTo(2, -4.2); ctx.quadraticCurveTo(5, 0, 2, 4.2); ctx.quadraticCurveTo(-1, 0, 2, -4.2); ctx.closePath();
         ctx.fill();
         ctx.strokeStyle = "#09090b";
         ctx.lineWidth = 1.1;
         ctx.beginPath();
-        ctx.moveTo(2, -2); ctx.lineTo(7, -5); ctx.lineTo(9, -4);
-        ctx.moveTo(2, -1); ctx.lineTo(8, -2); ctx.lineTo(10, -1);
-        ctx.moveTo(2, 1); ctx.lineTo(8, 2); ctx.lineTo(10, 1);
-        ctx.moveTo(2, 2); ctx.lineTo(7, 5); ctx.lineTo(9, 4);
-        ctx.moveTo(1, -2); ctx.lineTo(-3, -5); ctx.lineTo(-5, -4);
-        ctx.moveTo(1, 2); ctx.lineTo(-3, 5); ctx.lineTo(-5, 4);
+        ctx.moveTo(2, -2); ctx.quadraticCurveTo(6, -5, 9, -4);
+        ctx.moveTo(2, -1); ctx.quadraticCurveTo(7, -2.5, 10, -1);
+        ctx.moveTo(2, 1); ctx.quadraticCurveTo(7, 2.5, 10, 1);
+        ctx.moveTo(2, 2); ctx.quadraticCurveTo(6, 5, 9, 4);
+        ctx.moveTo(1, -2); ctx.quadraticCurveTo(-3, -5, -5, -4);
+        ctx.moveTo(1, 2); ctx.quadraticCurveTo(-3, 5, -5, 4);
         ctx.stroke();
 
-        // 5. Mỏ sắc nét thanh thoát
+        // 4. Mỏ cong 2 mảnh
         ctx.fillStyle = "#fde047";
-        ctx.strokeStyle = "#b45309";
-        ctx.lineWidth = 1.1;
+        ctx.strokeStyle = "#92400e";
+        ctx.lineWidth = 1.15;
         ctx.beginPath();
-        ctx.moveTo(14, -3);
-        ctx.lineTo(26, 2);
-        ctx.lineTo(14, 6);
+        ctx.moveTo(14, -2.8);
+        ctx.quadraticCurveTo(23, -1.5, 27, 2);
+        ctx.quadraticCurveTo(21, 3.8, 14, 3);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#f59e0b";
+        ctx.beginPath();
+        ctx.moveTo(14, 2.8);
+        ctx.quadraticCurveTo(21, 3.2, 24.5, 3.2);
+        ctx.quadraticCurveTo(19, 6.8, 14, 6);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
 
-        // 6. Mắt giọt nước Spider-Man trứ danh (Viền đen dày, tròng trắng tinh khôi)
+        // 5. Mắt giọt nước Spider-Man sắc nét
         ctx.save();
         ctx.lineWidth = 2.4;
         ctx.strokeStyle = "#09090b";
         ctx.fillStyle = "#ffffff";
         ctx.beginPath();
         ctx.moveTo(6, -8);
-        ctx.quadraticCurveTo(15, -12, 17, -4);
+        ctx.quadraticCurveTo(15, -12.5, 17.5, -4);
         ctx.quadraticCurveTo(12, -2, 6, -5);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
-
         ctx.strokeStyle = "#38bdf8";
-        ctx.lineWidth = 1.0;
+        ctx.lineWidth = 0.95;
         ctx.stroke();
         ctx.restore();
       }
     }
 
     // ---- Hàm vẽ đặc biệt cho Skin Thành Tựu 500 Điểm: Vạn Kiếm Tối Cao (2 Dạng) ----
-    function drawBladeSovereign(scale, rotation) {
+    function drawBladeSovereign(scale, rotation, rigPose) {
       const isAbyssal = skinForms.bladeSovereign === "abyssal";
+      if (rigPose) ctx.scale(rigPose.squashX, rigPose.squashY);
+
+      const drawOrbitSword = (x, y, a, plate, rim, edge, rune) => {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(a + Math.PI * 0.5);
+        ctx.fillStyle = plate;
+        ctx.strokeStyle = rune;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(0, -11);
+        ctx.quadraticCurveTo(3.2, -2, 2.6, 5);
+        ctx.lineTo(0, 9.5);
+        ctx.lineTo(-2.6, 5);
+        ctx.quadraticCurveTo(-3.2, -2, 0, -11);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Sculpted crossguard & pommel (zero fillRect)
+        ctx.fillStyle = edge;
+        ctx.beginPath();
+        ctx.moveTo(-4.8, 7.2); ctx.quadraticCurveTo(0, 5.2, 4.8, 7.2);
+        ctx.quadraticCurveTo(0, 9.2, -4.8, 7.2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = rim;
+        ctx.beginPath();
+        ctx.moveTo(0, 8.2); ctx.lineTo(1.8, 11.2); ctx.lineTo(0, 13.4); ctx.lineTo(-1.8, 11.2); ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      };
+
+      const traceArmorBody = () => {
+        ctx.beginPath();
+        ctx.moveTo(-18, 0);
+        ctx.bezierCurveTo(-15, -14, 3, -17, 16, -7);
+        ctx.quadraticCurveTo(22, -1, 18, 7);
+        ctx.bezierCurveTo(10, 16, -11, 15, -18, 0);
+        ctx.closePath();
+      };
 
       if (isAbyssal) {
-        // ================= DẠNG 2: ABYSSAL BLADE (MA KIẾM VỰC THẲM) =================
-        const cPlate = "#09090b";
-        const cEdge = "#991b1b";
-        const cRune = "#ef4444";
-
-        // 1. 2 Hộ thể kiếm ma quái bay lơ lửng xoay quanh
+        const cPlate = "#09090b", cEdge = "#991b1b", cRune = "#ef4444";
         const orb = worldTime * 0.065;
-        const s1x = Math.cos(orb) * 26 - 4;
-        const s1y = Math.sin(orb) * 16;
-        const s2x = Math.cos(orb + Math.PI) * 26 - 4;
-        const s2y = Math.sin(orb + Math.PI) * 16;
+        drawOrbitSword(Math.cos(orb) * 26 - 4, Math.sin(orb) * 16, orb, cPlate, cRune, cEdge, cRune);
+        drawOrbitSword(Math.cos(orb + Math.PI) * 26 - 4, Math.sin(orb + Math.PI) * 16, orb + Math.PI, cPlate, cRune, cEdge, cRune);
 
-        for (const pt of [{ x: s1x, y: s1y, a: orb }, { x: s2x, y: s2y, a: orb + Math.PI }]) {
-          ctx.save();
-          ctx.translate(pt.x, pt.y);
-          ctx.rotate(pt.a + Math.PI * 0.5);
-          ctx.fillStyle = cPlate;
-          ctx.strokeStyle = cRune;
-          ctx.lineWidth = 1.2;
-          ctx.beginPath();
-          ctx.moveTo(0, -10);
-          ctx.lineTo(3, 3);
-          ctx.lineTo(0, 10);
-          ctx.lineTo(-3, 3);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
-          ctx.fillStyle = cEdge;
-          ctx.fillRect(-2, 10, 4, 3);
-          ctx.restore();
-        }
-
-        // 2. 5 Cánh Ma Kiếm răng cưa đen viền đỏ xòe quạt phía sau
         const flapSwing = Math.sin(worldTime * 0.45) * 4 + flapPulse * 6;
         ctx.save();
         ctx.translate(-6, 2);
         for (let i = 0; i < 5; i++) {
           const ang = -0.7 + i * 0.35 + (flapSwing * 0.03);
-          const swordLen = 34 - Math.abs(i - 2) * 4;
+          const swordLen = 35 - Math.abs(i - 2) * 4;
           ctx.save();
           ctx.rotate(ang);
-
-          ctx.fillStyle = cPlate;
+          const bGrad = ctx.createLinearGradient(0, 0, -swordLen, 0);
+          bGrad.addColorStop(0, "#27272a"); bGrad.addColorStop(0.65, cPlate); bGrad.addColorStop(1, cEdge);
+          ctx.fillStyle = bGrad;
           ctx.strokeStyle = i % 2 === 0 ? cRune : cEdge;
-          ctx.lineWidth = 1.3;
+          ctx.lineWidth = 1.25;
           ctx.beginPath();
           ctx.moveTo(0, 0);
-          ctx.lineTo(-swordLen * 0.4, -4);
-          ctx.lineTo(-swordLen * 0.7, -2);
+          ctx.quadraticCurveTo(-swordLen * 0.35, -4.5, -swordLen * 0.68, -2.2);
           ctx.lineTo(-swordLen, 0);
-          ctx.lineTo(-swordLen * 0.7, 2);
-          ctx.lineTo(-swordLen * 0.4, 4);
+          ctx.lineTo(-swordLen * 0.68, 2.2);
+          ctx.quadraticCurveTo(-swordLen * 0.35, 4.5, 0, 0);
           ctx.closePath();
           ctx.fill();
           ctx.stroke();
-
-          ctx.strokeStyle = cRune;
-          ctx.lineWidth = 1.0;
-          ctx.beginPath();
-          ctx.moveTo(0, 0);
-          ctx.lineTo(-swordLen * 0.75, 0);
-          ctx.stroke();
-
+          ctx.strokeStyle = cRune; ctx.lineWidth = 1.0;
+          ctx.beginPath(); ctx.moveTo(-2, 0); ctx.lineTo(-swordLen * 0.78, 0); ctx.stroke();
           ctx.restore();
         }
         ctx.restore();
 
-        // 3. Giáp thân hắc diện thạch obsidian góc cạnh
         const armorGrad = ctx.createLinearGradient(-18, -15, 18, 15);
-        armorGrad.addColorStop(0, "#27272a");
-        armorGrad.addColorStop(0.5, cPlate);
-        armorGrad.addColorStop(1, "#18181b");
-
+        armorGrad.addColorStop(0, "#3f3f46"); armorGrad.addColorStop(0.45, cPlate); armorGrad.addColorStop(1, "#18181b");
         ctx.fillStyle = armorGrad;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, 19, 15, 0, 0, Math.PI * 2);
+        traceArmorBody();
         ctx.fill();
-        ctx.strokeStyle = cEdge;
-        ctx.lineWidth = 1.6;
+        applySkinMaterial(ctx, "metal", { x: -20, y: -18, w: 43, h: 35 }, 0.28, traceArmorBody);
+        ctx.strokeStyle = "rgba(248,113,113,0.72)"; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(-12, -9); ctx.quadraticCurveTo(3, -15, 14, -7); ctx.stroke();
+        ctx.strokeStyle = cEdge; ctx.lineWidth = 1.7;
+        traceArmorBody();
         ctx.stroke();
 
-        ctx.strokeStyle = cRune;
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.moveTo(-8, -4); ctx.lineTo(-2, 2); ctx.lineTo(4, -1); ctx.lineTo(8, 6);
-        ctx.stroke();
+        ctx.strokeStyle = cRune; ctx.lineWidth = 1.25;
+        ctx.beginPath(); ctx.moveTo(-8, -4); ctx.quadraticCurveTo(-3, 2, -2, 2); ctx.quadraticCurveTo(2, -3, 4, -1); ctx.quadraticCurveTo(7, 3, 8, 6); ctx.stroke();
 
-        // 4. Mỏ dao găm obsidian sắc bén nẹp viền máu
-        ctx.fillStyle = "#18181b";
-        ctx.strokeStyle = cRune;
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.moveTo(14, -3);
-        ctx.lineTo(28, 2);
-        ctx.lineTo(14, 6);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
+        // Mỏ dao găm obsidian 2 mảnh cong
+        ctx.fillStyle = "#18181b"; ctx.strokeStyle = cRune; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(14, -3); ctx.quadraticCurveTo(23, -1.5, 29, 2); ctx.quadraticCurveTo(21, 3.8, 14, 3); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#09090b";
+        ctx.beginPath(); ctx.moveTo(14, 3); ctx.quadraticCurveTo(21, 3.5, 25, 3.5); ctx.quadraticCurveTo(19, 7, 14, 6.2); ctx.closePath(); ctx.fill(); ctx.stroke();
 
-        // 5. Khe ngắm Visor ma quái đỏ rực
-        ctx.fillStyle = "#ef4444";
-        ctx.strokeStyle = "#7f1d1d";
-        ctx.lineWidth = 1.8;
-        ctx.beginPath();
-        ctx.moveTo(6, -6);
-        ctx.lineTo(16, -6);
-        ctx.lineTo(15, -3);
-        ctx.lineTo(7, -3);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.fillStyle = "#ffffff";
-        ctx.beginPath();
-        ctx.arc(12, -4.5, 1.2, 0, Math.PI * 2);
-        ctx.fill();
-
+        // Visor ma quái đỏ rực
+        ctx.fillStyle = "#ef4444"; ctx.strokeStyle = "#7f1d1d"; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(6, -6.5); ctx.quadraticCurveTo(12, -7.8, 17, -5.2); ctx.lineTo(15, -2.5); ctx.quadraticCurveTo(11, -3.5, 6.5, -3); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.arc(12.2 + Math.sin(worldTime * 0.14) * 1.2, -4.6, 1.2, 0, Math.PI * 2); ctx.fill();
       } else {
-        // ================= DẠNG 1: DIVINE BLADE (THÁNH KIẾM HOÀNG KIM) =================
-        const cPlate = "#f8fafc";
-        const cTrim = "#eab308";
-        const cGold = "#fde047";
-
-        // 1. 2 Hộ thể kiếm hoàng kim bay lơ lửng xoay quanh
+        const cPlate = "#f8fafc", cTrim = "#eab308", cGold = "#fde047";
         const orb = worldTime * 0.06;
-        const s1x = Math.cos(orb) * 26 - 4;
-        const s1y = Math.sin(orb) * 16;
-        const s2x = Math.cos(orb + Math.PI) * 26 - 4;
-        const s2y = Math.sin(orb + Math.PI) * 16;
+        drawOrbitSword(Math.cos(orb) * 26 - 4, Math.sin(orb) * 16, orb, cPlate, cGold, cTrim, cTrim);
+        drawOrbitSword(Math.cos(orb + Math.PI) * 26 - 4, Math.sin(orb + Math.PI) * 16, orb + Math.PI, cPlate, cGold, cTrim, cTrim);
 
-        for (const pt of [{ x: s1x, y: s1y, a: orb }, { x: s2x, y: s2y, a: orb + Math.PI }]) {
-          ctx.save();
-          ctx.translate(pt.x, pt.y);
-          ctx.rotate(pt.a + Math.PI * 0.5);
-          ctx.fillStyle = cPlate;
-          ctx.strokeStyle = cTrim;
-          ctx.lineWidth = 1.2;
-          ctx.beginPath();
-          ctx.moveTo(0, -10);
-          ctx.lineTo(3, 2);
-          ctx.lineTo(0, 9);
-          ctx.lineTo(-3, 2);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
-          ctx.fillStyle = cTrim;
-          ctx.fillRect(-2, 9, 4, 3);
-          ctx.restore();
-        }
-
-        // 2. 5 Cánh Thánh Kiếm hoàng kim xòe quạt phía sau
         const flapSwing = Math.sin(worldTime * 0.45) * 4 + flapPulse * 6;
         ctx.save();
         ctx.translate(-6, 2);
         for (let i = 0; i < 5; i++) {
           const ang = -0.7 + i * 0.35 + (flapSwing * 0.03);
-          const swordLen = 34 - Math.abs(i - 2) * 4;
+          const swordLen = 35 - Math.abs(i - 2) * 4;
           ctx.save();
           ctx.rotate(ang);
-
-          ctx.fillStyle = cPlate;
+          const bGrad = ctx.createLinearGradient(0, 0, -swordLen, 0);
+          bGrad.addColorStop(0, "#ffffff"); bGrad.addColorStop(0.65, "#e2e8f0"); bGrad.addColorStop(1, cGold);
+          ctx.fillStyle = bGrad;
           ctx.strokeStyle = cTrim;
-          ctx.lineWidth = 1.3;
+          ctx.lineWidth = 1.25;
           ctx.beginPath();
           ctx.moveTo(0, 0);
-          ctx.lineTo(-swordLen * 0.3, -3);
-          ctx.lineTo(-swordLen, 0);
-          ctx.lineTo(-swordLen * 0.3, 3);
+          ctx.quadraticCurveTo(-swordLen * 0.32, -4.0, -swordLen, 0);
+          ctx.quadraticCurveTo(-swordLen * 0.32, 4.0, 0, 0);
           ctx.closePath();
           ctx.fill();
           ctx.stroke();
-
-          ctx.strokeStyle = cGold;
-          ctx.lineWidth = 1.1;
-          ctx.beginPath();
-          ctx.moveTo(0, 0);
-          ctx.lineTo(-swordLen * 0.75, 0);
-          ctx.stroke();
-
+          ctx.strokeStyle = cGold; ctx.lineWidth = 1.1;
+          ctx.beginPath(); ctx.moveTo(-2, 0); ctx.lineTo(-swordLen * 0.78, 0); ctx.stroke();
           ctx.restore();
         }
         ctx.restore();
 
-        // 3. Giáp hiệp sĩ bạch kim nẹp viền vàng vương giả
         const knightGrad = ctx.createLinearGradient(-18, -15, 18, 15);
-        knightGrad.addColorStop(0, "#ffffff");
-        knightGrad.addColorStop(0.5, "#e2e8f0");
-        knightGrad.addColorStop(1, "#cbd5e1");
-
+        knightGrad.addColorStop(0, "#ffffff"); knightGrad.addColorStop(0.48, "#e2e8f0"); knightGrad.addColorStop(1, "#94a3b8");
         ctx.fillStyle = knightGrad;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, 19, 15, 0, 0, Math.PI * 2);
+        traceArmorBody();
         ctx.fill();
-        ctx.strokeStyle = cTrim;
-        ctx.lineWidth = 1.8;
+        applySkinMaterial(ctx, "metal", { x: -20, y: -18, w: 43, h: 35 }, 0.25, traceArmorBody);
+        ctx.strokeStyle = "rgba(255,255,255,0.85)"; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(-12, -9); ctx.quadraticCurveTo(3, -15, 14, -7); ctx.stroke();
+        ctx.strokeStyle = cTrim; ctx.lineWidth = 1.8;
+        traceArmorBody();
         ctx.stroke();
 
-        ctx.strokeStyle = cGold;
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.arc(0, 0, 12, -0.6, 0.6);
-        ctx.stroke();
+        ctx.strokeStyle = cGold; ctx.lineWidth = 1.3;
+        ctx.beginPath(); ctx.arc(0, 1, 11.5, -0.7, 0.7); ctx.stroke();
 
-        // 4. Mỏ kiếm thương vàng kim (lance beak)
-        ctx.fillStyle = cGold;
-        ctx.strokeStyle = cTrim;
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.moveTo(14, -3);
-        ctx.lineTo(28, 2);
-        ctx.lineTo(14, 6);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
+        // Mỏ kiếm thương vàng kim 2 mảnh cong
+        ctx.fillStyle = cGold; ctx.strokeStyle = cTrim; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(14, -3); ctx.quadraticCurveTo(23, -1.5, 29, 2); ctx.quadraticCurveTo(21, 3.8, 14, 3); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#f59e0b";
+        ctx.beginPath(); ctx.moveTo(14, 3); ctx.quadraticCurveTo(21, 3.5, 25, 3.5); ctx.quadraticCurveTo(19, 7, 14, 6.2); ctx.closePath(); ctx.fill(); ctx.stroke();
 
-        // 5. Visor hiệp sĩ lam ngọc phát sáng uy nghiêm
-        ctx.fillStyle = "#38bdf8";
-        ctx.strokeStyle = "#0284c7";
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.moveTo(7, -6);
-        ctx.lineTo(16, -6);
-        ctx.lineTo(15, -3);
-        ctx.lineTo(8, -3);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.fillStyle = "#ffffff";
-        ctx.beginPath();
-        ctx.arc(12, -4.5, 1.2, 0, Math.PI * 2);
-        ctx.fill();
+        // Visor hiệp sĩ lam ngọc phát sáng
+        ctx.fillStyle = "#38bdf8"; ctx.strokeStyle = "#0284c7"; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(6.5, -6.5); ctx.quadraticCurveTo(12, -7.8, 17, -5.2); ctx.lineTo(15, -2.5); ctx.quadraticCurveTo(11, -3.5, 7, -3); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.arc(12.2 + Math.sin(worldTime * 0.14) * 1.2, -4.6, 1.2, 0, Math.PI * 2); ctx.fill();
       }
     }
 
-        function drawPixelOverlord(scale = 1, rotation = 0) {
-      const u = 3;
+    function drawPixelOverlord(scale = 1, rotation = 0, rigPose) {
+      const u = 2.1;
       const px = (gx, gy, gw, gh, color) => {
         ctx.fillStyle = color;
         ctx.fillRect(gx * u, gy * u, gw * u, gh * u);
       };
       const curEra = skinForms.pixelOverlord || "8bit";
-      const stepWing = Math.floor(worldTime * 0.18) % 2;
+      const flapFrame = Math.floor(worldTime * 0.22) % 3;
+      const wingY = flapFrame === 0 ? -1 : (flapFrame === 1 ? -3 : 1);
+      const bobY = rigPose ? Math.round(Math.sin(worldTime * 0.16) * 0.6) : 0;
+
+      const drawBody16x12 = (outline, main, hi, mid, shade, ditherCol, ox = 0, oy = 0) => {
+        // Stepped 16x12 rounded bird silhouette
+        px(-5 + ox, -6 + oy, 10, 1, outline);
+        px(-6 + ox, -5 + oy, 1, 1, outline); px(5 + ox, -5 + oy, 1, 1, outline);
+        px(-7 + ox, -4 + oy, 1, 2, outline); px(6 + ox, -4 + oy, 1, 2, outline);
+        px(-8 + ox, -2 + oy, 1, 5, outline); px(7 + ox, -2 + oy, 1, 5, outline);
+        px(-7 + ox, 3 + oy, 1, 2, outline);  px(6 + ox, 3 + oy, 1, 2, outline);
+        px(-6 + ox, 5 + oy, 1, 1, outline);  px(5 + ox, 5 + oy, 1, 1, outline);
+        px(-5 + ox, 6 + oy, 10, 1, outline);
+        // Core fill
+        px(-5 + ox, -5 + oy, 10, 10, main);
+        px(-6 + ox, -4 + oy, 12, 8, main);
+        px(-7 + ox, -2 + oy, 14, 5, main);
+        // Top specular highlight
+        px(-4 + ox, -5 + oy, 6, 1, hi);
+        px(-5 + ox, -4 + oy, 3, 1, hi);
+        // Belly & shading bands + checkerboard dither
+        px(-6 + ox, 1 + oy, 12, 3, mid);
+        px(-5 + ox, 4 + oy, 10, 2, shade);
+        for (let dx = -5; dx < 5; dx += 2) px(dx + ox, 0 + oy, 1, 1, ditherCol);
+        for (let dx = -4; dx < 5; dx += 2) px(dx + ox, 3 + oy, 1, 1, shade);
+      };
+
+      const drawWing3Frame = (outline, top, mid, shade, ox = 0, oy = 0) => {
+        const y = wingY + oy;
+        px(-7 + ox, y, 6, 1, outline);
+        px(-8 + ox, y + 1, 7, 2, top);
+        px(-7 + ox, y + 2, 6, 1, mid);
+        px(-6 + ox, y + 3, 5, 1, shade);
+        px(-7 + ox, y + 4, 5, 1, outline);
+        if (flapFrame === 1) px(-9 + ox, y, 2, 2, top);
+        if (flapFrame === 2) px(-9 + ox, y + 2, 2, 2, shade);
+      };
 
       if (curEra === "8bit") {
-        // GameBoy 4-color palette: #0f380f, #306230, #8bac0f, #9bbc0f
-        // Viền đen/thân bo bậc 4 góc (10x8)
-        px(-4, -4, 8, 1, "#0f380f");
-        px(-4, 3, 8, 1, "#0f380f");
-        px(-5, -3, 1, 6, "#0f380f");
-        px(4, -3, 1, 6, "#0f380f");
-        px(-4, -3, 8, 6, "#9bbc0f");
-
-        // Bụng & bóng
-        px(-3, 0, 6, 3, "#8bac0f");
-        px(-2, 1, 5, 2, "#306230");
-
-        // Mắt 1 ô vuông
-        px(2, -2, 1, 1, "#0f380f");
-
-        // Mỏ vuông 3x2 ô
-        px(4, -1, 3, 2, "#0f380f");
-        px(5, 0, 2, 1, "#8bac0f");
-
-        // Cánh 4x2 ô nhấp lên xuống theo stepWing
-        const wy = stepWing === 0 ? 0 : -2;
-        px(-4, wy, 4, 2, "#8bac0f");
-        px(-3, wy + 1, 3, 1, "#306230");
-        px(-4, wy, 4, 1, "#0f380f");
+        // GameBoy 4-color dither + LCD scanline stripes
+        drawBody16x12("#0f380f", "#9bbc0f", "#9bbc0f", "#8bac0f", "#306230", "#8bac0f", 0, bobY);
+        px(2, -3 + bobY, 2, 2, "#9bbc0f");
+        px(3, -3 + bobY, 1, 2, "#0f380f");
+        // Beak 4x3 stepped
+        px(7, -1 + bobY, 4, 1, "#0f380f");
+        px(7, 0 + bobY, 4, 1, "#8bac0f");
+        px(7, 1 + bobY, 3, 1, "#306230");
+        px(7, 2 + bobY, 3, 1, "#0f380f");
+        drawWing3Frame("#0f380f", "#9bbc0f", "#8bac0f", "#306230", 0, bobY);
+        // Subtle pixel tail tuft
+        px(-10, -1 + bobY, 2, 2, "#306230");
+        px(-9, -2 + bobY, 1, 1, "#0f380f");
+        // Fine LCD scanlines
+        ctx.save();
+        ctx.globalAlpha = 0.14;
+        for (let sy = -5; sy <= 5; sy += 2) px(-7, sy + bobY, 14, 0.35, "#0f380f");
+        ctx.restore();
       } else if (curEra === "16bit") {
-        // Arcade 16-Bit: Thân vàng rực #fde047 viền đen #18181b, bụng cam #f97316
-        px(-4, -4, 8, 1, "#18181b");
-        px(-4, 3, 8, 1, "#18181b");
-        px(-5, -3, 1, 6, "#18181b");
-        px(4, -3, 1, 6, "#18181b");
-
-        px(-4, -3, 8, 6, "#fde047");
-        px(-3, 0, 6, 3, "#f97316");
-
-        // Mắt 2 ô trắng-đen
-        px(1, -2, 1, 1, "#ffffff");
-        px(2, -2, 1, 1, "#18181b");
-
-        // Mỏ đỏ-cam
-        px(4, -1, 3, 2, "#dc2626");
-        px(4, 0, 3, 1, "#f97316");
-        px(4, -1, 1, 2, "#18181b");
-
-        // Băng đô đỏ ngang trán + đuôi vẫy
-        px(-4, -3, 8, 2, "#dc2626");
-        px(1, -3, 2, 1, "#fef08a");
-        const rOff = stepWing === 0 ? 0 : 1;
-        px(-7 - rOff, -3 + rOff, 3, 1, "#dc2626");
-        px(-9 - rOff, -2 + rOff, 3, 1, "#991b1b");
-
-        // Cánh xếp 2 bậc vàng-cam-đỏ
-        const wy = stepWing === 0 ? 0 : -2;
-        px(-4, wy, 4, 2, "#fde047");
-        px(-3, wy + 1, 3, 1, "#f97316");
-        px(-2, wy + 1, 2, 1, "#dc2626");
-        px(-4, wy, 4, 1, "#18181b");
+        // Arcade 16-bit golden crest + waving 3-segment headband
+        drawBody16x12("#18181b", "#fde047", "#fef9c3", "#f59e0b", "#c2410c", "#fbbf24", 0, bobY);
+        // Eye + glint
+        px(1, -3 + bobY, 3, 2, "#ffffff");
+        px(3, -3 + bobY, 1, 2, "#18181b");
+        px(2, -3 + bobY, 1, 1, "#fef9c3");
+        // Beak crimson/orange
+        px(7, -1 + bobY, 4, 1, "#18181b");
+        px(7, 0 + bobY, 5, 1, "#ef4444");
+        px(7, 1 + bobY, 4, 1, "#f97316");
+        px(7, 2 + bobY, 3, 1, "#18181b");
+        // Headband + 3-segment waving ribbon
+        px(-6, -4 + bobY, 12, 2, "#dc2626");
+        px(2, -4 + bobY, 2, 1, "#fef08a");
+        const w1 = Math.round(Math.sin(worldTime * 0.28) * 1.1);
+        const w2 = Math.round(Math.cos(worldTime * 0.28) * 1.4);
+        px(-9, -4 + bobY + w1, 3, 2, "#dc2626");
+        px(-12, -3 + bobY + w2, 3, 1, "#b91c1c");
+        px(-15, -2 + bobY + w1, 3, 1, "#7f1d1d");
+        drawWing3Frame("#18181b", "#fef08a", "#f97316", "#b91c1c", 0, bobY);
       } else if (curEra === "neon") {
-        // Neon Synthwave: Thân tím đêm #1e1b4b, viền hồng #ff2a85 & cyan #00f5d4
-        px(-5, -4, 10, 8, "#ff2a85");
-        px(-4, -3, 8, 6, "#1e1b4b");
-        px(-3, 0, 6, 3, "#312e81");
-
-        // Kính râm pixel màu đen có vạch phản chiếu Cyan chạy chéo
-        px(0, -2, 5, 2, "#09090b");
-        px(2, -2, 1, 1, "#00f5d4");
-        px(1, -1, 1, 1, "#00f5d4");
-        px(4, -2, 1, 1, "#00f5d4");
-
-        // Mỏ neon
-        px(4, 0, 3, 1, "#ff2a85");
-        px(4, 1, 2, 1, "#00f5d4");
-
-        // Cánh lưới năng lượng hồng-cyan
-        const wy = stepWing === 0 ? 0 : -2;
-        px(-4, wy, 4, 2, "#ff2a85");
-        px(-3, wy + 1, 3, 1, "#00f5d4");
-
-        // Đuôi Equalizer: 3 cột sóng âm pixel phía sau
-        const cols = [-9, -7, -5];
-        const barColors = ["#7e22ce", "#ff2a85", "#00f5d4"];
-        for (let c = 0; c < 3; c++) {
-          const h = 1 + Math.floor(Math.abs(Math.sin(worldTime * 0.25 + c * 1.2)) * 4);
+        // Synthwave 16x12 + sweeping cyan visor glare + 5-bar equalizer
+        drawBody16x12("#ff2a85", "#1e1b4b", "#6366f1", "#312e81", "#0f172a", "#4c1d95", 0, bobY);
+        // Inner cyan rim
+        px(-5, -5 + bobY, 10, 1, "#00f5d4");
+        // Shades + animated diagonal glare
+        px(0, -3 + bobY, 7, 3, "#09090b");
+        const gShift = Math.floor(worldTime * 0.16) % 5;
+        px(1 + gShift, -3 + bobY, 1, 1, "#00f5d4");
+        px(gShift, -2 + bobY, 1, 1, "#ffffff");
+        px(4, -2 + bobY, 2, 1, "#ff2a85");
+        // Beak neon
+        px(7, 0 + bobY, 4, 1, "#ff2a85");
+        px(7, 1 + bobY, 3, 1, "#00f5d4");
+        drawWing3Frame("#00f5d4", "#ff2a85", "#d946ef", "#3b0764", 0, bobY);
+        // 5-bar audio equalizer tail
+        const barColors = ["#7e22ce", "#c026d3", "#ff2a85", "#38bdf8", "#00f5d4"];
+        for (let c = 0; c < 5; c++) {
+          const h = 1 + Math.floor(Math.abs(Math.sin(worldTime * 0.25 + c * 0.9)) * 5);
           for (let yb = 0; yb < h; yb++) {
-            px(cols[c], 2 - yb, 1, 1, barColors[(c + yb) % 3]);
+            px(-16 + c * 2, 3 + bobY - yb, 1, 1, barColors[(c + yb) % barColors.length]);
           }
         }
       } else if (curEra === "glitch") {
-        // Siêu Thực Thể Glitch: tách kênh RGB + 4 khối Voxel bay xoay
-        const rgbOff = 1 + Math.floor(Math.random() * 2);
-
-        // Kênh đỏ
+        // Sinusoidal smooth RGB split + floating voxel shards (no Math.random strobe)
+        const drift = Math.sin(worldTime * 0.35) * 1.4;
+        ctx.save();
         ctx.globalAlpha = 0.55;
-        px(-4 - rgbOff, -3, 8, 6, "#ff0055");
-        px(4 - rgbOff, -1, 3, 2, "#ff0055");
+        drawBody16x12("#ff0055", "#ff0055", "#ff0055", "#ff0055", "#ff0055", "#ff0055", -drift - 0.8, bobY);
+        drawBody16x12("#00ffcc", "#00ffcc", "#00ffcc", "#00ffcc", "#00ffcc", "#00ffcc", drift + 0.8, bobY);
+        ctx.restore();
 
-        // Kênh cyan
-        px(-4 + rgbOff, -3, 8, 6, "#00ffcc");
-        px(4 + rgbOff, -1, 3, 2, "#00ffcc");
+        drawBody16x12("#09090b", "#f8fafc", "#ffffff", "#cbd5e1", "#0f172a", "#334155", 0, bobY);
+        // Glitch eyes & beak
+        px(1, -3 + bobY, 2, 2, "#ff0055");
+        px(3, -3 + bobY, 2, 2, "#00ffcc");
+        px(7, -1 + bobY, 4, 1, "#ff0055");
+        px(7, 0 + bobY, 4, 1, "#00ffcc");
+        px(7, 1 + bobY, 3, 1, "#09090b");
+        drawWing3Frame("#09090b", "#ffffff", "#00ffcc", "#ff0055", 0, bobY);
 
-        // Thân chính
-        ctx.globalAlpha = 1.0;
-        px(-4, -4, 8, 1, "#09090b");
-        px(-4, 3, 8, 1, "#09090b");
-        px(-5, -3, 1, 6, "#09090b");
-        px(4, -3, 1, 6, "#09090b");
-        px(-4, -3, 8, 6, "#ffffff");
-        px(-3, 0, 6, 3, "#09090b");
-
-        // Mắt glitch
-        px(1, -2, 1, 1, "#ff0055");
-        px(2, -2, 1, 1, "#00ffcc");
-
-        // Mỏ
-        px(4, -1, 3, 2, "#ff0055");
-        px(4, 0, 3, 1, "#00ffcc");
-
-        // Cánh
-        const wy = stepWing === 0 ? 0 : -2;
-        px(-4, wy, 4, 2, "#09090b");
-        px(-3, wy + 1, 3, 1, "#00ffcc");
-
-        // 4 khối vuông Voxel bay quanh thân
-        const voxelColors = ["#ff0055", "#00ffcc", "#ffffff", "#fde047"];
-        const baseAng = Math.floor(worldTime * 0.08 * 4) * (Math.PI / 2);
-        for (let k = 0; k < 4; k++) {
-          const ang = baseAng + k * (Math.PI / 2);
-          const gx = Math.round(Math.cos(ang) * 7);
-          const gy = Math.round(Math.sin(ang) * 5);
-          px(gx, gy, 2, 2, voxelColors[k]);
+        // 6 smooth orbiting voxel shards
+        const voxelColors = ["#ff0055", "#00ffcc", "#ffffff", "#fde047", "#a855f7", "#38bdf8"];
+        for (let k = 0; k < 6; k++) {
+          const ang = worldTime * 0.08 + k * (Math.PI / 3);
+          const gx = Math.round(Math.cos(ang) * 10);
+          const gy = Math.round(Math.sin(ang) * 7) + bobY;
+          px(gx, gy, k % 2 === 0 ? 2 : 1, k % 2 === 0 ? 2 : 1, voxelColors[k]);
         }
       }
     }
 
-    function drawCyberPrime(scale, rotation) {
+    function drawCyberPrime(scale, rotation, rigPose) {
       const isNemesis = skinForms.cyberPrime === "nemesis";
+      if (rigPose) ctx.scale(rigPose.squashX, rigPose.squashY);
       const shift = transformFlash > 0 ? Math.sin(transformFlash * Math.PI) * 4.5 : 0;
       const armorMain = isNemesis ? "#0f172a" : "#dc2626";
       const armorHi = isNemesis ? "#312e81" : "#f87171";
       const armorSub = isNemesis ? "#581c87" : "#1d4ed8";
       const metalLight = isNemesis ? "#64748b" : "#e2e8f0";
-      const metalDark = isNemesis ? "#1e293b" : "#64748b";
+      const metalDark = isNemesis ? "#1e293b" : "#475569";
       const energyCol = isNemesis ? "#a855f7" : "#38bdf8";
       const visorCol = isNemesis ? "#ef4444" : "#38bdf8";
-      const flamePulse = 0.75 + Math.sin(worldTime * 0.55) * 0.25 + flapPulse * 0.45;
+      const flamePulse = 0.78 + Math.sin(worldTime * 0.55) * 0.22 + flapPulse * 0.45;
       const wingFlap = Math.sin(worldTime * 0.4) * 3.8 - flapPulse * 5;
 
-      // 1. Bộ cánh Jetwing / Seeker Wing phía sau (giáp tầng + khe Energon sáng)
+      // 1. Bộ cánh Jetwing / Seeker Wing điêu khắc cong có khe Energon
       ctx.save();
       ctx.translate(-6 - shift * 0.7, -2 - shift * 0.4);
-      ctx.fillStyle = isNemesis ? "#1e1b4b" : "#cbd5e1";
-      ctx.strokeStyle = "#0f172a";
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      if (isNemesis) {
-        // Cánh Seeker Decepticon sắc nhọn ngược
-        ctx.moveTo(2, -4);
-        ctx.lineTo(-26, -24 + wingFlap * 0.6);
-        ctx.lineTo(-16, -6 + wingFlap * 0.4);
-        ctx.lineTo(-28, 2 + wingFlap * 0.5);
-        ctx.lineTo(-4, 7);
-      } else {
-        // Đôi cánh Jetwing Optimus góc cạnh công nghệ cao
-        ctx.moveTo(2, -4);
-        ctx.lineTo(-24, -22 + wingFlap * 0.6);
-        ctx.lineTo(-30, -14 + wingFlap * 0.5);
-        ctx.lineTo(-18, -3 + wingFlap * 0.4);
-        ctx.lineTo(-26, 4 + wingFlap * 0.4);
-        ctx.lineTo(-4, 7);
-      }
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // Mạch Energon chạy dọc mép cánh Jetwing
-      ctx.strokeStyle = energyCol;
-      ctx.lineWidth = 2.0;
-      ctx.beginPath();
-      ctx.moveTo(-2, -3);
-      ctx.lineTo(-22, -17 + wingFlap * 0.55);
-      ctx.stroke();
-      ctx.restore();
-
-      // 2. Cặp ống xả crôm + Luồng đẩy plasma phản lực
-      ctx.save();
-      ctx.globalCompositeOperation = "lighter";
-      for (const py of [-7, 4]) {
-        const fLen = (10 + Math.random() * 5) * flamePulse;
-        const pGrad = ctx.createLinearGradient(-18 - fLen, py, -16, py);
-        pGrad.addColorStop(0, "rgba(56, 189, 248, 0)");
-        pGrad.addColorStop(0.55, isNemesis ? "#a855f7" : "#38bdf8");
-        pGrad.addColorStop(1, "#ffffff");
-        ctx.fillStyle = pGrad;
+      const wPath = () => {
         ctx.beginPath();
-        ctx.moveTo(-16, py - 2.6);
-        ctx.lineTo(-18 - fLen, py);
-        ctx.lineTo(-16, py + 2.6);
+        if (isNemesis) {
+          ctx.moveTo(2, -4);
+          ctx.quadraticCurveTo(-12, -20 + wingFlap * 0.5, -28, -24 + wingFlap * 0.6);
+          ctx.quadraticCurveTo(-20, -10 + wingFlap * 0.4, -15, -5 + wingFlap * 0.4);
+          ctx.lineTo(-29, 2 + wingFlap * 0.5);
+          ctx.quadraticCurveTo(-16, 8, -4, 7);
+        } else {
+          ctx.moveTo(2, -4);
+          ctx.quadraticCurveTo(-12, -18 + wingFlap * 0.5, -25, -22 + wingFlap * 0.6);
+          ctx.quadraticCurveTo(-30, -19 + wingFlap * 0.5, -31, -13 + wingFlap * 0.5);
+          ctx.lineTo(-18, -3 + wingFlap * 0.4);
+          ctx.lineTo(-27, 4 + wingFlap * 0.4);
+          ctx.quadraticCurveTo(-15, 8, -4, 7);
+        }
         ctx.closePath();
-        ctx.fill();
-      }
+      };
+      drawPainterlyPath(ctx, wPath, {
+        bx: -31, by: -24, bw: 33, bh: 32,
+        c1: isNemesis ? "#312e81" : "#f1f5f9", c2: isNemesis ? "#0f172a" : "#94a3b8",
+        material: "metal", ink: "#0f172a", lineWidth: 1.6
+      });
+      ctx.strokeStyle = energyCol; ctx.lineWidth = 2.0;
+      ctx.beginPath(); ctx.moveTo(-2, -3); ctx.quadraticCurveTo(-12, -11 + wingFlap * 0.3, -23, -17 + wingFlap * 0.55); ctx.stroke();
       ctx.restore();
 
-      ctx.fillStyle = metalLight;
-      ctx.strokeStyle = "#0f172a";
-      ctx.lineWidth = 1.4;
-      for (const py of [-9.5, 1.5]) {
-        ctx.fillRect(-19, py, 6, 5);
-        ctx.strokeRect(-19, py, 6, 5);
+      // 2. Luồng đẩy plasma + ống xả nón cụt vát góc (zero fillRect)
+      for (const py of [-7, 4]) {
+        const fLen = (11 + Math.sin(worldTime * 0.7 + py) * 3) * flamePulse;
+        drawFlowingAppendage(ctx, [
+          { x: -16, y: py }, { x: -16 - fLen * 0.55, y: py }, { x: -18 - fLen, y: py }
+        ], 4.8, 0.4, isNemesis ? "#a855f7" : "#38bdf8", "#ffffff", 0.5);
+        const exP = () => {
+          ctx.beginPath();
+          ctx.moveTo(-13, py - 2.2); ctx.lineTo(-19.5, py - 3.0);
+          ctx.quadraticCurveTo(-20.6, py, -19.5, py + 3.0);
+          ctx.lineTo(-13, py + 2.2); ctx.closePath();
+        };
+        drawPainterlyPath(ctx, exP, { bx: -21, by: py - 3, bw: 8, bh: 6, c1: metalLight, c2: metalDark, material: "metal", ink: "#0f172a", lineWidth: 1.3 });
       }
 
-      // 3. Khung thân giáp cơ khí chia tầng (Chest Armor + Matrix Core + Grille)
+      // 3. Khung thân giáp cơ khí điêu khắc + vật liệu metal + rim light
+      const traceChest = () => {
+        ctx.beginPath();
+        ctx.moveTo(-15, -4);
+        ctx.quadraticCurveTo(-12, -14, -6, -14.5);
+        ctx.lineTo(12, -13);
+        ctx.quadraticCurveTo(18.5, -8, 18.5, -1);
+        ctx.quadraticCurveTo(17.5, 9, 13, 13.5);
+        ctx.lineTo(-10, 13);
+        ctx.quadraticCurveTo(-16.5, 8, -15, -4);
+        ctx.closePath();
+      };
       const chestGrad = ctx.createLinearGradient(0, -14, 0, 14);
-      chestGrad.addColorStop(0, armorHi);
-      chestGrad.addColorStop(0.45, armorMain);
-      chestGrad.addColorStop(1, armorSub);
-
+      chestGrad.addColorStop(0, armorHi); chestGrad.addColorStop(0.45, armorMain); chestGrad.addColorStop(1, armorSub);
       ctx.fillStyle = chestGrad;
-      ctx.strokeStyle = "#0f172a";
-      ctx.lineWidth = 2.0;
-      ctx.beginPath();
-      ctx.moveTo(-15, -4);
-      ctx.lineTo(-8, -14);
-      ctx.lineTo(12, -13);
-      ctx.lineTo(18, -2);
-      ctx.lineTo(14, 13);
-      ctx.lineTo(-10, 13);
-      ctx.lineTo(-16, 4);
-      ctx.closePath();
+      traceChest();
       ctx.fill();
+      applySkinMaterial(ctx, "metal", { x: -17, y: -16, w: 37, h: 31 }, 0.3, traceChest);
+      ctx.strokeStyle = isNemesis ? "rgba(192,132,252,0.75)" : "rgba(255,255,255,0.78)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(-10, -11.5); ctx.quadraticCurveTo(2, -14, 12, -11); ctx.stroke();
+      ctx.strokeStyle = "#0f172a"; ctx.lineWidth = 1.9;
+      traceChest();
       ctx.stroke();
 
-      // Kính buồng lái ngực / Vết nứt Dark Energon & Lõi Matrix
+      // Kính chắn gió / vết nứt Dark Energon & lưới tản nhiệt vát góc
       if (isNemesis) {
-        ctx.strokeStyle = "#a855f7";
-        ctx.lineWidth = 1.8;
-        ctx.beginPath();
-        ctx.moveTo(-2, -6);
-        ctx.lineTo(4, 0);
-        ctx.lineTo(-1, 6);
-        ctx.moveTo(4, 0);
-        ctx.lineTo(12, 2);
-        ctx.stroke();
+        ctx.strokeStyle = "#a855f7"; ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.moveTo(-2, -6); ctx.lineTo(4, 0); ctx.lineTo(-1, 6); ctx.moveTo(4, 0); ctx.lineTo(12, 2); ctx.stroke();
         drawGlowSprite("#a855f7", 4, 0, 10, 0.55);
       } else {
-        // Kính chắn gió đầu xe tải đặc trưng của Optimus
-        ctx.fillStyle = "#38bdf8";
-        ctx.strokeStyle = "#0f172a";
-        ctx.lineWidth = 1.2;
-        ctx.fillRect(1, -6, 11, 7);
-        ctx.strokeRect(1, -6, 11, 7);
+        const wsP = () => {
+          ctx.beginPath(); ctx.moveTo(1, -6.5); ctx.lineTo(12.2, -5.2); ctx.lineTo(11.4, 1.4); ctx.lineTo(0.8, 0.6); ctx.closePath();
+        };
+        drawPainterlyPath(ctx, wsP, { bx: 0, by: -7, bw: 13, bh: 9, c1: "#bae6fd", c2: "#0284c7", ink: "#0f172a", lineWidth: 1.2 });
         ctx.fillStyle = "#e0f2fe";
-        ctx.fillRect(2.5, -4.5, 4, 2);
-        // Lưới tản nhiệt crôm 3 thanh dưới bụng
-        ctx.fillStyle = metalLight;
-        ctx.fillRect(-3, 5, 13, 6);
-        ctx.fillStyle = metalDark;
-        ctx.fillRect(-2, 6.5, 11, 1.2);
-        ctx.fillRect(-2, 9, 11, 1.2);
+        ctx.beginPath(); ctx.moveTo(2.4, -4.8); ctx.lineTo(6.8, -4.3); ctx.lineTo(5.6, -2.1); ctx.lineTo(2.0, -2.5); ctx.closePath(); ctx.fill();
+        // Lưới tản nhiệt vát góc
+        const grP = () => {
+          ctx.beginPath(); ctx.moveTo(-2.5, 4.8); ctx.lineTo(10.5, 5.2); ctx.lineTo(9.5, 11.2); ctx.lineTo(-1.5, 10.8); ctx.closePath();
+        };
+        drawPainterlyPath(ctx, grP, { bx: -3, by: 4, bw: 14, bh: 8, c1: metalLight, c2: "#94a3b8", ink: "#0f172a", lineWidth: 1.0 });
+        ctx.strokeStyle = metalDark; ctx.lineWidth = 1.1;
+        ctx.beginPath(); ctx.moveTo(-1, 6.8); ctx.lineTo(9.2, 7.1); ctx.moveTo(-0.5, 9.1); ctx.lineTo(8.8, 9.4); ctx.stroke();
       }
 
-      // Khớp vai cơ khí nổi khối (tách nhẹ khi biến hình)
+      // Khớp vai cơ khí nổi khối + khe năng lượng vát
       ctx.save();
       ctx.translate(-3, -7 - shift * 0.6);
-      ctx.fillStyle = armorMain;
-      ctx.strokeStyle = "#0f172a";
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(-7, 4);
-      ctx.lineTo(-4, -5);
-      ctx.lineTo(6, -5);
-      ctx.lineTo(7, 4);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
+      const shP = () => {
+        ctx.beginPath(); ctx.moveTo(-7, 4); ctx.quadraticCurveTo(-6, -4, -3, -5.2); ctx.lineTo(6, -5); ctx.quadraticCurveTo(7.5, -1, 7, 4); ctx.closePath();
+      };
+      drawPainterlyPath(ctx, shP, { bx: -7, by: -6, bw: 15, bh: 10, c1: armorHi, c2: armorMain, material: "metal", ink: "#0f172a", lineWidth: 1.5 });
       ctx.fillStyle = energyCol;
-      ctx.fillRect(-2, -3, 6, 2);
+      ctx.beginPath(); ctx.moveTo(-2.5, -3); ctx.lineTo(4.2, -2.8); ctx.lineTo(3.4, -0.8); ctx.lineTo(-1.8, -1.0); ctx.closePath(); ctx.fill();
       ctx.restore();
 
-      // 4. Đầu mũ giáp Cybertron + Cặp ăng-ten cao + Mặt nạ chiến đấu
+      // 4. Mũ giáp Cybertron + ăng-ten + visor vát góc
       ctx.save();
       ctx.translate(shift * 0.4, -shift * 0.5);
-      // Ăng-ten vươn thẳng mang tính biểu tượng
-      ctx.fillStyle = isNemesis ? "#6b21a8" : "#1e40af";
-      ctx.strokeStyle = "#0f172a";
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      if (isNemesis) {
-        // Sừng vương miện Decepticon
-        ctx.moveTo(4, -12);
-        ctx.lineTo(-1, -24);
-        ctx.lineTo(7, -16);
-        ctx.lineTo(13, -22);
-        ctx.lineTo(14, -11);
-      } else {
-        // Mũ giáp Optimus có mào trung tâm & tai ăng-ten
-        ctx.moveTo(3, -12);
-        ctx.lineTo(1, -24);
-        ctx.lineTo(6, -15);
-        ctx.lineTo(11, -18);
-        ctx.lineTo(14, -11);
-      }
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
+      const helmP = () => {
+        ctx.beginPath();
+        if (isNemesis) {
+          ctx.moveTo(4, -12); ctx.lineTo(-1, -24.5); ctx.quadraticCurveTo(3, -19, 7, -16);
+          ctx.lineTo(13, -22.5); ctx.lineTo(14.5, -11);
+        } else {
+          ctx.moveTo(3, -12); ctx.lineTo(1, -24.5); ctx.quadraticCurveTo(4, -18, 6.5, -15);
+          ctx.lineTo(11.5, -18.5); ctx.lineTo(14.5, -11);
+        }
+        ctx.closePath();
+      };
+      drawPainterlyPath(ctx, helmP, { bx: -1, by: -25, bw: 16, bh: 14, c1: isNemesis ? "#7e22ce" : "#2563eb", c2: isNemesis ? "#3b0764" : "#1e3a8a", material: "metal", ink: "#0f172a", lineWidth: 1.4 });
 
-      // Mặt nạ thép & Mắt visor phát sáng
-      ctx.fillStyle = metalDark;
-      ctx.fillRect(6, -11, 11, 10);
-      ctx.strokeRect(6, -11, 11, 10);
+      const faceP = () => {
+        ctx.beginPath(); ctx.moveTo(6, -11.5); ctx.lineTo(16.5, -10.5); ctx.quadraticCurveTo(18.5, -6, 17, -1.5); ctx.lineTo(6.5, -1.5); ctx.closePath();
+      };
+      drawPainterlyPath(ctx, faceP, { bx: 6, by: -12, bw: 13, bh: 11, c1: metalLight, c2: metalDark, ink: "#0f172a", lineWidth: 1.3 });
+      // Visor phát sáng
       ctx.fillStyle = visorCol;
-      ctx.fillRect(9, -9, 7, 3.2);
+      ctx.beginPath(); ctx.moveTo(8.5, -9.2); ctx.quadraticCurveTo(12.8, -10.2, 16.4, -8.2); ctx.lineTo(15.6, -5.8); ctx.quadraticCurveTo(12.2, -6.8, 9.0, -6.2); ctx.closePath(); ctx.fill();
       ctx.fillStyle = "#ffffff";
-      ctx.fillRect(11, -8.2, 3.5, 1.3);
-      drawGlowSprite(visorCol, 12, -7.5, 9, 0.45);
+      ctx.beginPath(); ctx.moveTo(11, -8.5); ctx.lineTo(14.4, -7.8); ctx.lineTo(13.8, -6.6); ctx.lineTo(10.6, -7.2); ctx.closePath(); ctx.fill();
+      drawGlowSprite(visorCol, 12.5, -7.5, 9, 0.45);
 
-      // Tấm che miệng battle mask bạc vát góc
-      ctx.fillStyle = metalLight;
-      ctx.beginPath();
-      ctx.moveTo(7, -4);
-      ctx.lineTo(19, -2);
-      ctx.lineTo(17, 4);
-      ctx.lineTo(7, 4);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
+      // Battle mask bạc vát góc
+      const maskP = () => {
+        ctx.beginPath(); ctx.moveTo(7, -4.2); ctx.lineTo(19.5, -1.8); ctx.quadraticCurveTo(18.5, 2.5, 17, 4.2); ctx.lineTo(7, 4); ctx.closePath();
+      };
+      drawPainterlyPath(ctx, maskP, { bx: 7, by: -4, bw: 13, bh: 9, c1: "#f8fafc", c2: metalDark, material: "metal", ink: "#0f172a", lineWidth: 1.3 });
       ctx.restore();
 
-      // 5. Vũ khí gắn tay (Nemesis: Đại bác Fusion nòng to / Prime: Lưỡi kiếm nhiệt Energon khi vỗ cánh)
+      // 5. Vũ khí gắn tay (zero fillRect)
       if (isNemesis) {
-        ctx.fillStyle = "#334155";
-        ctx.strokeStyle = "#0f172a";
-        ctx.lineWidth = 1.5;
-        ctx.fillRect(-4, -1 + wingFlap * 0.25, 22, 6.5);
-        ctx.strokeRect(-4, -1 + wingFlap * 0.25, 22, 6.5);
-        ctx.fillStyle = "#a855f7";
-        ctx.fillRect(15, 0.5 + wingFlap * 0.25, 5, 3.5);
+        const canP = () => {
+          ctx.beginPath();
+          ctx.moveTo(-4, -1.2 + wingFlap * 0.25); ctx.lineTo(16.5, -2.0 + wingFlap * 0.25);
+          ctx.lineTo(18.5, 2.2 + wingFlap * 0.25); ctx.lineTo(16.5, 6.2 + wingFlap * 0.25);
+          ctx.lineTo(-4, 5.4 + wingFlap * 0.25); ctx.closePath();
+        };
+        drawPainterlyPath(ctx, canP, { bx: -4, by: -2, bw: 23, bh: 9, c1: "#64748b", c2: "#0f172a", material: "metal", ink: "#0f172a", lineWidth: 1.4 });
+        ctx.fillStyle = "#c084fc";
+        ctx.beginPath();
+        ctx.moveTo(15, 0.4 + wingFlap * 0.25); ctx.lineTo(20.5, 2.2 + wingFlap * 0.25); ctx.lineTo(15, 4.0 + wingFlap * 0.25); ctx.closePath();
+        ctx.fill();
         drawGlowSprite("#a855f7", 18, 2 + wingFlap * 0.25, 9, 0.48);
       } else {
-        // Lưỡi Energon Sword cam rực dưới cánh tay (sáng rõ hơn khi vỗ cánh)
-        const bladeAlpha = 0.72 + flapPulse * 0.28;
+        const bladeAlpha = 0.76 + flapPulse * 0.24;
         ctx.save();
         ctx.globalAlpha = bladeAlpha;
         ctx.fillStyle = "#f97316";
         ctx.beginPath();
-        ctx.moveTo(0, 2 + wingFlap * 0.25);
-        ctx.lineTo(22, 4 + wingFlap * 0.25);
-        ctx.lineTo(12, 8 + wingFlap * 0.25);
-        ctx.lineTo(-2, 6 + wingFlap * 0.25);
+        ctx.moveTo(-1, 2 + wingFlap * 0.25);
+        ctx.quadraticCurveTo(12, 1.5 + wingFlap * 0.25, 23, 4.2 + wingFlap * 0.25);
+        ctx.quadraticCurveTo(12, 8.8 + wingFlap * 0.25, -2, 6 + wingFlap * 0.25);
         ctx.closePath();
         ctx.fill();
         ctx.fillStyle = "#fef08a";
-        ctx.fillRect(3, 3.8 + wingFlap * 0.25, 13, 1.8);
+        ctx.beginPath();
+        ctx.moveTo(2, 3.8 + wingFlap * 0.25);
+        ctx.quadraticCurveTo(11, 3.4 + wingFlap * 0.25, 18, 4.4 + wingFlap * 0.25);
+        ctx.quadraticCurveTo(11, 6.2 + wingFlap * 0.25, 2, 5.4 + wingFlap * 0.25);
+        ctx.closePath();
+        ctx.fill();
         ctx.restore();
       }
     }
 
-    function drawKitsuneSpirit(scale, rotation) {
+    function drawKitsuneSpirit(scale, rotation, rigPose) {
       const isCrim = skinForms.kitsuneSpirit === "crimson";
+      if (rigPose) ctx.scale(rigPose.squashX, rigPose.squashY);
       const shift = transformFlash > 0 ? Math.sin(transformFlash * Math.PI) * 3.5 : 0;
       const tailCount = isCrim ? 9 : 7;
       const flame1 = isCrim ? "#ef4444" : "#38bdf8";
@@ -19737,7 +19646,7 @@
       const coatLow = isCrim ? "#090508" : "#94a3b8";
       const inkCol = isCrim ? "#450a0a" : "#0c4a6e";
 
-      // 2. Các dải đuôi Hồ Ly đa đốt Bezier (7 Bạch Hồ / 9 Xích Hồ) uốn sóng theo gió
+      // 2. Các dải đuôi Hồ Ly đa đốt Bezier (7 Bạch Hồ / 9 Xích Hồ)
       for (let t = 0; t < tailCount; t++) {
         const norm = (t - (tailCount - 1) / 2) / ((tailCount - 1) / 2);
         const phase = worldTime * 0.16 + t * 0.72;
@@ -19764,7 +19673,6 @@
         ctx.fill();
         ctx.stroke();
 
-        // Chóp đuôi phát quang
         ctx.fillStyle = t % 2 === 0 ? "#ffffff" : flame2;
         ctx.beginPath();
         ctx.arc(tipX + 1.5, tipY, 2.1, 0, Math.PI * 2);
@@ -19786,40 +19694,45 @@
       ctx.fill();
       ctx.stroke();
 
-      // 4. Thân Hồ Ly điêu khắc thon mượt + Cổ áo Kimono / Giáp lụa đa lớp
+      // 4. Thân Hồ Ly điêu khắc + vật liệu silk/ink + rim light
       const bodyGrad = ctx.createLinearGradient(-10, -14, 14, 14);
       bodyGrad.addColorStop(0, coatHi);
       bodyGrad.addColorStop(0.55, coatMid);
       bodyGrad.addColorStop(1, coatLow);
-
+      const traceBody = () => {
+        ctx.beginPath();
+        ctx.moveTo(-16, 1);
+        ctx.bezierCurveTo(-14, -13, 4, -15, 16, -6);
+        ctx.quadraticCurveTo(22, -1, 18, 5);
+        ctx.bezierCurveTo(10, 14, -10, 14, -16, 1);
+        ctx.closePath();
+      };
       ctx.fillStyle = bodyGrad;
+      traceBody();
+      ctx.fill();
+      applySkinMaterial(ctx, isCrim ? "ink" : "silk", { x: -18, y: -16, w: 40, h: 32 }, 0.26, traceBody);
       ctx.strokeStyle = inkCol;
       ctx.lineWidth = 1.9;
-      ctx.beginPath();
-      ctx.moveTo(-16, 1);
-      ctx.bezierCurveTo(-14, -13, 4, -15, 16, -6);
-      ctx.quadraticCurveTo(22, -1, 18, 5);
-      ctx.bezierCurveTo(10, 14, -10, 14, -16, 1);
-      ctx.closePath();
-      ctx.fill();
+      traceBody();
       ctx.stroke();
 
-      // Cổ áo Kimono viền vàng / bùa đỏ trước ngực
-      ctx.fillStyle = isCrim ? "#b91c1c" : "#0284c7";
-      ctx.strokeStyle = "#fde047";
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.moveTo(0, -10);
-      ctx.lineTo(13, 3);
-      ctx.lineTo(5, 11);
-      ctx.lineTo(-4, 2);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
+      // Cổ áo Kimono viền vàng
+      const kCol = () => {
+        ctx.beginPath();
+        ctx.moveTo(0, -10);
+        ctx.quadraticCurveTo(8, -4, 13, 3);
+        ctx.quadraticCurveTo(9, 8, 5, 11);
+        ctx.quadraticCurveTo(-1, 7, -4, 2);
+        ctx.closePath();
+      };
+      drawPainterlyPath(ctx, kCol, {
+        bx: -4, by: -10, bw: 17, bh: 21,
+        c1: isCrim ? "#ef4444" : "#38bdf8", c2: isCrim ? "#7f1d1d" : "#0369a1",
+        material: "silk", ink: "#fde047", lineWidth: 1.2
+      });
 
-      // Viền sáng lưng (Rim light)
-      ctx.strokeStyle = "rgba(255,255,255,0.65)";
-      ctx.lineWidth = 1.3;
+      ctx.strokeStyle = isCrim ? "rgba(254,202,202,0.58)" : "rgba(255,255,255,0.78)";
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
       ctx.moveTo(-12, -6);
       ctx.quadraticCurveTo(2, -13, 13, -7);
@@ -19829,7 +19742,10 @@
       ctx.save();
       ctx.translate(shift * 0.3, -shift * 0.4);
       for (const [ex, ew, eh] of [[-1, 5.2, 16], [7, 4.6, 14]]) {
-        ctx.fillStyle = coatHi;
+        const earGrad = ctx.createLinearGradient(ex, -9, ex, -11 - eh);
+        earGrad.addColorStop(0, coatMid);
+        earGrad.addColorStop(1, coatHi);
+        ctx.fillStyle = earGrad;
         ctx.strokeStyle = inkCol;
         ctx.lineWidth = 1.5;
         ctx.beginPath();
@@ -19843,8 +19759,8 @@
         ctx.fillStyle = flame1;
         ctx.beginPath();
         ctx.moveTo(ex - ew * 0.48, -10);
-        ctx.lineTo(ex + 0.5, -10 - eh * 0.7);
-        ctx.lineTo(ex + ew * 0.48, -10);
+        ctx.quadraticCurveTo(ex, -10 - eh * 0.45, ex + 0.5, -10 - eh * 0.7);
+        ctx.quadraticCurveTo(ex + ew * 0.3, -10 - eh * 0.3, ex + ew * 0.48, -10);
         ctx.closePath();
         ctx.fill();
       }
@@ -19854,67 +19770,74 @@
       ctx.arc(-5, -12, 2.3, 0, Math.PI * 2);
       ctx.stroke();
 
-      // 6. Mặt nạ Kitsune sơn mài (Dạng Crimson) hoặc Ấn Ký Tiên Hồ (Dạng Celestial) + Mắt sắc
+      // 6. Mặt nạ Kitsune sơn mài / Ấn Ký Tiên Hồ
       if (isCrim) {
         ctx.fillStyle = "#f8fafc";
         ctx.strokeStyle = "#991b1b";
         ctx.lineWidth = 1.4;
         ctx.beginPath();
         ctx.moveTo(3, -12);
-        ctx.lineTo(17, -6);
-        ctx.lineTo(15, 3);
-        ctx.lineTo(4, -1);
+        ctx.quadraticCurveTo(11, -11, 17, -6);
+        ctx.quadraticCurveTo(17, -1, 15, 3);
+        ctx.quadraticCurveTo(9, 2, 4, -1);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
-        // Vệt sơn đỏ đặc trưng của mặt nạ Kitsune
         ctx.strokeStyle = "#dc2626";
         ctx.lineWidth = 1.6;
         ctx.beginPath();
-        ctx.moveTo(6, -10);
-        ctx.lineTo(11, -7);
-        ctx.moveTo(7, -2);
-        ctx.lineTo(12, 1);
+        ctx.moveTo(6, -10); ctx.quadraticCurveTo(9, -8.5, 11, -7);
+        ctx.moveTo(7, -2); ctx.quadraticCurveTo(10, -0.5, 12, 1);
         ctx.stroke();
       } else {
-        // Ấn ký hoa lửa 3 cánh trên trán
         ctx.fillStyle = "#38bdf8";
         ctx.beginPath();
-        ctx.moveTo(9, -12);
-        ctx.lineTo(11, -9);
-        ctx.lineTo(9, -7);
-        ctx.lineTo(7, -9);
-        ctx.closePath();
+        ctx.moveTo(9, -12.5); ctx.quadraticCurveTo(11, -10, 11.2, -9);
+        ctx.quadraticCurveTo(10, -7.8, 9, -6.5); ctx.quadraticCurveTo(8, -7.8, 6.8, -9);
+        ctx.quadraticCurveTo(7, -10, 9, -12.5); ctx.closePath();
         ctx.fill();
       }
 
-      // Mắt cáo sắc bén phát sáng + Mõm thon
+      // Mắt cáo chớp mở theo rigPose + mõm cáo cong 2 mảnh
+      const blinkY = rigPose ? Math.max(0.22, 1 - rigPose.eyeBlink * 0.78) : 1;
+      ctx.save();
+      ctx.translate(10.5, -4);
+      ctx.scale(1, blinkY);
       ctx.fillStyle = flame1;
       ctx.beginPath();
-      ctx.ellipse(10.5, -4, 3.6, 1.7, -0.22, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, 3.8, 1.85, -0.22, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = "#ffffff";
       ctx.beginPath();
-      ctx.arc(11.4, -4.3, 1.0, 0, Math.PI * 2);
+      ctx.arc(0.9 + (rigPose ? rigPose.pupilX * 0.5 : 0), -0.3 + (rigPose ? rigPose.pupilY * 0.35 : 0), 1.0, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
 
       ctx.fillStyle = coatHi;
       ctx.strokeStyle = inkCol;
       ctx.lineWidth = 1.3;
       ctx.beginPath();
-      ctx.moveTo(15, -2);
-      ctx.lineTo(24, 2.5);
-      ctx.lineTo(15, 6);
+      ctx.moveTo(14.5, -2.4);
+      ctx.quadraticCurveTo(21, -1, 25, 2.2);
+      ctx.quadraticCurveTo(20, 3.8, 14.5, 3.2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = coatMid;
+      ctx.beginPath();
+      ctx.moveTo(14.5, 2.8);
+      ctx.quadraticCurveTo(20, 3.2, 23.2, 3.4);
+      ctx.quadraticCurveTo(18.8, 6.5, 14.5, 5.8);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = flame2;
       ctx.beginPath();
-      ctx.arc(23.5, 2.5, 1.4, 0, Math.PI * 2);
+      ctx.arc(24, 2.2, 1.4, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
 
-      // 7. 3 Ngọc Hồ Hỏa / Bùa Chú quay quanh thân theo quỹ đạo 3D
+      // 7. 3 Ngọc Hồ Hỏa quay quanh thân theo quỹ đạo 3D
       for (let orb = 0; orb < 3; orb++) {
         const ang = worldTime * 0.09 + (orb * Math.PI * 2) / 3;
         const ox = Math.cos(ang) * 20;
@@ -19928,85 +19851,66 @@
       }
     }
 
-    function drawCelestialFallen(scale, rotation) {
+    function drawCelestialFallen(scale, rotation, rigPose) {
       const isDemon = skinForms.celestialFallen === "demon";
+      if (rigPose) ctx.scale(rigPose.squashX, rigPose.squashY);
       const shift = transformFlash > 0 ? Math.sin(transformFlash * Math.PI) * 3.8 : 0;
       const wingFlap = Math.sin(worldTime * 0.36) * 5.2 - flapPulse * 6.5;
       const cRim = isDemon ? "#f97316" : "#fde047";
       const inkCol = isDemon ? "#1c0505" : "#78350f";
 
-      // 2. Đuôi Quỷ Mũi Tên (Demon) / Dải Lụa Thiên Thanh (Angel)
+      // 2. Đuôi Quỷ Mũi Tên / Dải Lụa Thiên Thanh
       const tailWave = Math.sin(worldTime * 0.22) * 5;
       if (isDemon) {
-        ctx.strokeStyle = "#450a0a";
-        ctx.lineWidth = 4.2;
-        ctx.lineCap = "round";
-        ctx.beginPath();
-        ctx.moveTo(-12, 4);
-        ctx.bezierCurveTo(-20, 12 + tailWave, -28, -2 - tailWave, -33, 5 + tailWave * 0.6);
-        ctx.stroke();
+        drawFlowingAppendage(ctx, [
+          { x: -12, y: 4 }, { x: -23, y: 10 + tailWave * 0.7 }, { x: -33, y: 5 + tailWave * 0.6 }
+        ], 4.8, 1.4, "#450a0a", "#f97316", 0.9);
         ctx.fillStyle = "#ef4444";
         ctx.strokeStyle = "#f97316";
         ctx.lineWidth = 1.2;
         ctx.beginPath();
-        ctx.moveTo(-31, 1 + tailWave * 0.6);
-        ctx.lineTo(-40, 5 + tailWave * 0.6);
-        ctx.lineTo(-31, 9 + tailWave * 0.6);
+        ctx.moveTo(-31, 0.8 + tailWave * 0.6);
+        ctx.quadraticCurveTo(-36, 3 + tailWave * 0.6, -41, 5 + tailWave * 0.6);
+        ctx.quadraticCurveTo(-36, 7 + tailWave * 0.6, -31, 9.2 + tailWave * 0.6);
         ctx.lineTo(-34, 5 + tailWave * 0.6);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
       } else {
-        ctx.fillStyle = "rgba(56, 189, 248, 0.78)";
-        ctx.strokeStyle = "#e0f2fe";
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(-10, 3);
-        ctx.quadraticCurveTo(-22, 11 + tailWave, -34, 3 - tailWave * 0.5);
-        ctx.lineTo(-32, 8 - tailWave * 0.5);
-        ctx.quadraticCurveTo(-20, 15 + tailWave, -10, 7);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
+        drawFlowingAppendage(ctx, [
+          { x: -10, y: 4 }, { x: -23, y: 12 + tailWave }, { x: -36, y: 5 - tailWave * 0.4 }
+        ], 6.4, 1.1, "#38bdf8", "#e0f2fe", 0.9);
       }
 
       // 3. Đôi Cánh 2 Tầng Có Khớp Xương / 5 Lớp Lông Vũ
       ctx.save();
       ctx.translate(-5 - shift * 0.5, -2);
       if (isDemon) {
-        // Màng cánh dơi rách lộ khớp xương và mạch dung nham
-        const wingGrad = ctx.createLinearGradient(-4, -18, -32, 10);
-        wingGrad.addColorStop(0, "#7f1d1d");
-        wingGrad.addColorStop(0.65, "#450a0a");
-        wingGrad.addColorStop(1, "#09090b");
-        ctx.fillStyle = wingGrad;
-        ctx.strokeStyle = "#dc2626";
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.moveTo(2, -3);
-        ctx.quadraticCurveTo(-15, -24 + wingFlap, -33, -18 + wingFlap * 1.1);
-        ctx.lineTo(-22, -6 + wingFlap * 0.7);
-        ctx.lineTo(-30, 3 + wingFlap * 0.6);
-        ctx.lineTo(-17, 5 + wingFlap * 0.4);
-        ctx.lineTo(-23, 12 + wingFlap * 0.3);
-        ctx.quadraticCurveTo(-9, 10, 0, 5);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-        // Khớp xương & mạch lửa trên cánh
-        ctx.strokeStyle = "#f97316";
-        ctx.lineWidth = 1.6;
-        for (const [tx, ty] of [[-31, -17 + wingFlap * 1.1], [-28, 3 + wingFlap * 0.6], [-21, 11 + wingFlap * 0.3]]) {
+        const wingP = () => {
           ctx.beginPath();
-          ctx.moveTo(0, -1);
-          ctx.lineTo(tx, ty);
-          ctx.stroke();
+          ctx.moveTo(2, -3);
+          ctx.quadraticCurveTo(-15, -24 + wingFlap, -33, -18 + wingFlap * 1.1);
+          ctx.quadraticCurveTo(-24, -10 + wingFlap * 0.8, -22, -6 + wingFlap * 0.7);
+          ctx.lineTo(-30, 3 + wingFlap * 0.6);
+          ctx.quadraticCurveTo(-20, 4 + wingFlap * 0.4, -17, 5 + wingFlap * 0.4);
+          ctx.lineTo(-23, 12 + wingFlap * 0.3);
+          ctx.quadraticCurveTo(-9, 10, 0, 5);
+          ctx.closePath();
+        };
+        drawPainterlyPath(ctx, wingP, {
+          bx: -33, by: -24, bw: 35, bh: 36,
+          c1: "#991b1b", cMid: "#450a0a", c2: "#09090b",
+          material: "magma", ink: "#dc2626", lineWidth: 1.5
+        });
+        ctx.strokeStyle = "#f97316";
+        ctx.lineWidth = 1.5;
+        for (const [tx, ty] of [[-31, -17 + wingFlap * 1.1], [-28, 3 + wingFlap * 0.6], [-21, 11 + wingFlap * 0.3]]) {
+          ctx.beginPath(); ctx.moveTo(0, -1); ctx.quadraticCurveTo(tx * 0.45, ty * 0.55 - 2, tx, ty); ctx.stroke();
         }
       } else {
-        // 5 tầng lông cánh Thiên Thần trắng muốt viền vàng
         for (let f = 0; f < 5; f++) {
           const ang = -0.82 + f * 0.32 + wingFlap * 0.04;
-          const len = 29 - f * 2.5;
+          const len = 30 - f * 2.5;
           ctx.save();
           ctx.rotate(ang);
           const fGrad = ctx.createLinearGradient(0, 0, -len, 0);
@@ -20028,7 +19932,15 @@
       }
       ctx.restore();
 
-      // 4. Giáp Ngực Điêu Khắc (Thánh Giáp Trắng-Vàng / Hắc Giáp Dung Nham)
+      // 4. Giáp Ngực Điêu Khắc + vật liệu feather/magma + rim light
+      const traceBody = () => {
+        ctx.beginPath();
+        ctx.moveTo(-16, -2);
+        ctx.bezierCurveTo(-13, -14, 5, -16, 16, -6);
+        ctx.quadraticCurveTo(21, 0, 18, 6);
+        ctx.bezierCurveTo(11, 15, -9, 14, -16, 4);
+        ctx.closePath();
+      };
       const bodyGrad = ctx.createLinearGradient(-12, -14, 14, 14);
       if (isDemon) {
         bodyGrad.addColorStop(0, "#7f1d1d");
@@ -20040,15 +19952,15 @@
         bodyGrad.addColorStop(1, "#d97706");
       }
       ctx.fillStyle = bodyGrad;
-      ctx.strokeStyle = inkCol;
-      ctx.lineWidth = 2.0;
-      ctx.beginPath();
-      ctx.moveTo(-15, -2);
-      ctx.bezierCurveTo(-12, -14, 5, -15, 16, -6);
-      ctx.lineTo(19, 2);
-      ctx.bezierCurveTo(13, 14, -9, 14, -15, 4);
-      ctx.closePath();
+      traceBody();
       ctx.fill();
+      applySkinMaterial(ctx, isDemon ? "magma" : "feather", { x: -18, y: -17, w: 40, h: 33 }, 0.28, traceBody);
+      ctx.strokeStyle = isDemon ? "rgba(251,146,60,0.72)" : "rgba(255,255,255,0.85)";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(-11, -8); ctx.quadraticCurveTo(3, -14, 14, -7); ctx.stroke();
+      ctx.strokeStyle = inkCol;
+      ctx.lineWidth = 1.9;
+      traceBody();
       ctx.stroke();
 
       // Lõi ngực Thánh Quang / Lõi Dung Nham
@@ -20056,15 +19968,12 @@
       ctx.strokeStyle = cRim;
       ctx.lineWidth = 1.3;
       ctx.beginPath();
-      ctx.moveTo(5, -5);
-      ctx.lineTo(10, 0);
-      ctx.lineTo(5, 5);
-      ctx.lineTo(0, 0);
-      ctx.closePath();
+      ctx.moveTo(5, -5); ctx.quadraticCurveTo(8.5, -1, 10, 0); ctx.quadraticCurveTo(7.5, 3, 5, 5);
+      ctx.quadraticCurveTo(2.5, 3, 0, 0); ctx.quadraticCurveTo(2.5, -3, 5, -5); ctx.closePath();
       ctx.fill();
       ctx.stroke();
 
-      // 5. Vòng Thánh Halo 2 Lớp (Angel) / Cặp Sừng Cong 2 Đốt & Vương Miện Lửa (Demon)
+      // 5. Vòng Thánh Halo 2 Lớp / Cặp Sừng Cong
       ctx.save();
       ctx.translate(shift * 0.3, -shift * 0.4);
       if (isDemon) {
@@ -20087,62 +19996,54 @@
       } else {
         ctx.strokeStyle = "#fde047";
         ctx.lineWidth = 2.6;
-        ctx.beginPath();
-        ctx.ellipse(2, -20, 12, 3.8, -0.08, 0, Math.PI * 2);
-        ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(2, -20, 12, 3.8, -0.08, 0, Math.PI * 2); ctx.stroke();
         ctx.strokeStyle = "#ffffff";
         ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.ellipse(2, -20, 8.5, 2.2, -0.08, 0, Math.PI * 2);
-        ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(2, -20, 8.5, 2.2, -0.08, 0, Math.PI * 2); ctx.stroke();
       }
 
-      // Mắt & Mỏ Chim Thần
+      // Mắt chớp mở theo rigPose & mỏ cong 2 mảnh
+      const blinkY = rigPose ? Math.max(0.22, 1 - rigPose.eyeBlink * 0.78) : 1;
+      ctx.save();
+      ctx.translate(9.5, -4);
+      ctx.scale(1, blinkY);
       ctx.fillStyle = isDemon ? "#facc15" : "#38bdf8";
-      ctx.beginPath();
-      ctx.ellipse(9.5, -4, 3.2, 2.0, -0.15, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.ellipse(0, 0, 3.4, 2.0, -0.15, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = "#ffffff";
-      ctx.beginPath();
-      ctx.arc(10.5, -4.4, 1.1, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.arc(1.0 + (rigPose ? rigPose.pupilX * 0.45 : 0), -0.4 + (rigPose ? rigPose.pupilY * 0.3 : 0), 1.05, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
 
       ctx.fillStyle = isDemon ? "#f97316" : "#fbbf24";
       ctx.strokeStyle = inkCol;
-      ctx.lineWidth = 1.3;
-      ctx.beginPath();
-      ctx.moveTo(15, -2);
-      ctx.lineTo(24, 2);
-      ctx.lineTo(15, 6.5);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
+      ctx.lineWidth = 1.25;
+      ctx.beginPath(); ctx.moveTo(14.5, -2.5); ctx.quadraticCurveTo(21.5, -1, 25.5, 2); ctx.quadraticCurveTo(20, 3.8, 14.5, 3); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = isDemon ? "#b91c1c" : "#d97706";
+      ctx.beginPath(); ctx.moveTo(14.5, 2.8); ctx.quadraticCurveTo(20, 3.2, 23, 3.2); ctx.quadraticCurveTo(18.5, 6.8, 14.5, 6.2); ctx.closePath(); ctx.fill(); ctx.stroke();
       ctx.restore();
 
-      // 6. Vũ khí Thánh Thương lơ lửng bên hông (Angel)
+      // 6. Vũ khí Thánh Thương điêu khắc (Angel)
       if (!isDemon) {
         const hoverY = Math.sin(worldTime * 0.14) * 2.5;
         ctx.save();
         ctx.translate(2, 10 + hoverY);
         ctx.strokeStyle = "#fde047";
         ctx.lineWidth = 2.2;
-        ctx.beginPath();
-        ctx.moveTo(-18, 0);
-        ctx.lineTo(16, 0);
-        ctx.stroke();
+        ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(-18, 0); ctx.lineTo(14, 0); ctx.stroke();
         ctx.fillStyle = "#ffffff";
+        ctx.strokeStyle = "#eab308";
+        ctx.lineWidth = 1.0;
         ctx.beginPath();
-        ctx.moveTo(22, 0);
-        ctx.lineTo(13, -3.5);
-        ctx.lineTo(13, 3.5);
-        ctx.closePath();
-        ctx.fill();
+        ctx.moveTo(23, 0); ctx.quadraticCurveTo(16, -3.8, 12, -3.4);
+        ctx.lineTo(14.5, 0); ctx.lineTo(12, 3.4); ctx.quadraticCurveTo(16, 3.8, 23, 0); ctx.closePath();
+        ctx.fill(); ctx.stroke();
         ctx.restore();
       }
     }
 
-    function drawTwinDragon(scale, rotation) {
+    function drawTwinDragon(scale, rotation, rigPose) {
       const isObs = skinForms.twinDragon === "obsidian";
+      if (rigPose) ctx.scale(rigPose.squashX, rigPose.squashY);
       const shift = transformFlash > 0 ? Math.sin(transformFlash * Math.PI) * 3.8 : 0;
       const sway = Math.sin(worldTime * 0.2) * 5.2;
       const cCore = isObs ? "#18181b" : "#10b981";
@@ -20170,121 +20071,126 @@
       ctx.fill();
       ctx.stroke();
 
-      // Vây lưng / Gai pha lê dọc đuôi
       ctx.fillStyle = cRim;
       for (let s = 0; s < 4; s++) {
         const sx = -14 - s * 5.5;
         const sy = -3 + sway * (s * 0.14);
         ctx.beginPath();
         ctx.moveTo(sx - 2, sy);
-        ctx.lineTo(sx - 4, sy - 6.5);
-        ctx.lineTo(sx + 2, sy);
+        ctx.quadraticCurveTo(sx - 4.5, sy - 4, sx - 4, sy - 7);
+        ctx.quadraticCurveTo(sx, sy - 3, sx + 2, sy);
         ctx.closePath();
         ctx.fill();
       }
       ctx.restore();
 
-      // 2. Cánh Mây Lục Bảo (Jade) / Cánh Rồng Màng Đen Viền Neon (Obsidian)
+      // 2. Cánh Mây Cuộn Lục Bảo (Jade) / Cánh Rồng Màng Đen Viền Neon (Obsidian)
       const wingFlap = Math.sin(worldTime * 0.34) * 4.5 - flapPulse * 5.5;
       ctx.save();
       ctx.translate(-4 - shift * 0.5, -3);
       if (isObs) {
-        ctx.fillStyle = "#1e1b4b";
-        ctx.strokeStyle = "#a855f7";
-        ctx.lineWidth = 1.8;
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.lineTo(-26, -22 + wingFlap);
-        ctx.lineTo(-17, -7 + wingFlap * 0.5);
-        ctx.lineTo(-27, 2 + wingFlap * 0.4);
-        ctx.lineTo(-6, 7);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-      } else {
-        // Đám mây ngọc xoắn + vây rồng
-        ctx.fillStyle = "#6ee7b7";
-        ctx.strokeStyle = "#047857";
-        ctx.lineWidth = 1.4;
-        for (const [cx, cy, cr] of [[-12, -8 + wingFlap * 0.4, 7], [-20, -11 + wingFlap * 0.6, 5.5], [-18, -2 + wingFlap * 0.3, 6]]) {
+        const wP = () => {
           ctx.beginPath();
-          ctx.arc(cx, cy, cr, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-        }
+          ctx.moveTo(0, 0);
+          ctx.quadraticCurveTo(-13, -18 + wingFlap * 0.7, -27, -22 + wingFlap);
+          ctx.quadraticCurveTo(-20, -11 + wingFlap * 0.6, -17, -7 + wingFlap * 0.5);
+          ctx.lineTo(-28, 2 + wingFlap * 0.4);
+          ctx.quadraticCurveTo(-15, 7, -6, 7);
+          ctx.closePath();
+        };
+        drawPainterlyPath(ctx, wP, {
+          bx: -28, by: -22, bw: 28, bh: 29,
+          c1: "#4c1d95", c2: "#0f051d", material: "crystal", ink: "#a855f7", lineWidth: 1.6
+        });
+        ctx.strokeStyle = "#f43f5e"; ctx.lineWidth = 1.1;
+        ctx.beginPath(); ctx.moveTo(-2, -1); ctx.quadraticCurveTo(-14, -10 + wingFlap * 0.5, -24, -18 + wingFlap * 0.9); ctx.stroke();
+      } else {
+        const cloudP = () => {
+          ctx.beginPath();
+          ctx.moveTo(-2, 1);
+          ctx.bezierCurveTo(-10, -16 + wingFlap * 0.5, -22, -19 + wingFlap * 0.7, -28, -9 + wingFlap * 0.5);
+          ctx.quadraticCurveTo(-30, 2 + wingFlap * 0.3, -20, 4 + wingFlap * 0.2);
+          ctx.quadraticCurveTo(-12, 8, -2, 4);
+          ctx.closePath();
+        };
+        drawPainterlyPath(ctx, cloudP, {
+          bx: -30, by: -19, bw: 28, bh: 27,
+          c1: "#d1fae5", cMid: "#6ee7b7", c2: "#059669", material: "silk", ink: "#047857", lineWidth: 1.4
+        });
+        ctx.strokeStyle = "#fef08a"; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.arc(-16, -5 + wingFlap * 0.35, 5, 0.2, Math.PI * 1.45); ctx.stroke();
       }
       ctx.restore();
 
-      // 3. Thân Rồng Bọc Vảy Xếp Tầng + Mạch Nứt Năng Lượng
+      // 3. Thân Rồng Bọc Vảy + vật liệu scale/crystal + rim light
+      const traceDragon = () => {
+        ctx.beginPath();
+        ctx.moveTo(-16, 0);
+        ctx.bezierCurveTo(-13, -14, 6, -15, 18, -5);
+        ctx.quadraticCurveTo(23, 0, 19, 6);
+        ctx.bezierCurveTo(11, 14.5, -10, 14, -16, 4);
+        ctx.closePath();
+      };
       const bodyGrad = ctx.createLinearGradient(-12, -14, 15, 14);
-      bodyGrad.addColorStop(0, isObs ? "#27272a" : "#34d399");
+      bodyGrad.addColorStop(0, isObs ? "#3f3f46" : "#6ee7b7");
       bodyGrad.addColorStop(0.55, cCore);
       bodyGrad.addColorStop(1, isObs ? "#09090b" : "#065f46");
       ctx.fillStyle = bodyGrad;
+      traceDragon();
+      ctx.fill();
+      applySkinMaterial(ctx, isObs ? "crystal" : "scale", { x: -18, y: -16, w: 42, h: 32 }, 0.3, traceDragon);
+      ctx.strokeStyle = isObs ? "rgba(216,180,254,0.7)" : "rgba(254,240,138,0.78)";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(-11, -8); ctx.quadraticCurveTo(4, -14, 15, -6); ctx.stroke();
       ctx.strokeStyle = cRim;
       ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.moveTo(-16, 0);
-      ctx.bezierCurveTo(-13, -14, 6, -15, 18, -5);
-      ctx.lineTo(22, 1);
-      ctx.bezierCurveTo(13, 14, -10, 14, -16, 4);
-      ctx.closePath();
-      ctx.fill();
+      traceDragon();
       ctx.stroke();
 
-      // Họa tiết vảy rồng / Vết nứt Void bên sườn
       ctx.strokeStyle = isObs ? "#f43f5e" : "rgba(253, 224, 71, 0.72)";
       ctx.lineWidth = 1.4;
       if (isObs) {
-        ctx.beginPath();
-        ctx.moveTo(-6, -6);
-        ctx.lineTo(2, 0);
-        ctx.lineTo(-4, 7);
-        ctx.moveTo(2, 0);
-        ctx.lineTo(10, 2);
-        ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(-6, -6); ctx.lineTo(2, 0); ctx.lineTo(-4, 7); ctx.moveTo(2, 0); ctx.lineTo(10, 2); ctx.stroke();
       } else {
         for (const [sx, sy] of [[-6, -3], [0, 1], [6, -2], [-2, 6]]) {
-          ctx.beginPath();
-          ctx.arc(sx, sy, 4, -Math.PI * 0.4, Math.PI * 0.4);
-          ctx.stroke();
+          ctx.beginPath(); ctx.arc(sx, sy, 4, -Math.PI * 0.4, Math.PI * 0.4); ctx.stroke();
         }
       }
 
-      // 4. Sừng Rồng Phân Nhánh (Antlers) + Bờm + Râu Rồng Bay
+      // 4. Sừng Rồng Phân Nhánh + Râu Rồng Bay + Mắt Rồng
       ctx.save();
       ctx.translate(shift * 0.3, -shift * 0.4);
       ctx.strokeStyle = cRim;
       ctx.lineWidth = 2.6;
       ctx.lineCap = "round";
       ctx.beginPath();
-      ctx.moveTo(2, -11);
-      ctx.quadraticCurveTo(-5, -21, -11, -26);
-      ctx.moveTo(-3, -19);
-      ctx.lineTo(2, -25);
-      ctx.moveTo(8, -10);
-      ctx.quadraticCurveTo(9, -19, 14, -23);
+      ctx.moveTo(2, -11); ctx.quadraticCurveTo(-5, -21, -11, -26);
+      ctx.moveTo(-3, -19); ctx.lineTo(2, -25);
+      ctx.moveTo(8, -10); ctx.quadraticCurveTo(9, -19, 14, -23);
       ctx.stroke();
 
-      // Cặp râu rồng uốn lượn phía trước
       ctx.strokeStyle = cGlow;
       ctx.lineWidth = 1.7;
       ctx.beginPath();
-      ctx.moveTo(15, 3);
-      ctx.quadraticCurveTo(23, 8 + sway * 0.4, 28, 3 - sway * 0.3);
-      ctx.moveTo(13, 6);
-      ctx.quadraticCurveTo(20, 13 + sway * 0.3, 25, 10);
+      ctx.moveTo(15, 3); ctx.quadraticCurveTo(23, 8 + sway * 0.4, 28, 3 - sway * 0.3);
+      ctx.moveTo(13, 6); ctx.quadraticCurveTo(20, 13 + sway * 0.3, 25, 10);
       ctx.stroke();
 
-      // Mắt Rồng rực sáng
+      // Mõm rồng điêu khắc nhẹ + mắt chớp mở
+      ctx.fillStyle = isObs ? "#27272a" : "#059669";
+      ctx.strokeStyle = cRim;
+      ctx.lineWidth = 1.1;
+      ctx.beginPath(); ctx.moveTo(16, -2.5); ctx.quadraticCurveTo(22, -1.5, 25.5, 1.5); ctx.quadraticCurveTo(20, 3.5, 16, 3); ctx.closePath(); ctx.fill(); ctx.stroke();
+
+      const blinkY = rigPose ? Math.max(0.22, 1 - rigPose.eyeBlink * 0.78) : 1;
+      ctx.save();
+      ctx.translate(10.5, -4);
+      ctx.scale(1, blinkY);
       ctx.fillStyle = cRim;
-      ctx.beginPath();
-      ctx.ellipse(10.5, -4, 3.6, 1.8, -0.25, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.ellipse(0, 0, 3.7, 1.85, -0.25, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = "#ffffff";
-      ctx.beginPath();
-      ctx.arc(11.3, -4.2, 1.0, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.arc(0.9, -0.25, 1.0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
       ctx.restore();
 
       // 5. Long Châu Thái Cực / Hắc Châu quay trước ngực
@@ -20295,35 +20201,45 @@
       ctx.fillStyle = cGlow;
       ctx.strokeStyle = cRim;
       ctx.lineWidth = 1.3;
-      ctx.beginPath();
-      ctx.arc(px, py, 4.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      ctx.beginPath(); ctx.arc(px, py, 4.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     }
 
-    function drawShinobiShogun(scale, rotation) {
+    function drawShinobiShogun(scale, rotation, rigPose) {
       const isOni = skinForms.shinobiShogun === "oni";
+      if (rigPose) ctx.scale(rigPose.squashX, rigPose.squashY);
       const shift = transformFlash > 0 ? Math.sin(transformFlash * Math.PI) * 3.8 : 0;
-      const sway = Math.sin(worldTime * 0.24) * 5.2;
       const accent = isOni ? "#fbbf24" : "#38bdf8";
       const mainHi = isOni ? "#b91c1c" : "#334155";
       const mainLow = isOni ? "#450a0a" : "#0f172a";
       const inkCol = "#09090b";
 
-      // 1. Song Kiếm Katana Đỏ Rực (Oni) / Khăn Choàng Đôi Phấp Phới (Shinobi)
+      // 1. Song Kiếm Katana cong điêu khắc (Oni) / Khăn Choàng Đôi (Shinobi)
       if (isOni) {
         ctx.save();
         for (const ang of [-0.62, 0.62]) {
           ctx.save();
           ctx.translate(-3, 0);
           ctx.rotate(ang);
-          ctx.fillStyle = "#ef4444";
-          ctx.strokeStyle = "#fef08a";
-          ctx.lineWidth = 1.4;
-          ctx.fillRect(-20, -2, 34, 3.6);
-          ctx.strokeRect(-20, -2, 34, 3.6);
+          const kP = () => {
+            ctx.beginPath();
+            ctx.moveTo(-21, 0);
+            ctx.quadraticCurveTo(-8, -3.2, 14, -2.0);
+            ctx.lineTo(18.5, 0.2);
+            ctx.quadraticCurveTo(0, 2.2, -21, 1.8);
+            ctx.closePath();
+          };
+          drawPainterlyPath(ctx, kP, {
+            bx: -21, by: -4, bw: 40, bh: 7,
+            c1: "#fca5a5", cMid: "#ef4444", c2: "#7f1d1d", material: "metal", ink: "#fef08a", lineWidth: 1.2
+          });
+          // Tsuba oval điêu khắc (không dùng fillRect)
           ctx.fillStyle = "#fbbf24";
-          ctx.fillRect(-10, -4.5, 3, 8.5);
+          ctx.strokeStyle = "#78350f";
+          ctx.lineWidth = 1.0;
+          ctx.beginPath();
+          ctx.ellipse(-8.5, -0.2, 1.8, 4.6, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
           ctx.restore();
         }
         ctx.restore();
@@ -20347,49 +20263,50 @@
         }
       }
 
-      // 2. Thân Áo Giáp Nhẫn Giả / Giáp Vai O-yoroi Samurai nhiều lớp
+      // 2. Thân Áo Giáp Nhẫn Giả / O-yoroi Samurai + vật liệu metal/silk
+      const traceChest = () => {
+        ctx.beginPath();
+        ctx.moveTo(-15, -3);
+        ctx.quadraticCurveTo(-11, -12, -5, -13);
+        ctx.lineTo(13, -11);
+        ctx.quadraticCurveTo(18.5, -5, 18, 1);
+        ctx.quadraticCurveTo(16, 10, 12, 12.5);
+        ctx.lineTo(-10, 12);
+        ctx.quadraticCurveTo(-16, 6, -15, -3);
+        ctx.closePath();
+      };
       const chestGrad = ctx.createLinearGradient(-10, -14, 14, 14);
       chestGrad.addColorStop(0, mainHi);
       chestGrad.addColorStop(1, mainLow);
       ctx.fillStyle = chestGrad;
+      traceChest();
+      ctx.fill();
+      applySkinMaterial(ctx, isOni ? "metal" : "silk", { x: -17, y: -14, w: 36, h: 28 }, 0.28, traceChest);
+      ctx.strokeStyle = isOni ? "rgba(253,224,71,0.7)" : "rgba(186,230,253,0.7)";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(-10, -9.5); ctx.quadraticCurveTo(2, -13, 12, -10); ctx.stroke();
       ctx.strokeStyle = isOni ? "#fbbf24" : "#38bdf8";
       ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.moveTo(-15, -3);
-      ctx.lineTo(-6, -13);
-      ctx.lineTo(13, -11);
-      ctx.lineTo(18, 0);
-      ctx.lineTo(13, 12);
-      ctx.lineTo(-10, 12);
-      ctx.closePath();
-      ctx.fill();
+      traceChest();
       ctx.stroke();
 
-      // Mảnh giáp xếp tầng (O-yoroi / Dây đeo Kunai)
       ctx.strokeStyle = accent;
       ctx.lineWidth = 1.4;
       for (const gy of [-2, 4, 9]) {
-        ctx.beginPath();
-        ctx.moveTo(-8, gy);
-        ctx.lineTo(8, gy);
-        ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(-8, gy); ctx.quadraticCurveTo(0, gy + 1.5, 8, gy); ctx.stroke();
       }
 
-      // 3. Băng Trán Thép (Shinobi) / Mũ Giáp Kabuto + Trăng Khuyết Maedate (Oni)
+      // 3. Băng Trán Cong (Shinobi) / Mũ Giáp Kabuto + Maedate (Oni)
       ctx.save();
       ctx.translate(shift * 0.3, -shift * 0.4);
       if (isOni) {
-        // Mũ Kabuto xếp tầng che gáy
-        ctx.fillStyle = "#18181b";
-        ctx.strokeStyle = "#ef4444";
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.arc(3, -9, 11.5, Math.PI, Math.PI * 1.98);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-
-        // Sừng trăng khuyết vàng Maedate uy nghi
+        const kabP = () => {
+          ctx.beginPath();
+          ctx.arc(3, -9, 11.5, Math.PI, Math.PI * 1.98);
+          ctx.quadraticCurveTo(3, -7, -8.5, -9);
+          ctx.closePath();
+        };
+        drawPainterlyPath(ctx, kabP, { bx: -9, by: -21, bw: 24, bh: 14, c1: "#3f3f46", c2: "#09090b", material: "metal", ink: "#ef4444", lineWidth: 1.4 });
         ctx.fillStyle = "#fbbf24";
         ctx.strokeStyle = "#92400e";
         ctx.lineWidth = 1.2;
@@ -20403,48 +20320,52 @@
         ctx.fill();
         ctx.stroke();
 
-        // Mặt nạ Hannya/Oni trắng có răng nanh nhọn
         ctx.fillStyle = "#f8fafc";
         ctx.strokeStyle = inkCol;
         ctx.lineWidth = 1.3;
         ctx.beginPath();
-        ctx.moveTo(6, -1);
-        ctx.lineTo(19, 1);
-        ctx.lineTo(16, 9);
-        ctx.lineTo(7, 7);
+        ctx.moveTo(6, -1); ctx.quadraticCurveTo(13, -0.5, 19, 1);
+        ctx.quadraticCurveTo(18, 6, 16, 9); ctx.quadraticCurveTo(11, 8.5, 7, 7);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
-        // Răng nanh Oni
         ctx.fillStyle = "#ffffff";
-        ctx.beginPath();
-        ctx.moveTo(12, 3);
-        ctx.lineTo(13.5, -1);
-        ctx.lineTo(15, 3);
-        ctx.fill();
+        ctx.beginPath(); ctx.moveTo(12, 3); ctx.lineTo(13.5, -1); ctx.lineTo(15, 3); ctx.closePath(); ctx.fill();
       } else {
-        // Băng trán thép khắc ấn ký xanh
-        ctx.fillStyle = "#cbd5e1";
-        ctx.strokeStyle = inkCol;
-        ctx.lineWidth = 1.4;
-        ctx.fillRect(-4, -14, 19, 5.5);
-        ctx.strokeRect(-4, -14, 19, 5.5);
+        // Băng trán thép uốn cong & ấn ký lam (zero fillRect)
+        const hbP = () => {
+          ctx.beginPath();
+          ctx.moveTo(-5, -11.5);
+          ctx.quadraticCurveTo(5.5, -15.5, 16, -11.8);
+          ctx.lineTo(15.2, -7.2);
+          ctx.quadraticCurveTo(5.5, -10.5, -4.4, -7.0);
+          ctx.closePath();
+        };
+        drawPainterlyPath(ctx, hbP, { bx: -5, by: -16, bw: 21, bh: 10, c1: "#f1f5f9", c2: "#64748b", material: "metal", ink: inkCol, lineWidth: 1.3 });
         ctx.fillStyle = "#38bdf8";
-        ctx.fillRect(3, -12.5, 6, 2.5);
-        // Khẩu trang ninja
-        ctx.fillStyle = "#0f172a";
-        ctx.fillRect(6, -0.5, 11, 7.5);
+        ctx.beginPath(); ctx.moveTo(6, -12.6); ctx.lineTo(9.5, -11.0); ctx.lineTo(6, -9.4); ctx.lineTo(2.5, -11.0); ctx.closePath(); ctx.fill();
+        // Khẩu trang vải ninja ôm gọn
+        const mkP = () => {
+          ctx.beginPath();
+          ctx.moveTo(6, -0.8);
+          ctx.quadraticCurveTo(13, -0.2, 18.2, 1.5);
+          ctx.quadraticCurveTo(17.5, 6.2, 15.2, 8.2);
+          ctx.quadraticCurveTo(10, 7.6, 5.8, 5.2);
+          ctx.closePath();
+        };
+        drawPainterlyPath(ctx, mkP, { bx: 5, by: -1, bw: 14, bh: 10, c1: "#1e293b", c2: "#020617", material: "silk", ink: "#38bdf8", lineWidth: 1.1 });
       }
 
-      // Mắt Chakra / Quỷ Mắt
+      // Mắt Chakra / Quỷ Mắt chớp mở theo rigPose
+      const blinkY = rigPose ? Math.max(0.22, 1 - rigPose.eyeBlink * 0.78) : 1;
+      ctx.save();
+      ctx.translate(10.5, -4.5);
+      ctx.scale(1, blinkY);
       ctx.fillStyle = accent;
-      ctx.beginPath();
-      ctx.ellipse(10.5, -4.5, 3.6, 1.7, -0.2, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.ellipse(0, 0, 3.6, 1.75, -0.2, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = "#ffffff";
-      ctx.beginPath();
-      ctx.arc(11.3, -4.7, 1.0, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.arc(0.8, -0.2, 1.0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
       ctx.restore();
 
       // 4. Phi tiêu Shuriken 4 cánh xoay tít bên hông (Dạng Shinobi)
@@ -20457,73 +20378,64 @@
         ctx.lineWidth = 1.2;
         for (let b = 0; b < 4; b++) {
           ctx.rotate(Math.PI / 2);
-          ctx.beginPath();
-          ctx.moveTo(0, -1.5);
-          ctx.lineTo(9.5, -2.5);
-          ctx.lineTo(7.5, 1.5);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(0, -1.5); ctx.quadraticCurveTo(5.5, -3.2, 9.5, -2.5); ctx.lineTo(7.5, 1.5); ctx.closePath(); ctx.fill(); ctx.stroke();
         }
         ctx.restore();
       }
     }
 
-    function drawAnubisHorus(scale, rotation) {
+    function drawAnubisHorus(scale, rotation, rigPose) {
       const isAnubis = skinForms.anubisHorus === "anubis";
+      if (rigPose) ctx.scale(rigPose.squashX, rigPose.squashY);
       const shift = transformFlash > 0 ? Math.sin(transformFlash * Math.PI) * 3.8 : 0;
       const wingFlap = Math.sin(worldTime * 0.34) * 4.8 - flapPulse * 5.8;
-      const sway = Math.sin(worldTime * 0.18) * 4.5;
-      const cGlow = isAnubis ? "#8b5cf6" : "#fbbf24";
       const cTrim = isAnubis ? "#2dd4bf" : "#1d4ed8";
-      const inkCol = "#09090b";
 
-      // 2. Dải Băng Xác Ướp Linh Hồn (Anubis) / Đôi Cánh Chim Ưng Vàng-Xanh Lapis (Horus)
+      // 2. Dải Băng Xác Ướp Linh Hồn (Anubis) / Đôi Cánh Chim Ưng Vàng-Lapis (Horus)
       if (isAnubis) {
         for (const [by, phase] of [[-2, 0], [5, 1.2]]) {
           const w = Math.sin(worldTime * 0.2 + phase) * 4.5;
-          ctx.fillStyle = "rgba(45, 212, 191, 0.72)";
-          ctx.strokeStyle = "#8b5cf6";
-          ctx.lineWidth = 1.1;
-          ctx.beginPath();
-          ctx.moveTo(-11, by - 2);
-          ctx.quadraticCurveTo(-24, by - 5 + w, -35, by + w);
-          ctx.lineTo(-32, by + 3.5 + w);
-          ctx.quadraticCurveTo(-22, by + 1 + w, -11, by + 2.5);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
+          drawFlowingAppendage(ctx, [
+            { x: -11, y: by }, { x: -24, y: by - 4 + w }, { x: -36, y: by + w }
+          ], 5.2, 0.9, "#2dd4bf", "#8b5cf6", 0.9);
         }
       } else {
-        // Cánh 4 tầng lông vàng & xanh hoàng gia Lapis Lazuli
         ctx.save();
         ctx.translate(-5 - shift * 0.4, -2);
         for (let f = 0; f < 4; f++) {
           const ang = -0.78 + f * 0.34 + wingFlap * 0.04;
-          const len = 28 - f * 2.5;
+          const len = 29 - f * 2.5;
           ctx.save();
           ctx.rotate(ang);
-          ctx.fillStyle = f % 2 === 0 ? "#fbbf24" : "#1d4ed8";
-          ctx.strokeStyle = "#0c4a6e";
-          ctx.lineWidth = 1.2;
-          ctx.beginPath();
-          ctx.moveTo(0, -2.5);
-          ctx.lineTo(-len * 0.85, -3.5);
-          ctx.lineTo(-len, 0);
-          ctx.lineTo(-len * 0.85, 3.5);
-          ctx.lineTo(0, 2.5);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
+          const fP = () => {
+            ctx.beginPath();
+            ctx.moveTo(0, -2.5);
+            ctx.quadraticCurveTo(-len * 0.5, -4.5, -len, 0);
+            ctx.quadraticCurveTo(-len * 0.5, 4.5, 0, 2.5);
+            ctx.closePath();
+          };
+          drawPainterlyPath(ctx, fP, {
+            bx: -len, by: -5, bw: len, bh: 10,
+            c1: f % 2 === 0 ? "#fef08a" : "#3b82f6", c2: f % 2 === 0 ? "#d97706" : "#1e3a8a",
+            material: "feather", ink: "#0c4a6e", lineWidth: 1.15
+          });
           ctx.restore();
         }
         ctx.restore();
       }
 
-      // 3. Thân Giáp Pharaoh Đa Khối + Vòng Cổ Usekh Khảm Ngọc
+      // 3. Thân Giáp Pharaoh Đa Khối + vật liệu metal + rim light
+      const traceTorso = () => {
+        ctx.beginPath();
+        ctx.moveTo(-15, -2);
+        ctx.bezierCurveTo(-12, -14, 6, -15, 17, -6);
+        ctx.quadraticCurveTo(21, 0, 18, 6);
+        ctx.bezierCurveTo(12, 14, -9, 14, -15, 4);
+        ctx.closePath();
+      };
       const torsoGrad = ctx.createLinearGradient(-12, -14, 15, 14);
       if (isAnubis) {
-        torsoGrad.addColorStop(0, "#1e293b");
+        torsoGrad.addColorStop(0, "#334155");
         torsoGrad.addColorStop(0.55, "#0f172a");
         torsoGrad.addColorStop(1, "#020617");
       } else {
@@ -20532,103 +20444,75 @@
         torsoGrad.addColorStop(1, "#b45309");
       }
       ctx.fillStyle = torsoGrad;
-      ctx.strokeStyle = isAnubis ? "#2dd4bf" : "#1e3a8a";
-      ctx.lineWidth = 2.0;
-      ctx.beginPath();
-      ctx.moveTo(-15, -2);
-      ctx.bezierCurveTo(-12, -14, 6, -15, 17, -6);
-      ctx.lineTo(20, 2);
-      ctx.bezierCurveTo(13, 14, -9, 14, -15, 4);
-      ctx.closePath();
+      traceTorso();
       ctx.fill();
+      applySkinMaterial(ctx, "metal", { x: -17, y: -16, w: 39, h: 32 }, 0.28, traceTorso);
+      ctx.strokeStyle = isAnubis ? "rgba(94,234,212,0.68)" : "rgba(255,255,255,0.8)";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(-10, -8); ctx.quadraticCurveTo(4, -14, 15, -6); ctx.stroke();
+      ctx.strokeStyle = isAnubis ? "#2dd4bf" : "#1e3a8a";
+      ctx.lineWidth = 1.9;
+      traceTorso();
       ctx.stroke();
 
-      // Vòng cổ Usekh nhiều vòng màu xanh ngọc - vàng
       for (const [rad, col] of [[12, "#2dd4bf"], [9, "#fbbf24"], [6, cTrim]]) {
         ctx.strokeStyle = col;
         ctx.lineWidth = 2.0;
-        ctx.beginPath();
-        ctx.arc(3, 1, rad, -0.35, Math.PI * 0.62);
-        ctx.stroke();
+        ctx.beginPath(); ctx.arc(3, 1, rad, -0.35, Math.PI * 0.62); ctx.stroke();
       }
 
-      // 4. Đôi Tai Chó Rừng Anubis Chạm Vàng / Đĩa Mặt Trời Horus + Rắn Uraeus
+      // 4. Tai Chó Rừng Anubis / Đĩa Mặt Trời Horus
       ctx.save();
       ctx.translate(shift * 0.3, -shift * 0.4);
       if (isAnubis) {
-        for (const [ex, ew] of [[-2, 3.6], [6, 3.4]]) {
-          ctx.fillStyle = "#09090b";
-          ctx.strokeStyle = "#fbbf24";
-          ctx.lineWidth = 1.6;
-          ctx.beginPath();
-          ctx.moveTo(ex - ew, -10);
-          ctx.lineTo(ex - 0.5, -29);
-          ctx.lineTo(ex + ew, -10);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
-          ctx.strokeStyle = "#8b5cf6";
-          ctx.lineWidth = 1.2;
-          ctx.beginPath();
-          ctx.moveTo(ex, -13);
-          ctx.lineTo(ex, -23);
-          ctx.stroke();
+        for (const [ex, ew] of [[-2, 3.8], [6, 3.5]]) {
+          const earP = () => {
+            ctx.beginPath();
+            ctx.moveTo(ex - ew, -10);
+            ctx.quadraticCurveTo(ex - ew * 0.6, -21, ex - 0.5, -29);
+            ctx.quadraticCurveTo(ex + ew * 0.7, -20, ex + ew, -10);
+            ctx.closePath();
+          };
+          drawPainterlyPath(ctx, earP, { bx: ex - ew, by: -29, bw: ew * 2, bh: 19, c1: "#334155", c2: "#09090b", material: "metal", ink: "#fbbf24", lineWidth: 1.5 });
+          ctx.strokeStyle = "#8b5cf6"; ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.moveTo(ex, -13); ctx.lineTo(ex, -23); ctx.stroke();
         }
       } else {
-        // Sừng bò ôm Đĩa Mặt Trời rực sáng + Rắn Uraeus
-        ctx.strokeStyle = "#fbbf24";
-        ctx.lineWidth = 2.0;
-        ctx.beginPath();
-        ctx.arc(4, -20, 9, Math.PI * 0.15, Math.PI * 0.85, false);
-        ctx.stroke();
+        ctx.strokeStyle = "#fbbf24"; ctx.lineWidth = 2.0;
+        ctx.beginPath(); ctx.arc(4, -20, 9, Math.PI * 0.15, Math.PI * 0.85, false); ctx.stroke();
         drawGlowSprite("#fde047", 4, -21, 14, 0.55);
-        ctx.fillStyle = "#fef08a";
-        ctx.strokeStyle = "#ffffff";
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.arc(4, -21, 6.2, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
+        const sunP = () => { ctx.beginPath(); ctx.arc(4, -21, 6.4, 0, Math.PI * 2); };
+        drawPainterlyPath(ctx, sunP, { bx: -3, by: -28, bw: 14, bh: 14, c1: "#ffffff", cMid: "#fef08a", c2: "#d97706", ink: "#ffffff", lineWidth: 1.3 });
       }
 
-      // Mắt Thần Ai Cập + Mỏ Chim Ưng / Mõm Chó Rừng
+      // Mắt Thần Ai Cập chớp mở & Mỏ Chim Ưng / Mõm Chó Rừng 2 mảnh
+      const blinkY = rigPose ? Math.max(0.22, 1 - rigPose.eyeBlink * 0.78) : 1;
+      ctx.save();
+      ctx.translate(9.5, -4);
+      ctx.scale(1, blinkY);
       ctx.fillStyle = isAnubis ? "#2dd4bf" : "#ffffff";
-      ctx.beginPath();
-      ctx.ellipse(9.5, -4, 3.6, 1.8, -0.15, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = "#fbbf24";
-      ctx.lineWidth = 1.3;
-      ctx.beginPath();
-      ctx.moveTo(13, -3.5);
-      ctx.lineTo(16, -5);
-      ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(0, 0, 3.6, 1.85, -0.15, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath(); ctx.arc(0.9, 0, 1.0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      ctx.strokeStyle = "#fbbf24"; ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.moveTo(13, -3.5); ctx.quadraticCurveTo(15, -4.5, 16.5, -5.2); ctx.stroke();
 
-      ctx.fillStyle = isAnubis ? "#1e293b" : "#f59e0b";
+      ctx.fillStyle = isAnubis ? "#1e293b" : "#fbbf24";
       ctx.strokeStyle = isAnubis ? "#8b5cf6" : "#78350f";
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.moveTo(15, -2);
-      ctx.lineTo(25, 2.5);
-      ctx.lineTo(15, 6.5);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
+      ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.moveTo(14.5, -2.5); ctx.quadraticCurveTo(22, -1, 26, 2.2); ctx.quadraticCurveTo(20, 3.8, 14.5, 3.2); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = isAnubis ? "#09090b" : "#d97706";
+      ctx.beginPath(); ctx.moveTo(14.5, 3.0); ctx.quadraticCurveTo(20, 3.5, 23.5, 3.5); ctx.quadraticCurveTo(18.8, 6.8, 14.5, 6.2); ctx.closePath(); ctx.fill(); ctx.stroke();
       ctx.restore();
 
-      // 5. Quyền Trượng Ankh Linh Hồn bay bên cạnh (Dạng Anubis)
+      // 5. Quyền Trượng Ankh Linh Hồn (Dạng Anubis)
       if (isAnubis) {
         const hoverY = Math.sin(worldTime * 0.14) * 2.5;
         ctx.save();
         ctx.translate(-3, 9 + hoverY);
-        ctx.strokeStyle = "#2dd4bf";
-        ctx.lineWidth = 2.2;
-        ctx.beginPath();
-        ctx.arc(0, -5, 3.4, 0, Math.PI * 2);
-        ctx.moveTo(-4.5, 0);
-        ctx.lineTo(4.5, 0);
-        ctx.moveTo(0, -1.5);
-        ctx.lineTo(0, 7.5);
-        ctx.stroke();
+        ctx.strokeStyle = "#2dd4bf"; ctx.lineWidth = 2.2; ctx.lineCap = "round";
+        ctx.beginPath(); ctx.ellipse(0, -5, 2.8, 3.8, 0, 0, Math.PI * 2); ctx.moveTo(-4.5, 0); ctx.lineTo(4.5, 0); ctx.moveTo(0, -1.5); ctx.lineTo(0, 7.5); ctx.stroke();
         ctx.restore();
       }
     }
@@ -22526,52 +22410,52 @@
 
       // Skin đặc biệt 2 dạng có hàm dựng hình nghệ thuật riêng
       if (skinId === "immortalPhoenix") {
-        drawImmortalPhoenix(scale, rotation);
+        drawImmortalPhoenix(scale, rotation, rigPose);
         ctx.restore();
         return;
       }
       if (skinId === "symbioteWeaver") {
-        drawSymbioteWeaver(scale, rotation);
+        drawSymbioteWeaver(scale, rotation, rigPose);
         ctx.restore();
         return;
       }
       if (skinId === "bladeSovereign") {
-        drawBladeSovereign(scale, rotation);
+        drawBladeSovereign(scale, rotation, rigPose);
         ctx.restore();
         return;
       }
       if (skinId === "pixelOverlord") {
-        drawPixelOverlord(scale, rotation);
+        drawPixelOverlord(scale, rotation, rigPose);
         ctx.restore();
         return;
       }
       if (skinId === "cyberPrime") {
-        drawCyberPrime(scale, rotation);
+        drawCyberPrime(scale, rotation, rigPose);
         ctx.restore();
         return;
       }
       if (skinId === "kitsuneSpirit") {
-        drawKitsuneSpirit(scale, rotation);
+        drawKitsuneSpirit(scale, rotation, rigPose);
         ctx.restore();
         return;
       }
       if (skinId === "celestialFallen") {
-        drawCelestialFallen(scale, rotation);
+        drawCelestialFallen(scale, rotation, rigPose);
         ctx.restore();
         return;
       }
       if (skinId === "twinDragon") {
-        drawTwinDragon(scale, rotation);
+        drawTwinDragon(scale, rotation, rigPose);
         ctx.restore();
         return;
       }
       if (skinId === "shinobiShogun") {
-        drawShinobiShogun(scale, rotation);
+        drawShinobiShogun(scale, rotation, rigPose);
         ctx.restore();
         return;
       }
       if (skinId === "anubisHorus") {
-        drawAnubisHorus(scale, rotation);
+        drawAnubisHorus(scale, rotation, rigPose);
         ctx.restore();
         return;
       }
@@ -22581,10 +22465,11 @@
       ctx.restore();
     }
 
-    function drawSkinBackMotif(skinId = equippedSkin, bScale = 1) {
+    function drawSkinBackMotif(skinId = equippedSkin, bScale = 1, centerX = bird.x - 4, centerY = bird.y) {
       if (!skins[skinId]?.dualForm) return;
+      if (bScale < 0.78) return;
       ctx.save();
-      ctx.translate(bird.x - 4, bird.y);
+      ctx.translate(centerX, centerY);
       ctx.scale(bScale, bScale);
       const ink = "#09090b";
 
@@ -22634,18 +22519,42 @@
           ctx.beginPath();
           ctx.arc(0, 0, 25, -1.05, 1.05);
           ctx.stroke();
+          // 4 tàn lửa huyết nguyệt quanh vành trăng
+          for (let i = 0; i < 4; i++) {
+            const a = -0.9 + i * 0.6;
+            const px = Math.cos(a) * 31, py = Math.sin(a) * 31;
+            ctx.fillStyle = i % 2 === 0 ? c1 : "#f97316";
+            ctx.beginPath();
+            ctx.moveTo(px - 2.2, py);
+            ctx.quadraticCurveTo(px, py - 3.6, px + 2.6, py);
+            ctx.quadraticCurveTo(px, py + 3.2, px - 2.2, py);
+            ctx.closePath();
+            ctx.fill();
+          }
         } else {
-          // 4 Lá Bùa Ofuda lam-vàng xoay quanh
+          // 4 Lá Bùa Ofuda điêu khắc cong + ấn ký thoi (không dùng fillRect)
           for (let i = 0; i < 4; i++) {
             ctx.save();
             ctx.rotate((i * Math.PI) / 2);
             ctx.fillStyle = c2;
             ctx.strokeStyle = ink;
-            ctx.lineWidth = 1.4;
-            ctx.fillRect(21, -4, 7, 8);
-            ctx.strokeRect(21, -4, 7, 8);
+            ctx.lineWidth = 1.3;
+            ctx.beginPath();
+            ctx.moveTo(20.5, -3.8);
+            ctx.quadraticCurveTo(25, -5.0, 29, -3.6);
+            ctx.quadraticCurveTo(30, 0, 29, 3.6);
+            ctx.quadraticCurveTo(25, 5.0, 20.5, 3.8);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
             ctx.fillStyle = c1;
-            ctx.fillRect(23, -2, 3, 4);
+            ctx.beginPath();
+            ctx.moveTo(24.8, -2.4);
+            ctx.lineTo(26.8, 0);
+            ctx.lineTo(24.8, 2.4);
+            ctx.lineTo(22.8, 0);
+            ctx.closePath();
+            ctx.fill();
             ctx.restore();
           }
         }
@@ -22690,6 +22599,23 @@
           ctx.strokeStyle = col;
           ctx.lineWidth = 2.6;
           ctx.stroke();
+          // Long châu & vây khí thái cực ở đầu vòng
+          const tipA = sa + Math.PI * 0.72;
+          const tx = Math.cos(tipA) * 26, ty = Math.sin(tipA) * 26;
+          ctx.fillStyle = col;
+          ctx.strokeStyle = ink;
+          ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.arc(tx, ty, 3.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath(); ctx.arc(tx - 0.8, ty - 0.8, 1.4, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = col; ctx.lineWidth = 1.3;
+          for (let w = 0; w < 2; w++) {
+            const wa = sa + 0.45 + w * 0.7;
+            ctx.beginPath();
+            ctx.moveTo(Math.cos(wa) * 22, Math.sin(wa) * 22);
+            ctx.quadraticCurveTo(Math.cos(wa + 0.2) * 32, Math.sin(wa + 0.2) * 32, Math.cos(wa + 0.35) * 28, Math.sin(wa + 0.35) * 28);
+            ctx.stroke();
+          }
         }
       } else if (skinId === "shinobiShogun") {
         const isOni = skinForms.shinobiShogun === "oni";
@@ -22697,7 +22623,7 @@
         const c2 = isOni ? "#fbbf24" : "#cbd5e1";
         ctx.rotate(worldTime * (isOni ? 0.03 : 0.07));
         if (isOni) {
-          // Vòng cọ mực Nhật Bản Ensō hở nét (không phải vòng trắng kín)
+          // Vòng cọ mực Nhật Bản Ensō hở nét + giọt mực văng
           ctx.lineCap = "round";
           ctx.strokeStyle = ink;
           ctx.lineWidth = 6.2;
@@ -22712,8 +22638,14 @@
           ctx.beginPath();
           ctx.arc(0, 0, 24, 0.5, Math.PI * 1.3);
           ctx.stroke();
+          for (let s = 0; s < 4; s++) {
+            const sa = s * 1.4 + 0.2;
+            const sr = 30 + (s % 2) * 3;
+            ctx.fillStyle = s % 2 === 0 ? c1 : c2;
+            ctx.beginPath(); ctx.arc(Math.cos(sa) * sr, Math.sin(sa) * sr, 2.0, 0, Math.PI * 2); ctx.fill();
+          }
         } else {
-          // 3 vệt gió phi tiêu xoay xanh-bạc
+          // 3 vệt gió phi tiêu xoay xanh-bạc + tia gió chéo
           ctx.lineCap = "round";
           for (let i = 0; i < 3; i++) {
             ctx.save();
@@ -22726,6 +22658,8 @@
             ctx.strokeStyle = i % 2 === 0 ? c1 : c2;
             ctx.lineWidth = 2.2;
             ctx.stroke();
+            ctx.fillStyle = c1;
+            ctx.beginPath(); ctx.moveTo(25, 0); ctx.lineTo(31, -3); ctx.lineTo(28, 3); ctx.closePath(); ctx.fill();
             ctx.restore();
           }
         }
@@ -22734,7 +22668,7 @@
         const c1 = isAnubis ? "#8b5cf6" : "#fbbf24";
         const c2 = isAnubis ? "#2dd4bf" : "#1d4ed8";
         ctx.rotate(worldTime * (isAnubis ? -0.035 : 0.035));
-        // Tam giác Kim Tự Tháp cổ tự Ai Cập viền mực + màu thần thoại
+        // Tam giác Kim Tự Tháp cổ tự Ai Cập viền mực + tia nắng & ấn ký
         ctx.strokeStyle = ink;
         ctx.lineWidth = 4.4;
         ctx.beginPath();
@@ -22754,6 +22688,15 @@
         ctx.moveTo(-18, 0);
         ctx.lineTo(18, 0);
         ctx.stroke();
+        // Ấn ký thoi đỉnh kim tự tháp + 3 tia cổ tự
+        for (let i = 0; i < 3; i++) {
+          const a = (i * Math.PI * 2) / 3 + (isAnubis ? Math.PI : 0);
+          const ox = Math.cos(a) * 28, oy = Math.sin(a) * 28;
+          ctx.fillStyle = c2;
+          ctx.beginPath(); ctx.arc(ox, oy, 2.6, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = c1; ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.moveTo(Math.cos(a) * 22, Math.sin(a) * 22); ctx.lineTo(Math.cos(a) * 33, Math.sin(a) * 33); ctx.stroke();
+        }
       }
       ctx.restore();
     }
@@ -25734,6 +25677,7 @@
       ctx.fillText(skin.name, W / 2, 220);
 
       // Xem trước Skin cỡ lớn
+      drawSkinBackMotif(id, 1.45, W / 2 + 8, 285);
       drawBirdAt(W / 2 + 12, 285, 1.45, 0, id);
 
       ctx.fillStyle = "#ffe58a";

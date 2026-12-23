@@ -483,3 +483,76 @@ test("test_tier_8_eternal_all_7_multi_layer_no_flat_boxes", () => {
     }
   }
 });
+
+const TIER_9_NON_PIXEL_FORMS = {
+  immortalPhoenix: ["solar", "azure"],
+  symbioteWeaver: ["spider", "venom"],
+  bladeSovereign: ["divine", "abyssal"],
+  cyberPrime: ["prime", "nemesis"],
+  kitsuneSpirit: ["celestial", "crimson"],
+  celestialFallen: ["angel", "demon"],
+  twinDragon: ["jade", "obsidian"],
+  shinobiShogun: ["shinobi", "oni"],
+  anubisHorus: ["horus", "anubis"]
+};
+
+test("test_tier_9_nine_bespoke_forms_upgraded_no_boxy_rects", () => {
+  const api = createSkinsSandbox();
+  for (const [id, forms] of Object.entries(TIER_9_NON_PIXEL_FORMS)) {
+    for (const form of forms) {
+      api.setState({
+        state: "playing", selectedMode: "classic", selectedMap: "hell",
+        equippedSkin: id, form,
+        phoenixForm: id === "immortalPhoenix" ? form : "solar",
+        worldTime: 34, flapPulse: 0.45
+      });
+      api.resetMetrics();
+      api.drawBirdAt(150, 260, 1.0, 0, id);
+      const m = api.getMetrics();
+      assert.ok(m.bezierOrQuadOps >= 10, `Tier 9 '${id}:${form}' must use sculpted curves (got ${m.bezierOrQuadOps})`);
+      assert.ok(m.gradientCount >= 2, `Tier 9 '${id}:${form}' must use >= 2 gradients (got ${m.gradientCount})`);
+      assert.equal(m.fillRectOps, 0, `Tier 9 '${id}:${form}' must have zero fillRect boxes (got ${m.fillRectOps})`);
+      assert.equal(m.saveCount, m.restoreCount, `Tier 9 '${id}:${form}' must balance save/restore`);
+      assert.equal(m.shadowBlurSets.length, 0);
+    }
+  }
+});
+
+test("test_pixelOverlord_fine_16x12_grid_all_4_eras", () => {
+  const api = createSkinsSandbox();
+  for (const era of ["8bit", "16bit", "neon", "glitch"]) {
+    api.setState({ state: "playing", selectedMode: "classic", selectedMap: "cyberCity", equippedSkin: "pixelOverlord", form: era, worldTime: 20, flapPulse: 0.5 });
+    api.resetMetrics();
+    api.drawBirdAt(150, 260, 1.0, 0, "pixelOverlord");
+    const m = api.getMetrics();
+    assert.ok(m.fillRectOps >= 24, `pixelOverlord '${era}' must render fine 16x12 grid (>=24 fillRects, got ${m.fillRectOps})`);
+    assert.equal(m.saveCount, m.restoreCount, `pixelOverlord '${era}' must balance save/restore`);
+    assert.equal(m.shadowBlurSets.length, 0);
+  }
+});
+
+test("test_back_motif_lod_and_showcase_wiring", () => {
+  const api = createSkinsSandbox();
+  const motifSkins = ["cyberPrime", "kitsuneSpirit", "celestialFallen", "twinDragon", "shinobiShogun", "anubisHorus"];
+  for (const id of motifSkins) {
+    api.setState({ state: "shop", equippedSkin: id, form: id === "kitsuneSpirit" ? "celestial" : undefined, worldTime: 18 });
+    api.resetMetrics();
+    api.drawSkinBackMotif(id, 0.68);
+    assert.equal(api.getMetrics().pathOps, 0, `drawSkinBackMotif('${id}', 0.68) must be culled in shop LOD`);
+
+    api.resetMetrics();
+    api.drawSkinBackMotif(id, 1.0);
+    const m = api.getMetrics();
+    assert.ok(m.pathOps >= 8, `drawSkinBackMotif('${id}', 1.0) must render sculpted motif (got ${m.pathOps})`);
+    assert.equal(m.fillRectOps, 0, `drawSkinBackMotif('${id}', 1.0) must have zero fillRect boxes (got ${m.fillRectOps})`);
+    assert.equal(m.saveCount, m.restoreCount);
+  }
+  // Showcase card must wire drawSkinBackMotif cleanly
+  api.setState({ state: "shop", equippedSkin: "cyberPrime", form: "prime", worldTime: 18 });
+  api.resetMetrics();
+  assert.doesNotThrow(() => api.drawShowcaseCard("cyberPrime", false));
+  const sc = api.getMetrics();
+  assert.equal(sc.saveCount, sc.restoreCount);
+  assert.ok(sc.pathOps >= 35, `drawShowcaseCard('cyberPrime') must include motif + sculpted bird (got ${sc.pathOps})`);
+});
+

@@ -1,0 +1,359 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+const ROOT_DIR = path.join(__dirname, "..");
+
+function createSkinsSandbox(options = {}) {
+  const noop = () => {};
+  const store = {};
+  const allowOffscreenCanvas = Boolean(options.allowOffscreenCanvas);
+  const metrics = {
+    pathOps: 0,
+    bezierOrQuadOps: 0,
+    fillRectOps: 0,
+    strokeRectOps: 0,
+    rectOps: 0,
+    gradientCount: 0,
+    saveCount: 0,
+    restoreCount: 0,
+    beginPathCount: 0,
+    strokeCount: 0,
+    fillTextCalls: 0,
+    drawImageCalls: 0,
+    shadowBlurSets: [],
+    rectOutsideSave: 0,
+    globalAlphaFinal: 1,
+    globalCompositeFinal: "source-over"
+  };
+
+  let saveDepth = 0;
+  const PATH_METHODS = new Set(["moveTo", "lineTo", "bezierCurveTo", "quadraticCurveTo", "arc", "ellipse", "fillRect", "strokeRect", "roundRect"]);
+
+  const makeCtxProxy = (trackMetrics) => new Proxy({}, {
+    get(_t, p) {
+      if (p === "measureText") return () => ({ width: 40 });
+      if (p === "createLinearGradient" || p === "createRadialGradient") {
+        return () => {
+          if (trackMetrics) metrics.gradientCount++;
+          return { addColorStop: noop };
+        };
+      }
+      if (p === "canvas") return { width: 420, height: 844 };
+      if (p === "save") {
+        return () => {
+          if (trackMetrics) { metrics.saveCount++; saveDepth++; }
+        };
+      }
+      if (p === "restore") {
+        return () => {
+          if (trackMetrics) { metrics.restoreCount++; saveDepth = Math.max(0, saveDepth - 1); }
+        };
+      }
+      if (p === "beginPath") {
+        return () => {
+          if (trackMetrics) metrics.beginPathCount++;
+        };
+      }
+      if (p === "stroke") {
+        return () => {
+          if (trackMetrics) metrics.strokeCount++;
+        };
+      }
+      if (p === "fillText" || p === "strokeText") {
+        return () => {
+          if (trackMetrics) metrics.fillTextCalls++;
+        };
+      }
+      if (p === "drawImage") {
+        return () => {
+          if (trackMetrics) metrics.drawImageCalls++;
+        };
+      }
+      if (p === "rect") {
+        return () => {
+          if (trackMetrics) {
+            metrics.rectOps++;
+            if (saveDepth === 0) metrics.rectOutsideSave++;
+          }
+        };
+      }
+      if (PATH_METHODS.has(p)) {
+        return () => {
+          if (trackMetrics) {
+            metrics.pathOps++;
+            if (p === "bezierCurveTo" || p === "quadraticCurveTo") metrics.bezierOrQuadOps++;
+            if (p === "fillRect") metrics.fillRectOps++;
+            if (p === "strokeRect") metrics.strokeRectOps++;
+          }
+        };
+      }
+      return noop;
+    },
+    set(_t, p, v) {
+      if (trackMetrics) {
+        if (p === "shadowBlur" && v > 0) metrics.shadowBlurSets.push(v);
+        if (p === "globalAlpha") metrics.globalAlphaFinal = v;
+        if (p === "globalCompositeOperation") metrics.globalCompositeFinal = v;
+      }
+      return true;
+    }
+  });
+
+  const ctxProxy = makeCtxProxy(true);
+  const canvas = {
+    width: 420,
+    height: 844,
+    style: {},
+    getContext: () => ctxProxy,
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 390, height: 844 }),
+    addEventListener: noop
+  };
+
+  const sandbox = {
+    console, Math, Date, JSON, Number, String, Boolean, Array, Object, Set, Map, RegExp, Error, TypeError, ReferenceError, parseInt, parseFloat, isNaN, isFinite,
+    setTimeout: () => 0, clearTimeout: noop, setInterval: () => 0, clearInterval: noop,
+    requestAnimationFrame: () => 0, cancelAnimationFrame: noop,
+    performance: { now: () => 1000 },
+    localStorage: {
+      getItem: (k) => (Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null),
+      setItem: (k, v) => { store[k] = String(v); },
+      removeItem: (k) => { delete store[k]; }
+    },
+    innerWidth: 390, innerHeight: 844, devicePixelRatio: 2,
+    navigator: { userAgent: "Mozilla/5.0 (Linux; Android 13; Mobile)", maxTouchPoints: 5 },
+    location: { protocol: "https:", hostname: "localhost" },
+    addEventListener: noop,
+    document: {
+      getElementById: () => canvas,
+      querySelector: () => null,
+      createElement: (tag) => {
+        if (tag === "canvas" && allowOffscreenCanvas) {
+          const offCtx = makeCtxProxy(false);
+          return { width: 64, height: 64, getContext: () => offCtx };
+        }
+        return canvas;
+      },
+      addEventListener: noop,
+      hidden: false,
+      body: { style: {}, appendChild: noop },
+      documentElement: { style: {} }
+    },
+    AudioContext: function() {
+      return {
+        state: "suspended",
+        resume: () => Promise.resolve(),
+        createOscillator: () => ({ connect: noop, start: noop, stop: noop, frequency: { setValueAtTime: noop, exponentialRampToValueAtTime: noop } }),
+        createGain: () => ({ connect: noop, gain: { setValueAtTime: noop, exponentialRampToValueAtTime: noop } }),
+        destination: {}
+      };
+    }
+  };
+  sandbox.window = sandbox;
+  sandbox.self = sandbox;
+  vm.createContext(sandbox);
+
+  const coreCode = fs.readFileSync(path.join(ROOT_DIR, "roguelike-core.js"), "utf8");
+  const gameCode = fs.readFileSync(path.join(ROOT_DIR, "game.js"), "utf8");
+  const patched = gameCode.replace(
+    /\n\s*requestAnimationFrame\(gameLoop\);\s*$/,
+    `\nwindow.__skinTest = {
+      ctx,
+      skins,
+      skinOrder,
+      specialSkins,
+      skinForms,
+      PIXEL_ERAS,
+      SKIN_MATERIAL_NAMES: typeof SKIN_MATERIAL_NAMES !== "undefined" ? SKIN_MATERIAL_NAMES : undefined,
+      SKIN_MATERIAL_CACHE: typeof SKIN_MATERIAL_CACHE !== "undefined" ? SKIN_MATERIAL_CACHE : undefined,
+      SKIN_AFTERIMAGE_CACHE: typeof SKIN_AFTERIMAGE_CACHE !== "undefined" ? SKIN_AFTERIMAGE_CACHE : undefined,
+      SKIN_VISUAL_META: typeof SKIN_VISUAL_META !== "undefined" ? SKIN_VISUAL_META : undefined,
+      computeBirdRigPose: typeof computeBirdRigPose !== "undefined" ? computeBirdRigPose : undefined,
+      getSkinMaterialTile: typeof getSkinMaterialTile !== "undefined" ? getSkinMaterialTile : undefined,
+      applySkinMaterial: typeof applySkinMaterial !== "undefined" ? applySkinMaterial : undefined,
+      drawPainterlyPath: typeof drawPainterlyPath !== "undefined" ? drawPainterlyPath : undefined,
+      drawSculptedBody: typeof drawSculptedBody !== "undefined" ? drawSculptedBody : undefined,
+      drawArticulatedWing: typeof drawArticulatedWing !== "undefined" ? drawArticulatedWing : undefined,
+      drawExpressiveBeakAndEye: typeof drawExpressiveBeakAndEye !== "undefined" ? drawExpressiveBeakAndEye : undefined,
+      drawFlowingAppendage: typeof drawFlowingAppendage !== "undefined" ? drawFlowingAppendage : undefined,
+      getSkinAfterimageSprite: typeof getSkinAfterimageSprite !== "undefined" ? getSkinAfterimageSprite : undefined,
+      getSkinArchetype: typeof getSkinArchetype !== "undefined" ? getSkinArchetype : undefined,
+      drawAfterimages,
+      drawBirdRibbonTrail,
+      drawSkinBackMotif,
+      drawBirdAt,
+      drawBird,
+      drawShowcaseCard,
+      triggerSkinFlapSkill,
+      emitSkinTrailParticle,
+      spawnPlayerAttack,
+      drawPlayerProjectiles,
+      spawnHitImpact,
+      spawnSkinDeathEffect,
+      drawParticles,
+      setState: (opts = {}) => {
+        if (opts.state !== undefined) state = opts.state;
+        if (opts.selectedMode !== undefined) selectedMode = opts.selectedMode;
+        if (opts.selectedMap !== undefined) selectedMap = opts.selectedMap;
+        if (opts.equippedSkin !== undefined) { equippedSkin = opts.equippedSkin; ownedSkins.add(opts.equippedSkin); }
+        if (opts.divePhase !== undefined) divePhase = opts.divePhase;
+        if (opts.worldTime !== undefined) worldTime = opts.worldTime;
+        if (opts.flapPulse !== undefined) flapPulse = opts.flapPulse;
+        if (opts.transformFlash !== undefined) transformFlash = opts.transformFlash;
+        if (opts.phoenixForm !== undefined) { phoenixForm = opts.phoenixForm; skinForms.immortalPhoenix = opts.phoenixForm; }
+        if (opts.form && opts.equippedSkin) skinForms[opts.equippedSkin] = opts.form;
+      },
+      pushAfterimage: (ai) => afterimages.push(ai),
+      clearAfterimages: () => { afterimages.length = 0; },
+      pushParticle: (p) => particles.push(p),
+      clearLists: () => {
+        particles.length = 0;
+        playerProjectiles.length = 0;
+        floatingTexts.length = 0;
+        afterimages.length = 0;
+      },
+      getState: () => ({
+        bird: { ...bird },
+        particles,
+        playerProjectiles,
+        floatingTexts,
+        afterimages,
+        boss: { x: 320, y: 300, radius: 40 }
+      })
+    };\n`
+  );
+  vm.runInContext(coreCode, sandbox, { filename: "roguelike-core.js" });
+  vm.runInContext(patched, sandbox, { filename: "game.js" });
+
+  sandbox.__skinTest.resetMetrics = () => {
+    saveDepth = 0;
+    metrics.pathOps = 0;
+    metrics.bezierOrQuadOps = 0;
+    metrics.fillRectOps = 0;
+    metrics.strokeRectOps = 0;
+    metrics.rectOps = 0;
+    metrics.gradientCount = 0;
+    metrics.saveCount = 0;
+    metrics.restoreCount = 0;
+    metrics.beginPathCount = 0;
+    metrics.strokeCount = 0;
+    metrics.fillTextCalls = 0;
+    metrics.drawImageCalls = 0;
+    metrics.shadowBlurSets.length = 0;
+    metrics.rectOutsideSave = 0;
+    metrics.globalAlphaFinal = 1;
+    metrics.globalCompositeFinal = "source-over";
+  };
+  sandbox.__skinTest.getMetrics = () => ({ ...metrics, shadowBlurSets: [...metrics.shadowBlurSets] });
+  return sandbox.__skinTest;
+}
+
+test("test_computeBirdRigPose_lod_breathing_blink_and_flap", () => {
+  const api = createSkinsSandbox();
+  assert.equal(typeof api.computeBirdRigPose, "function", "computeBirdRigPose must be defined");
+
+  const shopMob = api.computeBirdRigPose({ time: 10, flap: 0, velocity: 0, state: "shop", scale: 0.68, transformFlash: 0, seed: 1, mapId: "default" });
+  const shopPc = api.computeBirdRigPose({ time: 10, flap: 0, velocity: 0, state: "shop", scale: 0.72, transformFlash: 0, seed: 1, mapId: "default" });
+  const cannon = api.computeBirdRigPose({ time: 10, flap: 0, velocity: 0, state: "playing", scale: 0.78, transformFlash: 0, seed: 1, mapId: "default" });
+  const lobby = api.computeBirdRigPose({ time: 10, flap: 0, velocity: 0, state: "ready", scale: 0.82, transformFlash: 0, seed: 1, mapId: "default" });
+  const play = api.computeBirdRigPose({ time: 10, flap: 0, velocity: 0, state: "playing", scale: 1.0, transformFlash: 0, seed: 1, mapId: "default" });
+  const showcase = api.computeBirdRigPose({ time: 10, flap: 0, velocity: 0, state: "shop", scale: 1.45, transformFlash: 0, seed: 1, mapId: "default" });
+
+  assert.equal(shopMob.detailLevel, "shop");
+  assert.equal(shopPc.detailLevel, "shop");
+  assert.equal(cannon.detailLevel, "play");
+  assert.equal(lobby.detailLevel, "play");
+  assert.equal(play.detailLevel, "play");
+  assert.equal(showcase.detailLevel, "showcase");
+
+  const flapped = api.computeBirdRigPose({ time: 10, flap: 1.0, velocity: -5.5, state: "playing", scale: 1.0, transformFlash: 0, seed: 0, mapId: "hell" });
+  const diving = api.computeBirdRigPose({ time: 10, flap: 0, velocity: 6.5, state: "playing", scale: 1.0, transformFlash: 0, seed: 0, mapId: "hell" });
+  assert.notEqual(flapped.squashX, play.squashX, "flapPulse=1 must change squashX");
+  assert.notEqual(flapped.squashY, play.squashY, "flapPulse=1 must change squashY");
+  assert.ok(flapped.pupilY < diving.pupilY, "pupilY must track upward vs downward velocity");
+
+  let sawOpen = false;
+  let sawClosed = false;
+  for (let t = 0; t < 260; t += 2) {
+    const p = api.computeBirdRigPose({ time: t, flap: 0, velocity: 0, state: "playing", scale: 1.0, transformFlash: 0, seed: 0, mapId: "default" });
+    assert.ok(p.eyeBlink >= 0 && p.eyeBlink <= 1, "eyeBlink must stay in [0, 1]");
+    if (p.eyeBlink < 0.2) sawOpen = true;
+    if (p.eyeBlink > 0.7) sawClosed = true;
+  }
+  assert.ok(sawOpen && sawClosed, "eyeBlink must cycle smoothly between open and closed");
+});
+
+test("test_offscreen_caches_safe_in_vm_mock", () => {
+  const apiMock = createSkinsSandbox({ allowOffscreenCanvas: false });
+  assert.ok(Array.isArray(apiMock.SKIN_MATERIAL_NAMES), "SKIN_MATERIAL_NAMES must be defined");
+  assert.equal(apiMock.SKIN_MATERIAL_NAMES.length, 7);
+  for (const m of apiMock.SKIN_MATERIAL_NAMES) {
+    assert.equal(apiMock.getSkinMaterialTile(m), null, `VM mock must return null for material '${m}'`);
+  }
+  assert.equal(apiMock.getSkinAfterimageSprite("classic", "default", "#ffffff"), null);
+
+  apiMock.clearAfterimages();
+  apiMock.pushAfterimage({ x: 100, y: 200, rotation: 0.1, life: 12, maxLife: 16, color: "#a855f7", skinId: "shadowDragon" });
+  apiMock.pushAfterimage({ x: 80, y: 200, rotation: -0.1, life: 10, maxLife: 16, color: "#00ffcc", skinId: "pixelOverlord" });
+  apiMock.resetMetrics();
+  assert.doesNotThrow(() => apiMock.drawAfterimages());
+  const mm = apiMock.getMetrics();
+  assert.equal(mm.saveCount, mm.restoreCount, "drawAfterimages must balance save/restore");
+  assert.ok(mm.pathOps >= 2, "drawAfterimages fallback must render archetype silhouette");
+
+  const apiReal = createSkinsSandbox({ allowOffscreenCanvas: true });
+  for (const m of apiReal.SKIN_MATERIAL_NAMES) {
+    const tile = apiReal.getSkinMaterialTile(m);
+    assert.ok(tile && tile.width === 64 && tile.height === 64, `Material tile '${m}' must bake at 64x64`);
+  }
+  for (let i = 0; i < 60; i++) {
+    apiReal.getSkinAfterimageSprite("classic", "default", `#${String(i).padStart(6, "0")}`);
+  }
+  assert.ok(apiReal.SKIN_AFTERIMAGE_CACHE instanceof Map, "SKIN_AFTERIMAGE_CACHE must be a Map for LRU order");
+  assert.ok(apiReal.SKIN_AFTERIMAGE_CACHE.size <= 48, `LRU cache size (${apiReal.SKIN_AFTERIMAGE_CACHE.size}) must stay <= 48`);
+});
+
+test("test_applySkinMaterial_preserves_outer_stroke_path", () => {
+  const api = createSkinsSandbox({ allowOffscreenCanvas: true });
+  api.resetMetrics();
+  api.ctx.beginPath();
+  api.ctx.arc(0, 0, 14, 0, Math.PI * 2);
+  api.applySkinMaterial(api.ctx, "feather", { x: -20, y: -20, w: 40, h: 40 }, 0.25, () => {
+    api.ctx.beginPath();
+    api.ctx.arc(0, 0, 14, 0, Math.PI * 2);
+  });
+  api.ctx.stroke();
+  const m = api.getMetrics();
+  assert.equal(m.saveCount, m.restoreCount, "applySkinMaterial must balance save/restore");
+  assert.equal(m.rectOutsideSave, 0, "applySkinMaterial must never trace rect outside save/restore");
+  assert.equal(m.shadowBlurSets.length, 0, "Must never set shadowBlur");
+});
+
+test("test_all_8_archetypes_and_10_wing_families_render_cleanly", () => {
+  const api = createSkinsSandbox();
+  const archetypes = ["songbird", "dragon", "raptor", "mecha", "sovereign", "kitsune", "wraith", "cosmic"];
+  const wings = ["featheredFan", "raptorPlume", "dragonMembrane", "seraphMulti", "butterflyGossamer", "crystalPinion", "mechaJetwing", "cloudScroll", "bladeArray", "energyField"];
+  const pose = api.computeBirdRigPose({ time: 18, flap: 0.4, velocity: -1.5, state: "playing", scale: 1.0, transformFlash: 0, seed: 0, mapId: "default" });
+  const palette = { c1: "#fff36b", c2: "#ff9d27", c3: "#92400e", wing: "#f6a623", wing2: "#fde047", beak: "#ff6b35", eye: "#1e293b", iris: "#38bdf8", accent: "#fde047", material: "feather" };
+
+  for (const arch of archetypes) {
+    api.resetMetrics();
+    api.drawSculptedBody(api.ctx, arch, pose, palette);
+    const m = api.getMetrics();
+    assert.equal(m.saveCount, m.restoreCount, `Archetype '${arch}' must balance save/restore`);
+    assert.ok(m.pathOps >= 4, `Archetype '${arch}' must draw sculpted geometry`);
+    assert.equal(m.shadowBlurSets.length, 0);
+  }
+  for (const wing of wings) {
+    for (const isFar of [true, false]) {
+      api.resetMetrics();
+      api.drawArticulatedWing(api.ctx, wing, pose, palette, isFar);
+      const m = api.getMetrics();
+      assert.equal(m.saveCount, m.restoreCount, `Wing '${wing}' (isFar=${isFar}) must balance save/restore`);
+      assert.ok(m.pathOps >= 2, `Wing '${wing}' (isFar=${isFar}) must draw geometry`);
+      assert.equal(m.shadowBlurSets.length, 0);
+    }
+  }
+});

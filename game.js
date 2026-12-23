@@ -18541,27 +18541,26 @@
       for (const ai of afterimages) {
         const ratio = Math.max(0, ai.life / ai.maxLife);
         ctx.save();
-        ctx.globalAlpha = ratio * 0.34;
+        ctx.globalAlpha = ratio * 0.36;
         ctx.translate(ai.x, ai.y);
         ctx.rotate(ai.rotation);
+        const sScale = 0.78 + ratio * 0.22;
+        ctx.scale(sScale, sScale);
+        const fk = ai.formKey || getSkinFormKey(ai.skinId);
 
-        if (ai.skinId === "pixelOverlord") {
-          ctx.fillStyle = ai.color;
-          ctx.fillRect(-15, -12, 30, 24);
-        } else if (ai.skinId === "quantumGlitch") {
-          ctx.fillStyle = "#22d3ee";
-          ctx.beginPath();
-          ctx.ellipse(-4, -2, 16, 13, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = "#e879f9";
-          ctx.beginPath();
-          ctx.ellipse(4, 2, 16, 13, 0, 0, Math.PI * 2);
-          ctx.fill();
+        if (ai.skinId === "quantumGlitch") {
+          for (const [ox, oy, col] of [[-4, -2, "#22d3ee"], [4, 2, "#e879f9"]]) {
+            ctx.save();
+            ctx.translate(ox, oy);
+            const sp = getSkinAfterimageSprite(ai.skinId, fk, col);
+            if (sp && typeof ctx.drawImage === "function") ctx.drawImage(sp, -48, -48);
+            else drawSkinSilhouetteShape(ctx, ai.skinId, fk, col);
+            ctx.restore();
+          }
         } else {
-          ctx.fillStyle = ai.color;
-          ctx.beginPath();
-          ctx.ellipse(0, 0, 17 * (0.7 + ratio * 0.3), 14 * (0.7 + ratio * 0.3), 0, 0, Math.PI * 2);
-          ctx.fill();
+          const sp = getSkinAfterimageSprite(ai.skinId, fk, ai.color);
+          if (sp && typeof ctx.drawImage === "function") ctx.drawImage(sp, -48, -48);
+          else drawSkinSilhouetteShape(ctx, ai.skinId, fk, ai.color);
         }
         ctx.restore();
       }
@@ -20493,6 +20492,840 @@
         ctx.lineTo(0, 7.5);
         ctx.stroke();
         ctx.restore();
+      }
+    }
+
+    // =========================================================================
+    // HỆ THỐNG MỸ THUẬT HỘI HỌA & KHUNG HOẠT ẢNH DÙNG CHUNG CHO 44 SKIN (56 DẠNG)
+    // =========================================================================
+    const SKIN_MATERIAL_NAMES = ["feather", "scale", "metal", "crystal", "magma", "silk", "nebula"];
+    const SKIN_MATERIAL_CACHE = Object.create(null);
+    const SKIN_AFTERIMAGE_CACHE = new Map();
+    const MAX_AFTERIMAGE_CACHE = 48;
+
+    const SKIN_VISUAL_META = {
+      // Tier 0-5 (11 skins) — sculpted organic songbird
+      classic: { archetype: "songbird", wing: "featheredFan", material: "feather", iris: "#38bdf8", beak: "#ff8c3b", beakDark: "#c2410c", ink: "#4a2e1b", rim: "#fef9c3" },
+      ocean: { archetype: "songbird", wing: "raptorPlume", material: "scale", iris: "#0284c7", beak: "#fb923c", beakDark: "#b45309", ink: "#082f49", rim: "#bae6fd" },
+      emerald: { archetype: "songbird", wing: "featheredFan", material: "crystal", iris: "#10b981", beak: "#fbbf24", beakDark: "#92400e", ink: "#064e3b", rim: "#a7f3d0" },
+      sunset: { archetype: "songbird", wing: "raptorPlume", material: "feather", iris: "#f59e0b", beak: "#fef08a", beakDark: "#c2410c", ink: "#450a0a", rim: "#fed7aa" },
+      frost: { archetype: "songbird", wing: "crystalPinion", material: "crystal", iris: "#38bdf8", beak: "#fb923c", beakDark: "#9a3412", ink: "#0c4a6e", rim: "#e0f2fe" },
+      phantom: { archetype: "songbird", wing: "butterflyGossamer", material: "silk", iris: "#67e8f9", beak: "#a5f3fc", beakDark: "#4c1d95", ink: "#1e1b4b", rim: "#e9d5ff" },
+      galaxy: { archetype: "songbird", wing: "seraphMulti", material: "nebula", iris: "#75eaff", beak: "#67e8f9", beakDark: "#312e81", ink: "#1e1b4b", rim: "#f0abfc" },
+      cyberpunk: { archetype: "songbird", wing: "bladeArray", material: "metal", iris: "#00f5d4", beak: "#00f5d4", beakDark: "#7e22ce", ink: "#09090b", rim: "#f472b6" },
+      magma: { archetype: "songbird", wing: "dragonMembrane", material: "magma", iris: "#fde047", beak: "#fb923c", beakDark: "#7f1d1d", ink: "#1c0b0b", rim: "#fdba74" },
+      rainbow: { archetype: "songbird", wing: "seraphMulti", material: "silk", iris: "#38bdf8", beak: "#fbbf24", beakDark: "#be123c", ink: "#312e81", rim: "#ffffff" },
+      royal: { archetype: "songbird", wing: "featheredFan", material: "metal", iris: "#f59e0b", beak: "#fb923c", beakDark: "#92400e", ink: "#451a03", rim: "#fef08a" },
+      // Tier 6 Mythic (5 skins) — first silhouette break
+      shadowDragon: { archetype: "dragon", wing: "dragonMembrane", material: "scale", iris: "#f0abfc", beak: "#c084fc", beakDark: "#3b0764", ink: "#0f051d", rim: "#e879f9" },
+      thunderGod: { archetype: "raptor", wing: "raptorPlume", material: "metal", iris: "#38bdf8", beak: "#fef08a", beakDark: "#b45309", ink: "#1e293b", rim: "#7dd3fc" },
+      nebulaPhoenix: { archetype: "raptor", wing: "seraphMulti", material: "nebula", iris: "#fde047", beak: "#fde047", beakDark: "#be123c", ink: "#2e1065", rim: "#5eead4" },
+      bloodMoon: { archetype: "wraith", wing: "butterflyGossamer", material: "silk", iris: "#fb7185", beak: "#ffe4e6", beakDark: "#881337", ink: "#2c0410", rim: "#fda4af" },
+      mechaTitan: { archetype: "mecha", wing: "mechaJetwing", material: "metal", iris: "#ef4444", beak: "#f97316", beakDark: "#334155", ink: "#0f172a", rim: "#bae6fd" },
+      // Tier 7 Supreme (11 skins)
+      cosmicSovereign: { archetype: "sovereign", wing: "energyField", material: "nebula", iris: "#00f5d4", beak: "#fef08a", beakDark: "#b45309", ink: "#1e1b4b", rim: "#fef9c3" },
+      voidSingularity: { archetype: "cosmic", wing: "energyField", material: "nebula", iris: "#fb923c", beak: "#f97316", beakDark: "#3b0764", ink: "#020617", rim: "#c084fc" },
+      celestialDragon: { archetype: "dragon", wing: "cloudScroll", material: "scale", iris: "#34d399", beak: "#fde047", beakDark: "#065f46", ink: "#1e293b", rim: "#fef9c3" },
+      archangelSeraph: { archetype: "sovereign", wing: "seraphMulti", material: "feather", iris: "#38bdf8", beak: "#fde047", beakDark: "#b45309", ink: "#451a03", rim: "#ffffff" },
+      abyssalOverlord: { archetype: "dragon", wing: "dragonMembrane", material: "magma", iris: "#facc15", beak: "#fb923c", beakDark: "#450a0a", ink: "#09090b", rim: "#f87171" },
+      quantumGlitch: { archetype: "cosmic", wing: "bladeArray", material: "crystal", iris: "#e879f9", beak: "#22d3ee", beakDark: "#581c87", ink: "#020617", rim: "#67e8f9" },
+      oceanEmperor: { archetype: "sovereign", wing: "raptorPlume", material: "scale", iris: "#38bdf8", beak: "#fbbf24", beakDark: "#0c4a6e", ink: "#082f49", rim: "#e0f2fe" },
+      frostMonarch: { archetype: "sovereign", wing: "crystalPinion", material: "crystal", iris: "#7dd3fc", beak: "#bae6fd", beakDark: "#1e3a8a", ink: "#0c4a6e", rim: "#ffffff" },
+      cyberSamurai: { archetype: "raptor", wing: "bladeArray", material: "metal", iris: "#ef4444", beak: "#f8fafc", beakDark: "#7f1d1d", ink: "#09090b", rim: "#fbbf24" },
+      pharaohRa: { archetype: "raptor", wing: "raptorPlume", material: "metal", iris: "#fde047", beak: "#fde047", beakDark: "#78350f", ink: "#1e293b", rim: "#fef08a" },
+      sylvanQueen: { archetype: "sovereign", wing: "butterflyGossamer", material: "silk", iris: "#34d399", beak: "#fbcfe8", beakDark: "#065f46", ink: "#064e3b", rim: "#d1fae5" },
+      // Tier 8 Eternal (7 skins)
+      chronosEternal: { archetype: "sovereign", wing: "bladeArray", material: "metal", iris: "#38bdf8", beak: "#fde68a", beakDark: "#78350f", ink: "#291504", rim: "#fef08a" },
+      genesisPrimordial: { archetype: "cosmic", wing: "seraphMulti", material: "nebula", iris: "#fde047", beak: "#fde047", beakDark: "#3b0764", ink: "#1e1b4b", rim: "#e9d5ff" },
+      stormLeviathan: { archetype: "dragon", wing: "dragonMembrane", material: "scale", iris: "#fde047", beak: "#fde047", beakDark: "#0f766e", ink: "#042f2e", rim: "#7dd3fc" },
+      eclipseReaper: { archetype: "wraith", wing: "butterflyGossamer", material: "silk", iris: "#38bdf8", beak: "#cbd5e1", beakDark: "#020617", ink: "#020617", rim: "#7dd3fc" },
+      astralMecha: { archetype: "mecha", wing: "mechaJetwing", material: "metal", iris: "#22d3ee", beak: "#f8fafc", beakDark: "#1e3a8a", ink: "#0f172a", rim: "#bae6fd" },
+      sacredQilin: { archetype: "kitsune", wing: "cloudScroll", material: "scale", iris: "#fde047", beak: "#fde047", beakDark: "#065f46", ink: "#064e3b", rim: "#ecfdf5" },
+      celestialMaestro: { archetype: "sovereign", wing: "raptorPlume", material: "silk", iris: "#fde047", beak: "#fbbf24", beakDark: "#312e81", ink: "#09090b", rim: "#fef08a" },
+      // Tier 9 Dual-Form & Achievement (10 skins — fallback/afterimage classification)
+      immortalPhoenix: { archetype: "raptor", wing: "seraphMulti", material: "feather", forms: { azure: { material: "crystal" } } },
+      symbioteWeaver: { archetype: "raptor", wing: "butterflyGossamer", material: "silk", forms: { venom: { archetype: "wraith", wing: "dragonMembrane", material: "scale" } } },
+      bladeSovereign: { archetype: "sovereign", wing: "bladeArray", material: "metal", forms: { abyssal: { material: "magma" } } },
+      pixelOverlord: { archetype: "mecha", wing: "bladeArray", material: "metal" },
+      cyberPrime: { archetype: "mecha", wing: "mechaJetwing", material: "metal" },
+      kitsuneSpirit: { archetype: "kitsune", wing: "cloudScroll", material: "silk", forms: { crimson: { material: "magma" } } },
+      celestialFallen: { archetype: "sovereign", wing: "seraphMulti", material: "feather", forms: { demon: { archetype: "dragon", wing: "dragonMembrane", material: "magma" } } },
+      twinDragon: { archetype: "dragon", wing: "cloudScroll", material: "scale", forms: { obsidian: { wing: "dragonMembrane", material: "crystal" } } },
+      shinobiShogun: { archetype: "raptor", wing: "butterflyGossamer", material: "silk", forms: { oni: { archetype: "sovereign", wing: "bladeArray", material: "metal" } } },
+      anubisHorus: { archetype: "raptor", wing: "raptorPlume", material: "metal", forms: { anubis: { archetype: "sovereign", wing: "butterflyGossamer", material: "crystal" } } }
+    };
+
+    function getSkinFormKey(skinId) {
+      if (skinId === "immortalPhoenix") return phoenixForm || "solar";
+      if (skins[skinId]?.dualForm && skinForms[skinId]) return skinForms[skinId];
+      return "default";
+    }
+
+    function getSkinVisualSpec(skinId, formKey = null) {
+      const base = SKIN_VISUAL_META[skinId] || SKIN_VISUAL_META.classic;
+      const fk = formKey || getSkinFormKey(skinId);
+      const ov = base.forms && base.forms[fk];
+      return ov ? { ...base, ...ov } : base;
+    }
+
+    function getSkinArchetype(skinId, formKey = null) {
+      return getSkinVisualSpec(skinId, formKey).archetype || "songbird";
+    }
+
+    function computeBirdRigPose(opts = {}) {
+      const time = opts.time !== undefined ? opts.time : worldTime;
+      const flap = Math.max(0, Math.min(1, opts.flap !== undefined ? opts.flap : flapPulse));
+      const vel = Number.isFinite(opts.velocity) ? opts.velocity : (bird.velocity || 0);
+      const st = opts.state !== undefined ? opts.state : state;
+      const sc = opts.scale !== undefined ? opts.scale : 1;
+      const tFlash = Math.max(0, opts.transformFlash !== undefined ? opts.transformFlash : transformFlash);
+      const seed = opts.seed || 0;
+      const mapId = opts.mapId !== undefined ? opts.mapId : selectedMap;
+
+      const detailLevel = sc < 0.78 ? "shop" : (sc >= 1.25 ? "showcase" : "play");
+      const isPlaying = st === "playing" && detailLevel === "play";
+
+      const mapL = getMapLighting(mapId);
+      const rimLight = detailLevel === "play" ? (mapL.rimLight || "rgba(254, 249, 195, 0.76)") : "rgba(254, 249, 195, 0.86)";
+      const shadowInk = detailLevel === "play" ? (mapL.shadowInk || "#0f172a") : "#0f172a";
+
+      const breath = Math.sin(time * 0.085 + seed) * (isPlaying ? 0.015 : 0.028);
+      const velNorm = Math.max(-1, Math.min(1, vel / 7.5));
+      const speedStretch = isPlaying ? Math.abs(velNorm) * 0.065 : 0;
+      const flapPop = Math.sin(flap * Math.PI);
+      const squashX = 1 + breath * 0.6 + speedStretch - flapPop * 0.07 + tFlash * 0.06;
+      const squashY = 1 - breath * 0.6 - speedStretch * 0.55 + flapPop * 0.1 + tFlash * 0.06;
+
+      const flapSpeed = isPlaying ? (0.38 + flap * 0.18) : 0.2;
+      const baseWave = Math.sin(time * flapSpeed + seed * 0.5);
+      const wingAngle = baseWave * (isPlaying ? 0.28 : 0.16) - flap * 0.52;
+      const wingFlex = Math.sin(time * flapSpeed - 0.85 + seed * 0.5) * 0.28 - flap * 0.35;
+      const farWingAngle = Math.sin(time * flapSpeed + 0.55 + seed * 0.5) * (isPlaying ? 0.24 : 0.14) - flap * 0.42;
+
+      const tailLag = Math.sin(time * 0.19 + seed) * 0.16 - velNorm * 0.48;
+      const beakOpen = Math.max(0, flap * 0.24 + (tFlash > 0 ? tFlash * 0.2 : 0) + (isPlaying ? 0 : Math.max(0, Math.sin(time * 0.06 + seed) * 0.04)));
+
+      const blinkCycle = ((time * 0.045 + seed * 0.37) % 1 + 1) % 1;
+      const eyeBlink = blinkCycle > 0.945 ? Math.sin(((blinkCycle - 0.945) / 0.055) * Math.PI) : 0;
+      const pupilX = Math.max(-1.2, Math.min(1.8, isPlaying ? 0.6 + Math.abs(velNorm) * 0.5 : 0.4 + Math.sin(time * 0.04 + seed) * 0.45));
+      const pupilY = Math.max(-1.5, Math.min(1.5, isPlaying ? velNorm * 1.35 : Math.sin(time * 0.055 + seed) * 0.3));
+      const eyeNarrow = Math.max(0, Math.min(1, (isPlaying ? Math.max(0, (Math.abs(velNorm) - 0.55) * 1.1) : 0) + tFlash * 0.65));
+
+      return {
+        squashX, squashY, wingAngle, wingFlex, farWingAngle,
+        tailLag, beakOpen, eyeBlink, pupilX, pupilY, eyeNarrow,
+        detailLevel, rimLight, shadowInk
+      };
+    }
+
+    function bakeSkinMaterialTile(gctx, material, size = 64) {
+      const hash = (i, k = 1) => Math.abs(Math.sin(i * 12.9898 + k * 78.233) * 43758.5453) % 1;
+      gctx.clearRect(0, 0, size, size);
+      if (material === "feather") {
+        for (let row = 0; row < 5; row++) {
+          for (let col = 0; col < 5; col++) {
+            const ox = (col * 14 + (row % 2) * 7) - 4;
+            const oy = row * 13;
+            gctx.strokeStyle = row % 2 === 0 ? "rgba(255,255,255,0.42)" : "rgba(15,23,42,0.22)";
+            gctx.lineWidth = 1.2;
+            gctx.beginPath();
+            gctx.moveTo(ox, oy);
+            gctx.quadraticCurveTo(ox + 6, oy + 7, ox + 12, oy + 2);
+            gctx.stroke();
+          }
+        }
+      } else if (material === "scale") {
+        for (let row = 0; row < 5; row++) {
+          for (let col = 0; col < 5; col++) {
+            const cx = col * 14 + (row % 2) * 7;
+            const cy = row * 13 + 4;
+            gctx.strokeStyle = "rgba(255,255,255,0.34)";
+            gctx.lineWidth = 1.1;
+            gctx.beginPath();
+            gctx.arc(cx, cy, 6.2, 0.1 * Math.PI, 0.9 * Math.PI);
+            gctx.stroke();
+            gctx.strokeStyle = "rgba(15,23,42,0.26)";
+            gctx.beginPath();
+            gctx.arc(cx, cy + 1.5, 5.4, 0.15 * Math.PI, 0.85 * Math.PI);
+            gctx.stroke();
+          }
+        }
+      } else if (material === "metal") {
+        for (let i = 0; i < 16; i++) {
+          const y = hash(i, 3) * size;
+          gctx.strokeStyle = i % 3 === 0 ? "rgba(255,255,255,0.38)" : "rgba(15,23,42,0.2)";
+          gctx.lineWidth = i % 5 === 0 ? 1.8 : 0.9;
+          gctx.beginPath();
+          gctx.moveTo(-4, y + 6);
+          gctx.lineTo(size + 4, y - 6);
+          gctx.stroke();
+        }
+      } else if (material === "crystal") {
+        for (let i = 0; i < 9; i++) {
+          const cx = hash(i, 7) * size;
+          const cy = hash(i, 11) * size;
+          const r = 8 + hash(i, 13) * 10;
+          gctx.fillStyle = i % 2 === 0 ? "rgba(255,255,255,0.24)" : "rgba(186,230,253,0.18)";
+          gctx.beginPath();
+          gctx.moveTo(cx, cy - r);
+          gctx.lineTo(cx + r * 0.65, cy);
+          gctx.lineTo(cx - r * 0.35, cy + r * 0.55);
+          gctx.closePath();
+          gctx.fill();
+        }
+      } else if (material === "magma") {
+        for (let i = 0; i < 7; i++) {
+          const x = hash(i, 17) * size;
+          const y = hash(i, 19) * size;
+          gctx.strokeStyle = i % 2 === 0 ? "rgba(251,146,60,0.52)" : "rgba(254,240,138,0.42)";
+          gctx.lineWidth = i % 2 === 0 ? 2.1 : 1.0;
+          gctx.beginPath();
+          gctx.moveTo(x - 10, y - 6);
+          gctx.quadraticCurveTo(x + 2, y + 4, x + 12, y - 4);
+          gctx.lineTo(x + 18, y + 10);
+          gctx.stroke();
+        }
+      } else if (material === "silk") {
+        for (let i = 0; i < 6; i++) {
+          const y = i * 11 + 4;
+          gctx.strokeStyle = i % 2 === 0 ? "rgba(255,255,255,0.32)" : "rgba(196,181,253,0.2)";
+          gctx.lineWidth = 1.4;
+          gctx.beginPath();
+          gctx.moveTo(0, y);
+          gctx.bezierCurveTo(size * 0.3, y - 5, size * 0.7, y + 5, size, y);
+          gctx.stroke();
+        }
+      } else if (material === "nebula") {
+        for (let i = 0; i < 18; i++) {
+          const x = hash(i, 23) * size;
+          const y = hash(i, 29) * size;
+          const r = 0.8 + hash(i, 31) * 2.2;
+          gctx.fillStyle = i % 3 === 0 ? "rgba(255,255,255,0.58)" : (i % 3 === 1 ? "rgba(192,132,252,0.32)" : "rgba(56,189,248,0.3)");
+          gctx.beginPath();
+          gctx.arc(x, y, r, 0, Math.PI * 2);
+          gctx.fill();
+        }
+      }
+    }
+
+    function getSkinMaterialTile(material) {
+      const key = SKIN_MATERIAL_NAMES.includes(material) ? material : "feather";
+      if (SKIN_MATERIAL_CACHE[key]) return SKIN_MATERIAL_CACHE[key];
+      if (typeof document === "undefined" || typeof document.createElement !== "function") return null;
+      try {
+        const c = document.createElement("canvas");
+        if (!c || c === canvas) return null;
+        c.width = 64;
+        c.height = 64;
+        const gctx = c.getContext && c.getContext("2d");
+        if (!gctx) return null;
+        bakeSkinMaterialTile(gctx, key, 64);
+        SKIN_MATERIAL_CACHE[key] = c;
+        return c;
+      } catch {
+        return null;
+      }
+    }
+
+    function applySkinMaterial(targetCtx, material, bounds, alpha = 0.22, pathFn = null) {
+      const tile = getSkinMaterialTile(material);
+      if (!tile || !bounds || bounds.w <= 0 || bounds.h <= 0 || typeof targetCtx.drawImage !== "function") return false;
+      targetCtx.save();
+      if (typeof pathFn === "function") {
+        pathFn();
+        targetCtx.clip();
+      } else {
+        targetCtx.beginPath();
+        targetCtx.rect(bounds.x, bounds.y, bounds.w, bounds.h);
+        targetCtx.clip();
+      }
+      targetCtx.globalAlpha *= Math.max(0, Math.min(1, alpha));
+      for (let ty = bounds.y; ty < bounds.y + bounds.h; ty += 64) {
+        const sh = Math.min(64, bounds.y + bounds.h - ty);
+        for (let tx = bounds.x; tx < bounds.x + bounds.w; tx += 64) {
+          const sw = Math.min(64, bounds.x + bounds.w - tx);
+          targetCtx.drawImage(tile, 0, 0, sw, sh, tx, ty, sw, sh);
+        }
+      }
+      targetCtx.restore();
+      return true;
+    }
+
+    function drawPainterlyPath(targetCtx, pathFn, opts = {}) {
+      const bx = opts.bx !== undefined ? opts.bx : -20;
+      const by = opts.by !== undefined ? opts.by : -16;
+      const bw = opts.bw !== undefined ? opts.bw : 40;
+      const bh = opts.bh !== undefined ? opts.bh : 32;
+      const grad = opts.fillGrad || targetCtx.createLinearGradient(bx, by, bx + bw * 0.45, by + bh);
+      if (!opts.fillGrad) {
+        grad.addColorStop(0, opts.c1 || "#ffffff");
+        if (opts.cMid) grad.addColorStop(0.52, opts.cMid);
+        grad.addColorStop(1, opts.c2 || "#94a3b8");
+      }
+
+      targetCtx.fillStyle = grad;
+      pathFn();
+      targetCtx.fill();
+
+      if (opts.material) {
+        applySkinMaterial(targetCtx, opts.material, { x: bx, y: by, w: bw, h: bh }, opts.matAlpha !== undefined ? opts.matAlpha : 0.24, pathFn);
+      }
+
+      if (opts.rimColor) {
+        targetCtx.save();
+        pathFn();
+        targetCtx.clip();
+        targetCtx.strokeStyle = opts.rimColor;
+        targetCtx.lineWidth = opts.rimWidth || 2.1;
+        targetCtx.globalAlpha *= opts.rimAlpha !== undefined ? opts.rimAlpha : 0.72;
+        targetCtx.save();
+        targetCtx.translate(1.2, 2.0);
+        pathFn();
+        targetCtx.stroke();
+        targetCtx.restore();
+        if (opts.bounceColor) {
+          targetCtx.strokeStyle = opts.bounceColor;
+          targetCtx.lineWidth = 2.6;
+          targetCtx.globalAlpha *= 0.45;
+          targetCtx.save();
+          targetCtx.translate(-0.8, -2.2);
+          pathFn();
+          targetCtx.stroke();
+          targetCtx.restore();
+        }
+        targetCtx.restore();
+      }
+
+      if (opts.stroke !== false) {
+        targetCtx.strokeStyle = opts.ink || "#0f172a";
+        targetCtx.lineWidth = opts.lineWidth || 1.75;
+        targetCtx.lineJoin = "round";
+        targetCtx.lineCap = "round";
+        pathFn();
+        targetCtx.stroke();
+      }
+    }
+
+    function traceArchetypeBodyPath(targetCtx, archetype) {
+      targetCtx.beginPath();
+      if (archetype === "dragon") {
+        targetCtx.moveTo(-21, 3);
+        targetCtx.bezierCurveTo(-18, -10, -4, -15, 7, -14);
+        targetCtx.bezierCurveTo(15, -14, 20, -9, 21, -3);
+        targetCtx.bezierCurveTo(18, 2, 17, 10, 8, 13);
+        targetCtx.bezierCurveTo(-4, 16, -16, 12, -21, 3);
+      } else if (archetype === "raptor") {
+        targetCtx.moveTo(-20, 2);
+        targetCtx.bezierCurveTo(-15, -11, -2, -16, 10, -14);
+        targetCtx.bezierCurveTo(17, -12, 20, -6, 19, 1);
+        targetCtx.bezierCurveTo(16, 10, 6, 14, -5, 13);
+        targetCtx.bezierCurveTo(-13, 12, -18, 7, -20, 2);
+      } else if (archetype === "mecha") {
+        targetCtx.moveTo(-18, -4);
+        targetCtx.quadraticCurveTo(-15, -13, -6, -14);
+        targetCtx.lineTo(10, -13);
+        targetCtx.quadraticCurveTo(19, -11, 20, -1);
+        targetCtx.quadraticCurveTo(19, 10, 10, 13);
+        targetCtx.lineTo(-9, 13);
+        targetCtx.quadraticCurveTo(-18, 10, -18, -4);
+      } else if (archetype === "sovereign") {
+        targetCtx.moveTo(-18, 3);
+        targetCtx.bezierCurveTo(-17, -10, -7, -16, 6, -15);
+        targetCtx.bezierCurveTo(16, -14, 19, -6, 18, 3);
+        targetCtx.bezierCurveTo(16, 12, 6, 15, -5, 14);
+        targetCtx.bezierCurveTo(-14, 13, -18, 9, -18, 3);
+      } else if (archetype === "kitsune") {
+        targetCtx.moveTo(-20, 4);
+        targetCtx.bezierCurveTo(-16, -9, -5, -15, 7, -14);
+        targetCtx.bezierCurveTo(15, -13, 19, -7, 19, -1);
+        targetCtx.bezierCurveTo(21, 5, 14, 13, 4, 14);
+        targetCtx.bezierCurveTo(-7, 15, -16, 11, -20, 4);
+      } else if (archetype === "wraith") {
+        targetCtx.moveTo(-22, 6);
+        targetCtx.bezierCurveTo(-16, -6, -7, -16, 6, -15);
+        targetCtx.bezierCurveTo(16, -14, 19, -6, 18, 2);
+        targetCtx.bezierCurveTo(15, 10, 6, 13, -4, 11);
+        targetCtx.quadraticCurveTo(-13, 14, -22, 6);
+      } else if (archetype === "cosmic") {
+        targetCtx.moveTo(-19, -1);
+        targetCtx.bezierCurveTo(-16, -13, -4, -17, 7, -15);
+        targetCtx.bezierCurveTo(16, -13, 20, -4, 17, 5);
+        targetCtx.bezierCurveTo(14, 14, 1, 16, -9, 13);
+        targetCtx.bezierCurveTo(-17, 10, -20, 5, -19, -1);
+      } else {
+        targetCtx.moveTo(-19, 1);
+        targetCtx.bezierCurveTo(-18, -11, -7, -16, 5, -15);
+        targetCtx.bezierCurveTo(15, -14, 19, -6, 18, 3);
+        targetCtx.bezierCurveTo(17, 12, 7, 15, -4, 14);
+        targetCtx.bezierCurveTo(-14, 13, -19, 8, -19, 1);
+      }
+      targetCtx.closePath();
+    }
+
+    function drawSculptedBody(targetCtx, archetype, pose, palette = {}) {
+      const p = pose || computeBirdRigPose();
+      const pathFn = () => traceArchetypeBodyPath(targetCtx, archetype);
+      drawPainterlyPath(targetCtx, pathFn, {
+        bx: -21, by: -16, bw: 42, bh: 32,
+        c1: palette.c1 || "#fff36b",
+        cMid: palette.cMid,
+        c2: palette.c2 || "#ff9d27",
+        fillGrad: palette.fillGrad,
+        material: palette.material || "feather",
+        matAlpha: palette.matAlpha !== undefined ? palette.matAlpha : 0.24,
+        rimColor: palette.rimColor || p.rimLight,
+        bounceColor: palette.bounceColor || palette.c1,
+        ink: palette.ink || p.shadowInk,
+        lineWidth: palette.lineWidth || 1.8
+      });
+
+      if (palette.belly !== false) {
+        targetCtx.save();
+        pathFn();
+        targetCtx.clip();
+        const bGrad = targetCtx.createRadialGradient(4, 10, 2, 2, 10, 17);
+        bGrad.addColorStop(0, palette.bellyColor || "rgba(255, 255, 255, 0.34)");
+        bGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
+        targetCtx.fillStyle = bGrad;
+        targetCtx.beginPath();
+        targetCtx.ellipse(2, 10, 15, 7, -0.1, 0, Math.PI * 2);
+        targetCtx.fill();
+        targetCtx.restore();
+      }
+    }
+
+    function drawArticulatedWing(targetCtx, family, pose, palette = {}, isFar = false) {
+      const p = pose || computeBirdRigPose();
+      const ang = isFar ? p.farWingAngle : p.wingAngle;
+      const flex = p.wingFlex * (isFar ? 0.7 : 1.0);
+      const c1 = isFar ? (palette.farWing || palette.c2 || "#64748b") : (palette.wing || palette.c1 || "#f6a623");
+      const c2 = isFar ? (palette.ink || "#0f172a") : (palette.wing2 || palette.c2 || "#ea580c");
+      const ink = palette.ink || p.shadowInk;
+
+      targetCtx.save();
+      targetCtx.translate(isFar ? 2 : -4, isFar ? -5 : 2);
+      targetCtx.rotate(ang + (isFar ? -0.35 : 0));
+      if (isFar) {
+        targetCtx.scale(0.84, 0.78);
+        targetCtx.globalAlpha *= 0.86;
+      }
+
+      if (family === "dragonMembrane") {
+        const memPath = () => {
+          targetCtx.beginPath();
+          targetCtx.moveTo(2, 0);
+          targetCtx.quadraticCurveTo(-8, -14 - flex * 8, -24, -18 - flex * 12);
+          targetCtx.quadraticCurveTo(-18, -5, -26, 2 - flex * 6);
+          targetCtx.quadraticCurveTo(-16, 4, -20, 12 - flex * 4);
+          targetCtx.quadraticCurveTo(-8, 7, -1, 7);
+          targetCtx.closePath();
+        };
+        drawPainterlyPath(targetCtx, memPath, { bx: -26, by: -20, bw: 28, bh: 32, c1, c2, material: "scale", ink, lineWidth: 1.5, rimColor: palette.rimColor || p.rimLight });
+        targetCtx.strokeStyle = palette.accent || p.rimLight;
+        targetCtx.lineWidth = 1.4;
+        targetCtx.beginPath();
+        targetCtx.moveTo(1, 0);
+        targetCtx.quadraticCurveTo(-10, -10 - flex * 5, -23, -17 - flex * 11);
+        targetCtx.moveTo(-10, -8 - flex * 4);
+        targetCtx.quadraticCurveTo(-16, -2, -25, 2 - flex * 6);
+        targetCtx.moveTo(-7, -2);
+        targetCtx.lineTo(-19, 11 - flex * 4);
+        targetCtx.stroke();
+      } else if (family === "seraphMulti") {
+        const pairs = isFar ? 2 : 3;
+        for (let i = 0; i < pairs; i++) {
+          targetCtx.save();
+          targetCtx.translate(-i * 1.5, (i - 1) * 4.5);
+          targetCtx.rotate((-0.34 + i * 0.28) + Math.sin(flex + i * 0.7) * 0.14);
+          const span = 27 - i * 3;
+          const pPath = () => {
+            targetCtx.beginPath();
+            targetCtx.moveTo(2, 0);
+            targetCtx.bezierCurveTo(-span * 0.35, -9, -span * 0.85, -7 - flex * 4, -span, -1 - flex * 4);
+            targetCtx.quadraticCurveTo(-span * 0.55, 6, 1, 3);
+            targetCtx.closePath();
+          };
+          drawPainterlyPath(targetCtx, pPath, { bx: -span, by: -10, bw: span + 2, bh: 16, c1: i % 2 === 0 ? c1 : c2, c2: palette.c2 || c1, material: "feather", matAlpha: 0.18, ink, lineWidth: 1.2, rimColor: palette.rimColor || "#ffffff" });
+          targetCtx.restore();
+        }
+      } else if (family === "butterflyGossamer") {
+        const upperPath = () => {
+          targetCtx.beginPath();
+          targetCtx.moveTo(1, -1);
+          targetCtx.bezierCurveTo(-9, -22 - flex * 8, -32, -22 - flex * 10, -28, -4 - flex * 5);
+          targetCtx.bezierCurveTo(-22, 4, -8, 3, 1, -1);
+          targetCtx.closePath();
+        };
+        const lowerPath = () => {
+          targetCtx.beginPath();
+          targetCtx.moveTo(-1, 2);
+          targetCtx.bezierCurveTo(-11, 16 + flex * 5, -26, 14 + flex * 4, -22, 3);
+          targetCtx.quadraticCurveTo(-12, 0, -1, 2);
+          targetCtx.closePath();
+        };
+        targetCtx.save();
+        targetCtx.globalAlpha *= 0.86;
+        drawPainterlyPath(targetCtx, upperPath, { bx: -32, by: -24, bw: 33, bh: 28, c1, c2, material: "silk", matAlpha: 0.28, ink: palette.accent || ink, lineWidth: 1.3, rimColor: palette.rimColor || "#ffffff" });
+        drawPainterlyPath(targetCtx, lowerPath, { bx: -26, by: 0, bw: 26, bh: 17, c1: c2, c2: c1, material: "silk", matAlpha: 0.24, ink: palette.accent || ink, lineWidth: 1.1 });
+        targetCtx.strokeStyle = palette.accent || "#ffffff";
+        targetCtx.lineWidth = 1.0;
+        targetCtx.beginPath();
+        targetCtx.moveTo(-2, -1); targetCtx.quadraticCurveTo(-14, -12, -25, -9 - flex * 5);
+        targetCtx.moveTo(-2, 0); targetCtx.quadraticCurveTo(-12, -4, -24, -2);
+        targetCtx.stroke();
+        targetCtx.restore();
+      } else if (family === "crystalPinion") {
+        const shards = isFar ? 3 : 4;
+        for (let b = 0; b < shards; b++) {
+          targetCtx.save();
+          targetCtx.rotate(-0.48 + b * 0.26 + flex * 0.08 * (b - 1));
+          const len = 24 - b * 2.2;
+          const sPath = () => {
+            targetCtx.beginPath();
+            targetCtx.moveTo(1, 0);
+            targetCtx.quadraticCurveTo(-len * 0.4, -4.6, -len, -0.5);
+            targetCtx.quadraticCurveTo(-len * 0.45, 4.4, 0, 2);
+            targetCtx.closePath();
+          };
+          drawPainterlyPath(targetCtx, sPath, { bx: -len, by: -5, bw: len + 2, bh: 10, c1: b % 2 === 0 ? c1 : c2, c2: palette.accent || c2, material: "crystal", matAlpha: 0.3, ink, lineWidth: 1.1, rimColor: "#ffffff" });
+          targetCtx.restore();
+        }
+      } else if (family === "mechaJetwing") {
+        const jPath = () => {
+          targetCtx.beginPath();
+          targetCtx.moveTo(3, -3);
+          targetCtx.lineTo(-17, -17 - flex * 6);
+          targetCtx.quadraticCurveTo(-24, -19 - flex * 6, -27, -10 - flex * 4);
+          targetCtx.lineTo(-16, -2);
+          targetCtx.lineTo(-24, 5);
+          targetCtx.quadraticCurveTo(-16, 10, -2, 6);
+          targetCtx.closePath();
+        };
+        drawPainterlyPath(targetCtx, jPath, { bx: -27, by: -20, bw: 30, bh: 30, c1, c2, material: "metal", matAlpha: 0.32, ink, lineWidth: 1.5, rimColor: palette.rimColor || "#bae6fd" });
+        targetCtx.strokeStyle = palette.accent || "#38bdf8";
+        targetCtx.lineWidth = 1.9;
+        targetCtx.lineCap = "round";
+        targetCtx.beginPath();
+        targetCtx.moveTo(-2, -2);
+        targetCtx.lineTo(-22, -12 - flex * 4);
+        targetCtx.stroke();
+      } else if (family === "cloudScroll") {
+        const cPath = () => {
+          targetCtx.beginPath();
+          targetCtx.moveTo(1, -2);
+          targetCtx.bezierCurveTo(-4, -13, -15, -14 - flex * 4, -18, -6 - flex * 3);
+          targetCtx.bezierCurveTo(-27, -7 - flex * 4, -29, 3, -20, 6);
+          targetCtx.bezierCurveTo(-18, 13, -6, 13, 1, 5);
+          targetCtx.closePath();
+        };
+        drawPainterlyPath(targetCtx, cPath, { bx: -28, by: -14, bw: 30, bh: 28, c1, c2, material: "silk", matAlpha: 0.25, ink, lineWidth: 1.35, rimColor: "#ffffff" });
+        targetCtx.strokeStyle = palette.accent || "#fde047";
+        targetCtx.lineWidth = 1.3;
+        targetCtx.beginPath();
+        targetCtx.arc(-11, 1, 4.2, -0.2, Math.PI * 1.4);
+        targetCtx.stroke();
+      } else if (family === "bladeArray") {
+        const blades = isFar ? 2 : 3;
+        for (let b = 0; b < blades; b++) {
+          targetCtx.save();
+          targetCtx.translate(-b * 2, (b - 1) * 4.2);
+          targetCtx.rotate(-0.22 + b * 0.2 + flex * 0.14);
+          const len = 25 - b * 3;
+          const bPath = () => {
+            targetCtx.beginPath();
+            targetCtx.moveTo(1, -1.5);
+            targetCtx.quadraticCurveTo(-len * 0.55, -5.2, -len, 0);
+            targetCtx.quadraticCurveTo(-len * 0.55, 3.8, 0, 2.2);
+            targetCtx.closePath();
+          };
+          drawPainterlyPath(targetCtx, bPath, { bx: -len, by: -6, bw: len + 2, bh: 10, c1: b === 1 ? (palette.accent || c2) : c1, c2, material: "metal", matAlpha: 0.26, ink, lineWidth: 1.15, rimColor: "#ffffff" });
+          targetCtx.restore();
+        }
+      } else if (family === "energyField") {
+        for (let r = 0; r < (isFar ? 2 : 3); r++) {
+          targetCtx.save();
+          targetCtx.translate(-r * 2.5, (r - 1) * 3.5);
+          targetCtx.rotate(-0.2 + r * 0.22 + flex * 0.16);
+          const len = 26 - r * 3.5;
+          const eGrad = targetCtx.createLinearGradient(2, 0, -len, 0);
+          eGrad.addColorStop(0, palette.accent || "#ffffff");
+          eGrad.addColorStop(0.55, c1);
+          eGrad.addColorStop(1, "rgba(255,255,255,0)");
+          targetCtx.fillStyle = eGrad;
+          targetCtx.beginPath();
+          targetCtx.moveTo(2, -3);
+          targetCtx.quadraticCurveTo(-len * 0.45, -8 - r * 1.5, -len, -1);
+          targetCtx.quadraticCurveTo(-len * 0.45, 7 + r, 2, 3);
+          targetCtx.closePath();
+          targetCtx.fill();
+          targetCtx.restore();
+        }
+      } else if (family === "raptorPlume") {
+        const feathers = isFar ? 3 : 4;
+        for (let f = 0; f < feathers; f++) {
+          targetCtx.save();
+          targetCtx.translate(-f * 1.4, f * 2.4 - 2);
+          targetCtx.rotate(-0.26 + f * 0.16 + flex * 0.12);
+          const len = 23 - f * 2.2;
+          const fPath = () => {
+            targetCtx.beginPath();
+            targetCtx.moveTo(2, -1);
+            targetCtx.bezierCurveTo(-len * 0.3, -6.5, -len * 0.8, -4.5, -len, 0.5);
+            targetCtx.quadraticCurveTo(-len * 0.5, 5.2, 1, 2.8);
+            targetCtx.closePath();
+          };
+          drawPainterlyPath(targetCtx, fPath, { bx: -len, by: -6, bw: len + 2, bh: 12, c1: f % 2 === 0 ? c1 : c2, c2, material: palette.material || "feather", matAlpha: 0.2, ink, lineWidth: 1.15, rimColor: palette.rimColor || p.rimLight });
+          targetCtx.restore();
+        }
+      } else {
+        const wPath = () => {
+          targetCtx.beginPath();
+          targetCtx.moveTo(4, -2);
+          targetCtx.bezierCurveTo(-1, -11, -15, -10 - flex * 6, -21, -1 - flex * 5);
+          targetCtx.quadraticCurveTo(-19, 3, -15, 2);
+          targetCtx.quadraticCurveTo(-17, 7, -11, 6);
+          targetCtx.quadraticCurveTo(-12, 10, -5, 8);
+          targetCtx.quadraticCurveTo(2, 7, 4, -2);
+          targetCtx.closePath();
+        };
+        drawPainterlyPath(targetCtx, wPath, { bx: -21, by: -12, bw: 25, bh: 22, c1, c2, material: palette.material || "feather", matAlpha: 0.24, ink, lineWidth: 1.5, rimColor: palette.rimColor || p.rimLight });
+        targetCtx.strokeStyle = palette.accent || p.rimLight;
+        targetCtx.lineWidth = 1.0;
+        targetCtx.beginPath();
+        targetCtx.moveTo(-2, 0); targetCtx.quadraticCurveTo(-10, -3 - flex * 3, -17, -1 - flex * 4);
+        targetCtx.moveTo(-1, 3); targetCtx.quadraticCurveTo(-7, 2, -13, 4);
+        targetCtx.stroke();
+      }
+      targetCtx.restore();
+    }
+
+    function drawExpressiveBeakAndEye(targetCtx, archetype, pose, palette = {}) {
+      const p = pose || computeBirdRigPose();
+      const ink = palette.ink || p.shadowInk;
+      const beakOpen = p.beakOpen || 0;
+      const bk1 = palette.beak || "#ff9248";
+      const bk2 = palette.beakDark || "#c2410c";
+
+      if (palette.skipBeak !== true) {
+        const isDragon = archetype === "dragon";
+        const isRaptor = archetype === "raptor";
+        const bLen = isDragon ? 29 : (isRaptor ? 27 : 25);
+
+        targetCtx.save();
+        targetCtx.translate(13, 3.5);
+        targetCtx.rotate(beakOpen * 0.75);
+        const lowPath = () => {
+          targetCtx.beginPath();
+          targetCtx.moveTo(-1, -1);
+          targetCtx.quadraticCurveTo(6, 3.5, bLen - 14.5, 1.4);
+          targetCtx.quadraticCurveTo(6, -1.5, -1, -1);
+          targetCtx.closePath();
+        };
+        drawPainterlyPath(targetCtx, lowPath, { bx: -1, by: -2, bw: 15, bh: 7, c1: bk2, c2: ink, ink, lineWidth: 1.25 });
+        targetCtx.restore();
+
+        targetCtx.save();
+        targetCtx.translate(13, 1.2);
+        targetCtx.rotate(-beakOpen * 0.45);
+        const upPath = () => {
+          targetCtx.beginPath();
+          targetCtx.moveTo(-1.5, -4.6);
+          if (isDragon) {
+            targetCtx.bezierCurveTo(6, -6.5, bLen - 13, -3.5, bLen - 12, 1.2);
+            targetCtx.quadraticCurveTo(8, 2.2, -1.5, 2.4);
+          } else if (isRaptor) {
+            targetCtx.bezierCurveTo(6, -6.2, bLen - 14, -4.2, bLen - 11.5, 2.4);
+            targetCtx.quadraticCurveTo(7, 1.5, -1.5, 2.2);
+          } else {
+            targetCtx.bezierCurveTo(5.5, -5.8, bLen - 13, -2.8, bLen - 12, 1.4);
+            targetCtx.quadraticCurveTo(6, 3.2, -1.5, 2.4);
+          }
+          targetCtx.closePath();
+        };
+        drawPainterlyPath(targetCtx, upPath, { bx: -2, by: -6, bw: 18, bh: 9, c1: bk1, c2: bk2, ink, lineWidth: 1.35, rimColor: "#ffffff", rimWidth: 1.2, rimAlpha: 0.55 });
+        targetCtx.fillStyle = ink;
+        targetCtx.beginPath();
+        targetCtx.ellipse(3.6, -1.8, 1.1, 0.7, -0.35, 0, Math.PI * 2);
+        targetCtx.fill();
+        targetCtx.restore();
+      }
+
+      if (palette.skipEye !== true) {
+        if (palette.visorColor) {
+          targetCtx.save();
+          const vPath = () => {
+            targetCtx.beginPath();
+            targetCtx.moveTo(2, -10.5);
+            targetCtx.quadraticCurveTo(10, -13, 17, -7.2);
+            targetCtx.quadraticCurveTo(16, -2.5, 7, -3.2);
+            targetCtx.quadraticCurveTo(2.5, -4.5, 2, -10.5);
+            targetCtx.closePath();
+          };
+          drawPainterlyPath(targetCtx, vPath, { bx: 2, by: -13, bw: 15, bh: 10, c1: palette.visorHi || "#ffffff", cMid: palette.visorColor, c2: ink, ink, lineWidth: 1.35, rimColor: "#ffffff", rimWidth: 1.2 });
+          targetCtx.strokeStyle = "rgba(255,255,255,0.82)";
+          targetCtx.lineWidth = 1.4;
+          targetCtx.lineCap = "round";
+          targetCtx.beginPath();
+          targetCtx.moveTo(5.5, -9.2);
+          targetCtx.lineTo(13, -7.5);
+          targetCtx.stroke();
+          targetCtx.restore();
+          return;
+        }
+
+        const ex = palette.eyeX !== undefined ? palette.eyeX : 8.5;
+        const ey = palette.eyeY !== undefined ? palette.eyeY : -6.2;
+        const rx = palette.eyeR !== undefined ? palette.eyeR : 5.4;
+        const ry = rx * Math.max(0.14, (1 - p.eyeBlink * 0.92) * (1 - p.eyeNarrow * 0.28));
+
+        targetCtx.save();
+        targetCtx.translate(ex, ey);
+        targetCtx.fillStyle = palette.sclera || "#fffdf7";
+        targetCtx.strokeStyle = ink;
+        targetCtx.lineWidth = 1.45;
+        targetCtx.beginPath();
+        targetCtx.ellipse(0, 0, rx, ry, -0.06, 0, Math.PI * 2);
+        targetCtx.fill();
+        if (ry > 1.8) {
+          targetCtx.save();
+          targetCtx.clip();
+          const px = p.pupilX;
+          const py = p.pupilY;
+          targetCtx.fillStyle = palette.iris || "#38bdf8";
+          targetCtx.beginPath();
+          targetCtx.arc(px + 0.6, py, rx * 0.56, 0, Math.PI * 2);
+          targetCtx.fill();
+          targetCtx.fillStyle = palette.pupilColor || "#0f172a";
+          targetCtx.beginPath();
+          targetCtx.arc(px + 0.9, py, rx * 0.34, 0, Math.PI * 2);
+          targetCtx.fill();
+          targetCtx.fillStyle = "#ffffff";
+          targetCtx.beginPath();
+          targetCtx.arc(px - 0.8, py - 1.5, Math.max(0.8, rx * 0.22), 0, Math.PI * 2);
+          targetCtx.arc(px + 1.8, py + 1.3, Math.max(0.5, rx * 0.11), 0, Math.PI * 2);
+          targetCtx.fill();
+          targetCtx.restore();
+        }
+        targetCtx.beginPath();
+        targetCtx.ellipse(0, 0, rx, ry, -0.06, 0, Math.PI * 2);
+        targetCtx.stroke();
+
+        if (archetype === "dragon" || archetype === "raptor" || archetype === "wraith" || archetype === "sovereign" || p.eyeNarrow > 0.25) {
+          targetCtx.strokeStyle = ink;
+          targetCtx.lineWidth = 1.65;
+          targetCtx.lineCap = "round";
+          targetCtx.beginPath();
+          targetCtx.moveTo(-rx * 0.95, -ry * 0.72 - 1.1);
+          targetCtx.quadraticCurveTo(0, -ry * 0.35, rx * 0.95, -ry * 0.08);
+          targetCtx.stroke();
+        }
+        targetCtx.restore();
+      }
+    }
+
+    function drawFlowingAppendage(targetCtx, pts, baseWidth = 6, tipWidth = 1, fillStyle = "#f97316", strokeStyle = "#0f172a", lineWidth = 1.1) {
+      if (!pts || pts.length < 2) return;
+      const upper = [];
+      const lower = [];
+      const n = pts.length;
+      for (let i = 0; i < n; i++) {
+        const t = i / (n - 1);
+        const cur = pts[i];
+        const prev = pts[Math.max(0, i - 1)];
+        const next = pts[Math.min(n - 1, i + 1)];
+        const dx = next.x - prev.x;
+        const dy = next.y - prev.y;
+        const len = Math.hypot(dx, dy) || 1;
+        const nx = -dy / len;
+        const ny = dx / len;
+        const hw = (baseWidth * (1 - t) + tipWidth * t) * 0.5;
+        upper.push({ x: cur.x + nx * hw, y: cur.y + ny * hw });
+        lower.push({ x: cur.x - nx * hw, y: cur.y - ny * hw });
+      }
+      targetCtx.save();
+      targetCtx.beginPath();
+      targetCtx.moveTo(upper[0].x, upper[0].y);
+      for (let i = 1; i < n; i++) {
+        const p0 = upper[i - 1], p1 = upper[i];
+        targetCtx.quadraticCurveTo(p0.x, p0.y, (p0.x + p1.x) * 0.5, (p0.y + p1.y) * 0.5);
+      }
+      targetCtx.lineTo(pts[n - 1].x, pts[n - 1].y);
+      for (let i = n - 1; i >= 1; i--) {
+        const p0 = lower[i], p1 = lower[i - 1];
+        targetCtx.quadraticCurveTo(p0.x, p0.y, (p0.x + p1.x) * 0.5, (p0.y + p1.y) * 0.5);
+      }
+      targetCtx.closePath();
+      targetCtx.fillStyle = fillStyle;
+      targetCtx.fill();
+      if (strokeStyle && lineWidth > 0) {
+        targetCtx.strokeStyle = strokeStyle;
+        targetCtx.lineWidth = lineWidth;
+        targetCtx.lineJoin = "round";
+        targetCtx.stroke();
+      }
+      targetCtx.restore();
+    }
+
+    function quantizeTintColor(skinId, color) {
+      if (skinId === "rainbow" || skinId === "cosmicSovereign") {
+        const bucket = Math.floor(((worldTime * 4) % 360) / 60) * 60;
+        return `hsl(${bucket},90%,62%)`;
+      }
+      return color || "#38bdf8";
+    }
+
+    function drawSkinSilhouetteShape(targetCtx, skinId, formKey, color) {
+      const arch = getSkinArchetype(skinId, formKey);
+      targetCtx.fillStyle = color;
+      traceArchetypeBodyPath(targetCtx, arch);
+      targetCtx.fill();
+      targetCtx.beginPath();
+      targetCtx.moveTo(-4, 0);
+      targetCtx.quadraticCurveTo(-18, -12, -26, -2);
+      targetCtx.quadraticCurveTo(-17, 6, -4, 6);
+      targetCtx.closePath();
+      targetCtx.fill();
+      targetCtx.beginPath();
+      targetCtx.moveTo(-16, 0);
+      targetCtx.quadraticCurveTo(-26, -5, -31, 0);
+      targetCtx.quadraticCurveTo(-24, 6, -15, 5);
+      targetCtx.closePath();
+      targetCtx.fill();
+    }
+
+    function getSkinAfterimageSprite(skinId, formKey = null, tintColor = "#38bdf8") {
+      if (typeof document === "undefined" || typeof document.createElement !== "function") return null;
+      const fk = formKey || getSkinFormKey(skinId);
+      const col = quantizeTintColor(skinId, tintColor);
+      const key = `${skinId}:${fk}:${col}`;
+      if (SKIN_AFTERIMAGE_CACHE.has(key)) {
+        const existing = SKIN_AFTERIMAGE_CACHE.get(key);
+        SKIN_AFTERIMAGE_CACHE.delete(key);
+        SKIN_AFTERIMAGE_CACHE.set(key, existing);
+        return existing;
+      }
+      try {
+        const c = document.createElement("canvas");
+        if (!c || c === canvas) return null;
+        c.width = 96;
+        c.height = 96;
+        const sctx = c.getContext && c.getContext("2d");
+        if (!sctx) return null;
+        sctx.save();
+        sctx.translate(48, 48);
+        drawSkinSilhouetteShape(sctx, skinId, fk, col);
+        sctx.globalCompositeOperation = "source-in";
+        sctx.fillStyle = col;
+        sctx.fillRect(-48, -48, 96, 96);
+        sctx.restore();
+        SKIN_AFTERIMAGE_CACHE.set(key, c);
+        while (SKIN_AFTERIMAGE_CACHE.size > MAX_AFTERIMAGE_CACHE) {
+          const oldestKey = SKIN_AFTERIMAGE_CACHE.keys().next().value;
+          SKIN_AFTERIMAGE_CACHE.delete(oldestKey);
+        }
+        return c;
+      } catch {
+        return null;
       }
     }
 

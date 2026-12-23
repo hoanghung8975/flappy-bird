@@ -2279,7 +2279,72 @@
       flapPulse = 1.0;
       const id = equippedSkin;
 
-      if (id === "shadowDragon") {
+      if (id === "classic") {
+        particles.push({ x: bird.x - 4, y: bird.y, vx: 0, vy: 0, life: 16, maxLife: 16, color: "#fef08a", kind: "shockwave", size: 11 });
+        for (let i = 0; i < 6; i++) {
+          const a = Math.PI - 0.65 + (i / 5) * 1.3;
+          particles.push({ x: bird.x - 8, y: bird.y, vx: Math.cos(a) * 2.8, vy: Math.sin(a) * 2.4, life: 22, maxLife: 22, color: i % 2 === 0 ? "#fff36b" : "#ffffff", kind: "feather", size: 4.2 });
+        }
+      } else if (id === "ocean") {
+        particles.push({ x: bird.x - 4, y: bird.y, vx: 0, vy: 0, life: 18, maxLife: 18, color: "#38bdf8", kind: "shockwave", size: 12 });
+        for (let i = 0; i < 7; i++) {
+          const a = Math.PI - 0.8 + (i / 6) * 1.6;
+          particles.push({ x: bird.x - 10, y: bird.y, vx: Math.cos(a) * 2.6, vy: Math.sin(a) * 2.2 - 0.6, life: 26, maxLife: 26, color: i % 2 === 0 ? "#7dd3fc" : "#e0f2fe", kind: "bubble", size: 3.2 + (i % 3) });
+        }
+      } else if (id === "emerald") {
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2;
+          particles.push({ x: bird.x - 6, y: bird.y, vx: Math.cos(a) * 2.8 - 1.2, vy: Math.sin(a) * 2.2, life: 24, maxLife: 24, color: i % 2 === 0 ? "#34d399" : "#bbf7d0", kind: i % 2 === 0 ? "leaf" : "star", size: 4.2 });
+        }
+      } else if (id === "sunset") {
+        particles.push({ x: bird.x - 6, y: bird.y, vx: 0, vy: 0, life: 18, maxLife: 18, color: "#fb923c", kind: "shockwave", size: 13 });
+        for (let i = 0; i < 7; i++) {
+          const a = Math.PI - 0.75 + (i / 6) * 1.5;
+          particles.push({ x: bird.x - 10, y: bird.y, vx: Math.cos(a) * 3.2, vy: Math.sin(a) * 2.4, life: 22, maxLife: 22, color: i % 2 === 0 ? "#fde047" : "#f43f5e", kind: "ember", size: 3.8 });
+        }
+      } else if (id === "frost") {
+        particles.push({ x: bird.x - 4, y: bird.y, vx: 0, vy: 0, life: 18, maxLife: 18, color: "#bae6fd", kind: "shockwave", size: 12 });
+        for (let i = 0; i < 7; i++) {
+          const a = (i / 7) * Math.PI * 2;
+          particles.push({ x: bird.x - 6, y: bird.y, vx: Math.cos(a) * 2.4 - 0.8, vy: Math.sin(a) * 2.2 + 0.3, life: 28, maxLife: 28, color: i % 2 === 0 ? "#ffffff" : "#7dd3fc", kind: "snowflake", size: 4.5 });
+        }
+      } else if (id === "phantom") {
+        particles.push({ x: bird.x - 4, y: bird.y, vx: 0, vy: 0, life: 20, maxLife: 20, color: "#a855f7", kind: "shockwave", size: 13 });
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2;
+          particles.push({ x: bird.x - 6, y: bird.y, vx: Math.cos(a) * 2.3 - 0.9, vy: Math.sin(a) * 2.1 - 0.5, life: 28, maxLife: 28, color: i % 2 === 0 ? "#c4b5fd" : "#67e8f9", kind: "wisp", size: 4.8 });
+        }
+      } else if (id === "galaxy") {
+        particles.push({ x: bird.x - 2, y: bird.y, vx: 0, vy: 0, life: 20, maxLife: 20, color: "#c084fc", kind: "shockwave", size: 14 });
+        for (let i = 0; i < 7; i++) {
+          const a = (i / 7) * Math.PI * 2;
+          particles.push({ x: bird.x - 4, y: bird.y, vx: Math.cos(a) * 3.0, vy: Math.sin(a) * 2.2, life: 24, maxLife: 24, color: i % 2 === 0 ? "#f0abfc" : "#75eaff", kind: "star", size: 4.0 });
+        }
+      } else if (id === "cyberpunk") {
+        particles.push({ x: bird.x - 4, y: bird.y, vx: 0, vy: 0, life: 16, maxLife: 16, color: "#00f5d4", kind: "shockwave", size: 13 });
+        for (let i = 0; i < 6; i++) {
+          const a = Math.PI - 0.9 + (i / 5) * 1.8;
+          particles.push({ x: bird.x - 8, y: bird.y, vx: Math.cos(a) * 3.6, vy: Math.sin(a) * 2.2, life: 18, maxLife: 18, color: i % 2 === 0 ? "#00f5d4" : "#ff2a85", kind: i % 2 === 0 ? "bolt" : "pixel", size: 5.5 });
+        }
+      } else if (id === "magma") {
+        particles.push({ x: bird.x - 4, y: bird.y, vx: 0, vy: 0, life: 18, maxLife: 18, color: "#f97316", kind: "shockwave", size: 13 });
+        for (let i = 0; i < 7; i++) {
+          const a = Math.PI - 0.8 + (i / 6) * 1.6;
+          particles.push({ x: bird.x - 8, y: bird.y, vx: Math.cos(a) * 3.1, vy: Math.sin(a) * 2.5 - 0.4, life: 24, maxLife: 24, color: i % 2 === 0 ? "#ff5400" : "#fde047", kind: i % 2 === 0 ? "lava" : "ember", size: 4.2 });
+        }
+      } else if (id === "rainbow") {
+        particles.push({ x: bird.x - 2, y: bird.y, vx: 0, vy: 0, life: 20, maxLife: 20, color: "#ffffff", kind: "shockwave", size: 14 });
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2;
+          particles.push({ x: bird.x - 4, y: bird.y, vx: Math.cos(a) * 3.2, vy: Math.sin(a) * 2.6, life: 24, maxLife: 24, color: `hsl(${i * 45}, 95%, 65%)`, kind: "star", size: 4.2 });
+        }
+      } else if (id === "royal") {
+        particles.push({ x: bird.x - 2, y: bird.y, vx: 0, vy: 0, life: 20, maxLife: 20, color: "#fde047", kind: "shockwave", size: 15 });
+        for (let i = 0; i < 7; i++) {
+          const a = Math.PI - 0.9 + (i / 6) * 1.8;
+          particles.push({ x: bird.x - 6, y: bird.y, vx: Math.cos(a) * 3.2, vy: Math.sin(a) * 2.6, life: 26, maxLife: 26, color: i % 2 === 0 ? "#ffe66d" : "#ffffff", kind: "royal", size: 4.6 });
+        }
+      } else if (id === "shadowDragon") {
         for (let i = 0; i < 10; i++) {
           const ang = -0.8 + (i / 9) * 1.6;
           particles.push({
@@ -18401,10 +18466,33 @@
       let primary = sk.afterimage || sk.particle || "#38bdf8";
       let secondary = sk.body2 || "#ffffff";
       let ink = "#09090b";
-      let width = (sk.tier >= 7) ? 9.0 : 5.5;
+      let width = (sk.tier >= 7) ? 9.0 : (sk.tier >= 6 ? 7.8 : (sk.tier >= 3 ? 6.6 : 5.5));
       let mode = "standard";
 
-      if (equippedSkin === "cyberPrime") {
+      if (equippedSkin === "classic") {
+        primary = "#fef08a"; secondary = "#ff9d27"; ink = "#4a2e1b"; mode = "radiant";
+      } else if (equippedSkin === "ocean") {
+        primary = "#67e8f9"; secondary = "#0284c7"; ink = "#082f49"; mode = "helix";
+      } else if (equippedSkin === "emerald") {
+        primary = "#6ee7b7"; secondary = "#059669"; ink = "#064e3b"; mode = "helix";
+      } else if (equippedSkin === "sunset") {
+        primary = "#fde047"; secondary = "#e62e53"; ink = "#450a0a"; mode = "flame";
+      } else if (equippedSkin === "frost") {
+        primary = "#f0f9ff"; secondary = "#38bdf8"; ink = "#0c4a6e"; mode = "radiant";
+      } else if (equippedSkin === "phantom") {
+        primary = "#c4b5fd"; secondary = "#67e8f9"; ink = "#1e1b4b"; mode = "soul";
+      } else if (equippedSkin === "galaxy") {
+        primary = "#f0abfc"; secondary = "#6366f1"; ink = "#1e1b4b"; mode = "helix";
+      } else if (equippedSkin === "cyberpunk") {
+        primary = "#00f5d4"; secondary = "#ff2a85"; ink = "#09090b"; mode = "cyber";
+      } else if (equippedSkin === "magma") {
+        primary = "#fb923c"; secondary = "#dc2626"; ink = "#1c0b0b"; mode = "flame";
+      } else if (equippedSkin === "rainbow") {
+        const rh = (worldTime * 6) % 360;
+        primary = `hsl(${rh},95%,65%)`; secondary = `hsl(${(rh + 150) % 360},95%,62%)`; ink = "#312e81"; mode = "helix";
+      } else if (equippedSkin === "royal") {
+        primary = "#fef08a"; secondary = "#d97706"; ink = "#451a03"; mode = "radiant";
+      } else if (equippedSkin === "cyberPrime") {
         const isNem = skinForms.cyberPrime === "nemesis";
         primary = isNem ? "#a855f7" : "#38bdf8";
         secondary = isNem ? "#ef4444" : "#f59e0b";
@@ -21329,6 +21417,293 @@
       }
     }
 
+    function drawTier0to5Skin(skinId, skin, pose, meta) {
+      const ink = meta.ink || pose.shadowInk;
+      const rim = meta.rim || pose.rimLight;
+      const lag = pose.tailLag * 9;
+      const isRainbow = skinId === "rainbow";
+      const h1 = (worldTime * 4) % 360;
+      const bodyGrad = isRainbow ? (() => {
+        const g = ctx.createLinearGradient(-18, -16, 16, 16);
+        g.addColorStop(0, `hsl(${h1}, 95%, 68%)`);
+        g.addColorStop(0.5, `hsl(${(h1 + 120) % 360}, 92%, 62%)`);
+        g.addColorStop(1, `hsl(${(h1 + 240) % 360}, 90%, 54%)`);
+        return g;
+      })() : null;
+
+      const bodyPal = {
+        c1: skin.body1, c2: skin.body2, fillGrad: bodyGrad,
+        material: meta.material, matAlpha: skinId === "magma" ? 0.34 : 0.24,
+        rimColor: rim, bounceColor: skin.wing, ink,
+        bellyColor: skinId === "phantom" ? "rgba(196,181,253,0.34)" : (skinId === "cyberpunk" ? "rgba(0,245,212,0.22)" : "rgba(255,255,255,0.36)")
+      };
+      const wingPal = {
+        wing: isRainbow ? `hsl(${(h1 + 40) % 360},95%,70%)` : skin.wing,
+        wing2: isRainbow ? `hsl(${(h1 + 190) % 360},90%,60%)` : skin.body2,
+        farWing: skin.body2, c2: skin.body2, accent: rim, rimColor: rim, ink, material: meta.material
+      };
+
+      if (skinId === "phantom") ctx.globalAlpha *= 0.84 + Math.sin(worldTime * 0.12) * 0.08;
+
+      // Back split layers (hidden in shop LOD where wide halos clutter 6-card grid)
+      if (pose.detailLevel !== "shop") {
+        if (skinId === "royal") {
+          ctx.save();
+          ctx.translate(-3, -1);
+          ctx.rotate(worldTime * 0.025);
+          for (let i = 0; i < 8; i++) {
+            const a = (i / 8) * Math.PI * 2;
+            const len = i % 2 === 0 ? 29 : 24;
+            ctx.fillStyle = "rgba(254, 240, 138, 0.48)";
+            ctx.beginPath();
+            ctx.moveTo(Math.cos(a - 0.09) * 18, Math.sin(a - 0.09) * 18);
+            ctx.quadraticCurveTo(Math.cos(a) * len, Math.sin(a) * len, Math.cos(a + 0.09) * 18, Math.sin(a + 0.09) * 18);
+            ctx.closePath();
+            ctx.fill();
+          }
+          ctx.restore();
+        } else if (skinId === "galaxy") {
+          ctx.save();
+          ctx.rotate(-0.24);
+          ctx.strokeStyle = "rgba(186, 230, 253, 0.72)";
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.ellipse(0, 2, 27, 6.2, 0, Math.PI, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      // Far wing behind torso for 2.5D depth
+      drawArticulatedWing(ctx, meta.wing, pose, wingPal, true);
+
+      // Tail sculpted appendages reacting to tailLag
+      if (skinId === "sunset") {
+        const cols = ["#fef08a", "#fb923c", "#f43f5e", "#ea580c", "#fde047"];
+        for (let t = -2; t <= 2; t++) {
+          const w = Math.sin(worldTime * 0.24 + t * 0.9) * 4.5 + lag * 0.55;
+          drawFlowingAppendage(ctx, [
+            { x: -15, y: t * 2.2 },
+            { x: -24, y: t * 4.2 + w * 0.5 },
+            { x: -34 - (2 - Math.abs(t)) * 3.5, y: t * 6.0 + w }
+          ], 4.8, 0.8, cols[t + 2], ink, 0.9);
+        }
+      } else if (skinId === "ocean") {
+        for (const s of [-1, 1]) {
+          const w = Math.sin(worldTime * 0.2) * 3 + lag * 0.45;
+          const tailPath = () => {
+            ctx.beginPath();
+            ctx.moveTo(-14, 1);
+            ctx.bezierCurveTo(-22, s * 11 + w, -31, s * 10 + w, -34, s * 4 + w);
+            ctx.quadraticCurveTo(-24, s * 2, -14, 3);
+            ctx.closePath();
+          };
+          drawPainterlyPath(ctx, tailPath, { bx: -34, by: -12, bw: 20, bh: 24, c1: "#67e8f9", c2: "#0369a1", material: "silk", ink, lineWidth: 1.15, rimColor: "#e0f2fe" });
+        }
+      } else if (skinId === "phantom") {
+        for (let t = -1; t <= 1; t++) {
+          const w = Math.sin(worldTime * 0.22 + t * 1.3) * 4 + lag * 0.5;
+          drawFlowingAppendage(ctx, [
+            { x: -13, y: t * 3.2 },
+            { x: -23, y: t * 4.8 + w * 0.6 },
+            { x: -32, y: t * 3.5 - w }
+          ], 6.4, 0.6, t === 0 ? "#a855f7" : "#67e8f9", "#2e1065", 0.85);
+        }
+      } else if (skinId === "royal") {
+        const w = Math.sin(worldTime * 0.16) * 2.5 + lag * 0.4;
+        drawFlowingAppendage(ctx, [
+          { x: -10, y: 1 },
+          { x: -21, y: 6 + w * 0.6 },
+          { x: -31, y: 9 + w }
+        ], 10, 2.2, "#b91c1c", "#fbbf24", 1.2);
+      } else {
+        for (const [oy, len, c] of [[-2, 27, skin.wing], [2.5, 30, skin.body2]]) {
+          drawFlowingAppendage(ctx, [
+            { x: -14, y: oy },
+            { x: -21, y: oy + lag * 0.45 },
+            { x: -len, y: oy + lag * 0.8 + Math.sin(worldTime * 0.22 + oy) * 2 }
+          ], 5.6, 0.9, c, ink, 1.0);
+        }
+      }
+
+      // Main sculpted songbird torso
+      drawSculptedBody(ctx, "songbird", pose, bodyPal);
+
+      // Torso accents & sculpted details
+      if (skinId === "ocean") {
+        ctx.strokeStyle = "#e0f2fe";
+        ctx.lineWidth = 1.3;
+        for (let i = 0; i < 3; i++) {
+          ctx.beginPath();
+          ctx.arc(-4 + i * 4.5, 2 + (i % 2) * 3, 2.8, 0.15 * Math.PI, 0.85 * Math.PI);
+          ctx.stroke();
+        }
+      } else if (skinId === "emerald") {
+        const gPath = () => {
+          ctx.beginPath();
+          ctx.moveTo(4, -1); ctx.quadraticCurveTo(9, 2, 4, 8); ctx.quadraticCurveTo(-1, 2, 4, -1); ctx.closePath();
+        };
+        drawPainterlyPath(ctx, gPath, { bx: -2, by: -2, bw: 12, bh: 11, c1: "#d1fae5", c2: "#059669", material: "crystal", ink: "#064e3b", lineWidth: 1.0, rimColor: "#ffffff" });
+      } else if (skinId === "cyberpunk") {
+        ctx.strokeStyle = "#ff2a85";
+        ctx.lineWidth = 1.5;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(-12, 2); ctx.quadraticCurveTo(-6, 1, -2, 6); ctx.quadraticCurveTo(4, 10, 10, 7);
+        ctx.stroke();
+        ctx.strokeStyle = "#00f5d4";
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(-10, -4); ctx.quadraticCurveTo(-3, -5, 2, -2);
+        ctx.stroke();
+      } else if (skinId === "magma") {
+        const pulse = 0.65 + Math.sin(worldTime * 0.16) * 0.3;
+        ctx.save();
+        ctx.strokeStyle = "#fde047";
+        ctx.globalAlpha *= pulse;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(-12, -4); ctx.quadraticCurveTo(-4, 1, 2, -1); ctx.quadraticCurveTo(8, 2, 12, 7);
+        ctx.moveTo(-4, 1); ctx.quadraticCurveTo(-8, 6, -5, 11);
+        ctx.stroke();
+        ctx.restore();
+      } else if (skinId === "galaxy" && pose.detailLevel !== "shop") {
+        ctx.save();
+        ctx.rotate(-0.24);
+        ctx.strokeStyle = "rgba(186, 230, 253, 0.9)";
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.ellipse(0, 2, 27, 6.2, 0, 0.08, Math.PI - 0.08);
+        ctx.stroke();
+        ctx.restore();
+      } else if (skinId === "frost") {
+        const sPath = () => {
+          ctx.beginPath();
+          ctx.moveTo(-6, -4); ctx.quadraticCurveTo(-1, -11, 2, -3); ctx.quadraticCurveTo(-1, 3, -6, -4); ctx.closePath();
+        };
+        drawPainterlyPath(ctx, sPath, { bx: -7, by: -12, bw: 10, bh: 15, c1: "#ffffff", c2: "#7dd3fc", material: "crystal", ink: "#0284c7", lineWidth: 1.0, rimColor: "#ffffff" });
+      }
+
+      // Near articulated wing
+      drawArticulatedWing(ctx, meta.wing, pose, wingPal, false);
+
+      // Expressive 2-part curved beak & blinking tracking eye (curved neon visor for cyberpunk)
+      drawExpressiveBeakAndEye(ctx, "songbird", pose, {
+        beak: meta.beak, beakDark: meta.beakDark, ink,
+        iris: meta.iris,
+        sclera: skinId === "magma" ? "#fef08a" : (skinId === "phantom" ? "#ede9fe" : "#fffdf7"),
+        pupilColor: skinId === "phantom" ? "#06b6d4" : "#0f172a",
+        visorColor: skinId === "cyberpunk" ? "#00f5d4" : null,
+        visorHi: "#ffffff"
+      });
+
+      // Signature crests / crowns / halos
+      if (skinId === "classic") {
+        for (const [ox, len, ang] of [[2, 9, -0.35], [5, 11, 0.0], [8, 8, 0.38]]) {
+          ctx.save();
+          ctx.translate(ox, -13);
+          ctx.rotate(ang + Math.sin(worldTime * 0.2 + ox) * 0.1);
+          const tPath = () => {
+            ctx.beginPath();
+            ctx.moveTo(-1.8, 1);
+            ctx.quadraticCurveTo(-3, -len * 0.7, 0.8, -len);
+            ctx.quadraticCurveTo(3.2, -len * 0.5, 1.8, 1);
+            ctx.closePath();
+          };
+          drawPainterlyPath(ctx, tPath, { bx: -3, by: -len, bw: 7, bh: len + 2, c1: "#fef08a", c2: "#f59e0b", ink, lineWidth: 1.1 });
+          ctx.restore();
+        }
+      } else if (skinId === "ocean") {
+        ctx.save();
+        ctx.translate(4, -14);
+        const dropPath = () => {
+          ctx.beginPath();
+          ctx.moveTo(0, -7);
+          ctx.quadraticCurveTo(5, 0, 0, 3);
+          ctx.quadraticCurveTo(-5, 0, 0, -7);
+          ctx.closePath();
+        };
+        drawPainterlyPath(ctx, dropPath, { bx: -5, by: -7, bw: 10, bh: 10, c1: "#e0f2fe", c2: "#0284c7", ink: "#082f49", lineWidth: 1.0, rimColor: "#ffffff" });
+        ctx.restore();
+      } else if (skinId === "emerald") {
+        for (const [ang, col] of [[-0.55, "#4ade80"], [0.45, "#10b981"]]) {
+          ctx.save();
+          ctx.translate(3, -14);
+          ctx.rotate(ang + Math.sin(worldTime * 0.18) * 0.08);
+          const lPath = () => {
+            ctx.beginPath();
+            ctx.moveTo(0, 1);
+            ctx.bezierCurveTo(-5, -4, -4, -11, 0, -13);
+            ctx.bezierCurveTo(4, -11, 5, -4, 0, 1);
+            ctx.closePath();
+          };
+          drawPainterlyPath(ctx, lPath, { bx: -5, by: -13, bw: 10, bh: 14, c1: "#bbf7d0", c2: col, ink: "#064e3b", lineWidth: 1.0, rimColor: "#ffffff" });
+          ctx.restore();
+        }
+      } else if (skinId === "sunset") {
+        drawFlowingAppendage(ctx, [
+          { x: 5, y: -13 },
+          { x: 0, y: -21 + Math.sin(worldTime * 0.25) * 1.5 },
+          { x: -7, y: -24 + Math.cos(worldTime * 0.25) * 2 }
+        ], 4.8, 0.8, "#fde047", "#b91c1c", 1.0);
+      } else if (skinId === "frost") {
+        const fPath = () => {
+          ctx.beginPath();
+          ctx.moveTo(-6, -12);
+          ctx.quadraticCurveTo(-4, -22, -1, -15);
+          ctx.quadraticCurveTo(2, -26, 6, -15);
+          ctx.quadraticCurveTo(10, -21, 11, -12);
+          ctx.closePath();
+        };
+        drawPainterlyPath(ctx, fPath, { bx: -6, by: -26, bw: 18, bh: 14, c1: "#ffffff", c2: "#60a5fa", material: "crystal", ink: "#0284c7", lineWidth: 1.15, rimColor: "#ffffff" });
+      } else if (skinId === "phantom") {
+        const hPath = () => {
+          ctx.beginPath();
+          ctx.moveTo(-9, -6);
+          ctx.bezierCurveTo(-5, -19, 9, -20, 16, -9);
+          ctx.quadraticCurveTo(6, -14, -9, -6);
+          ctx.closePath();
+        };
+        drawPainterlyPath(ctx, hPath, { bx: -9, by: -20, bw: 25, bh: 14, c1: "#c4b5fd", c2: "#4c1d95", material: "silk", ink: "#1e1b4b", lineWidth: 1.1, rimColor: "#7df9ff" });
+      } else if (skinId === "magma") {
+        for (const [ox, h] of [[-1, 9], [4, 12], [8, 8]]) {
+          drawFlowingAppendage(ctx, [
+            { x: ox, y: -12 },
+            { x: ox - 2, y: -12 - h * 0.6 },
+            { x: ox - 4, y: -12 - h + Math.sin(worldTime * 0.3 + ox) * 1.5 }
+          ], 4.2, 0.8, "#f97316", "#fde047", 0.9);
+        }
+      } else if (skinId === "rainbow") {
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.ellipse(2, -21, 9.5, 3.2, -0.05, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.0;
+        ctx.stroke();
+      } else if (skinId === "royal") {
+        const cPath = () => {
+          ctx.beginPath();
+          ctx.moveTo(-8, -12);
+          ctx.quadraticCurveTo(-8, -23, -3, -17);
+          ctx.quadraticCurveTo(2, -28, 7, -17);
+          ctx.quadraticCurveTo(12, -22, 13, -11);
+          ctx.quadraticCurveTo(2, -14, -8, -12);
+          ctx.closePath();
+        };
+        drawPainterlyPath(ctx, cPath, { bx: -9, by: -28, bw: 23, bh: 17, c1: "#fef9c3", cMid: "#fbbf24", c2: "#b45309", material: "metal", ink: "#451a03", lineWidth: 1.35, rimColor: "#ffffff" });
+        ctx.fillStyle = "#e11d48";
+        ctx.beginPath();
+        ctx.ellipse(2.5, -16, 2.3, 2.6, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(1.8, -17, 0.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
     function drawBirdAt(x, y, scale = 1, rotation = 0, skinId = equippedSkin) {
       const skin = skins[skinId];
 
@@ -21336,6 +21711,18 @@
       ctx.translate(x, y);
       ctx.rotate(rotation);
       ctx.scale(scale, scale);
+
+      const rigPose = computeBirdRigPose({
+        time: worldTime, flap: flapPulse, velocity: bird.velocity,
+        state, scale, transformFlash, seed: (skinId ? skinId.length * 1.7 : 0), mapId: selectedMap
+      });
+
+      if (skinId && skins[skinId] && skins[skinId].tier <= 5 && !skins[skinId].dualForm) {
+        ctx.scale(rigPose.squashX, rigPose.squashY);
+        drawTier0to5Skin(skinId, skin, rigPose, getSkinVisualSpec(skinId));
+        ctx.restore();
+        return;
+      }
 
       // Skin đặc biệt 2 dạng có hàm dựng hình nghệ thuật riêng
       if (skinId === "immortalPhoenix") {

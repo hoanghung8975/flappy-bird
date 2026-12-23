@@ -357,3 +357,44 @@ test("test_all_8_archetypes_and_10_wing_families_render_cleanly", () => {
     }
   }
 });
+
+const TIER_0_5_IDS = ["classic", "ocean", "emerald", "sunset", "frost", "phantom", "galaxy", "cyberpunk", "magma", "rainbow", "royal"];
+
+test("test_tier_0_to_5_sculpted_no_flat_ellipse_or_triangle_and_flap_skills", () => {
+  const api = createSkinsSandbox();
+  for (const id of TIER_0_5_IDS) {
+    api.setState({ state: "playing", selectedMode: "classic", selectedMap: "default", equippedSkin: id, worldTime: 24, flapPulse: 0.4 });
+    api.resetMetrics();
+    api.drawBirdAt(150, 260, 1.0, 0, id);
+    const m = api.getMetrics();
+    assert.ok(m.bezierOrQuadOps >= 8, `Tier 0-5 skin '${id}' must use sculpted curves (bezierOrQuadOps=${m.bezierOrQuadOps})`);
+    assert.ok(m.gradientCount >= 1, `Tier 0-5 skin '${id}' must use multi-stop gradients`);
+    assert.equal(m.fillRectOps, 0, `Tier 0-5 skin '${id}' must have zero fillRect boxes`);
+    assert.equal(m.saveCount, m.restoreCount, `Tier 0-5 skin '${id}' must balance save/restore`);
+    assert.equal(m.shadowBlurSets.length, 0, `Tier 0-5 skin '${id}' must never set shadowBlur`);
+
+    api.clearLists();
+    api.triggerSkinFlapSkill();
+    const count = api.getState().particles.length;
+    assert.ok(count >= 4 && count <= 14, `Tier 0-5 skin '${id}' flap skill must emit 4..14 particles (got ${count})`);
+  }
+});
+
+test("test_shop_lod_and_canvas_state_isolation", () => {
+  const api = createSkinsSandbox();
+  const before = api.getState().bird;
+  for (const id of [...TIER_0_5_IDS, "cyberPrime"]) {
+    for (const sc of [0.68, 0.72]) {
+      api.setState({ state: "shop", equippedSkin: id, worldTime: 15, flapPulse: 0 });
+      api.resetMetrics();
+      api.drawBirdAt(80, 120, sc, 0, id);
+      const m = api.getMetrics();
+      assert.equal(m.saveCount, m.restoreCount, `Shop card '${id}'@${sc} must balance save/restore`);
+      assert.equal(m.shadowBlurSets.length, 0, `Shop card '${id}'@${sc} must not set shadowBlur`);
+    }
+  }
+  const after = api.getState().bird;
+  assert.equal(after.x, before.x);
+  assert.equal(after.y, before.y);
+  assert.equal(after.rotation, before.rotation);
+});

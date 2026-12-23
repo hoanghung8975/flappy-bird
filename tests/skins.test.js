@@ -26,7 +26,8 @@ function createSkinsSandbox(options = {}) {
     shadowBlurSets: [],
     rectOutsideSave: 0,
     globalAlphaFinal: 1,
-    globalCompositeFinal: "source-over"
+    globalCompositeFinal: "source-over",
+    fillStyleUndefinedSets: 0
   };
 
   let saveDepth = 0;
@@ -97,6 +98,7 @@ function createSkinsSandbox(options = {}) {
         if (p === "shadowBlur" && v > 0) metrics.shadowBlurSets.push(v);
         if (p === "globalAlpha") metrics.globalAlphaFinal = v;
         if (p === "globalCompositeOperation") metrics.globalCompositeFinal = v;
+        if (p === "fillStyle" && v === undefined) metrics.fillStyleUndefinedSets++;
       }
       return true;
     }
@@ -245,6 +247,7 @@ function createSkinsSandbox(options = {}) {
     metrics.rectOutsideSave = 0;
     metrics.globalAlphaFinal = 1;
     metrics.globalCompositeFinal = "source-over";
+    metrics.fillStyleUndefinedSets = 0;
   };
   sandbox.__skinTest.getMetrics = () => ({ ...metrics, shadowBlurSets: [...metrics.shadowBlurSets] });
   return sandbox.__skinTest;
@@ -707,6 +710,32 @@ test("test_glitchClone_uses_skin_silhouette_not_plain_ellipse", () => {
     }
   }
 });
+
+test("test_reviewer_valid_materials_and_silhouette_color_args", () => {
+  const api = createSkinsSandbox({ allowOffscreenCanvas: false });
+  const gameSrc = fs.readFileSync(path.join(ROOT_DIR, "game.js"), "utf8");
+
+  // 1. Every applySkinMaterial call must use a valid material name (never "ink")
+  assert.equal(/applySkinMaterial\([^;\n]*"ink"/.test(gameSrc), false, "applySkinMaterial must never pass invalid material 'ink'");
+  const validMats = new Set(api.SKIN_MATERIAL_NAMES);
+  for (const m of gameSrc.matchAll(/applySkinMaterial\([^,]+,\s*"([^"]+)"/g)) {
+    assert.ok(validMats.has(m[1]), `Invalid material '${m[1]}' passed to applySkinMaterial`);
+  }
+
+  // 2. drawSkinSilhouetteShape fallback calls must always pass the 4th color argument
+  const badSilCalls = [...gameSrc.matchAll(/drawSkinSilhouetteShape\(([^)]*)\)/g)]
+    .filter(m => !m[1].includes("targetCtx"))
+    .filter(m => m[1].split(",").length < 4);
+  assert.equal(badSilCalls.length, 0, `All drawSkinSilhouetteShape calls must pass 4 args (found: ${badSilCalls.map(b => b[0]).join(", ")})`);
+
+  // 3. glitchClone fallback must never assign ctx.fillStyle = undefined
+  api.clearLists();
+  api.pushParticle({ x: 140, y: 220, vx: 0, vy: 0, life: 15, maxLife: 20, color: "#06b6d4", kind: "glitchClone", skinId: "cyberpunk", formKey: "default" });
+  api.resetMetrics();
+  api.drawParticles();
+  assert.equal(api.getMetrics().fillStyleUndefinedSets, 0, "glitchClone fallback must never set fillStyle to undefined");
+});
+
 
 
 

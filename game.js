@@ -19077,7 +19077,7 @@
         ctx.fillStyle = venomGrad;
         traceVenom();
         ctx.fill();
-        applySkinMaterial(ctx, "ink", { x: -20, y: -19, w: 43, h: 37 }, 0.34, traceVenom);
+        applySkinMaterial(ctx, "scale", { x: -20, y: -19, w: 43, h: 37 }, 0.34, traceVenom);
         // Rim light tím neon dọc lưng
         ctx.strokeStyle = "rgba(192,132,252,0.75)";
         ctx.lineWidth = 1.6;
@@ -19851,7 +19851,7 @@
       ctx.fillStyle = bodyGrad;
       traceBody();
       ctx.fill();
-      applySkinMaterial(ctx, isCrim ? "ink" : "silk", { x: -18, y: -16, w: 40, h: 32 }, 0.26, traceBody);
+      applySkinMaterial(ctx, isCrim ? "magma" : "silk", { x: -18, y: -16, w: 40, h: 32 }, 0.26, traceBody);
       ctx.strokeStyle = inkCol;
       ctx.lineWidth = 1.9;
       traceBody();
@@ -23713,7 +23713,7 @@
               ctx.drawImage(sp, -48, -48);
             } else {
               ctx.fillStyle = col;
-              drawSkinSilhouetteShape(ctx, sid, fk);
+              drawSkinSilhouetteShape(ctx, sid, fk, col);
             }
             ctx.restore();
           };
@@ -27160,7 +27160,7 @@
             ctx.drawImage(sp, -48, -48);
           } else {
             ctx.fillStyle = flashCol;
-            drawSkinSilhouetteShape(ctx, equippedSkin, fk);
+            drawSkinSilhouetteShape(ctx, equippedSkin, fk, flashCol);
           }
           ctx.restore();
         }

@@ -437,3 +437,26 @@ test("test_rare_silhouettes_stay_anchored_and_cannon_guard_intact", () => {
   api.drawBird();
   assert.equal(api.getMetrics().pathOps, 0, "drawBird must stay hidden in diveBounce ready aiming");
 });
+
+const TIER_7_IDS = [
+  "cosmicSovereign", "voidSingularity", "celestialDragon", "archangelSeraph",
+  "abyssalOverlord", "quantumGlitch", "oceanEmperor", "frostMonarch",
+  "cyberSamurai", "pharaohRa", "sylvanQueen"
+];
+
+test("test_tier_7_supreme_all_11_sculpted_without_flat_rects", () => {
+  const api = createSkinsSandbox();
+  for (const id of TIER_7_IDS) {
+    for (const sc of [1.0, 1.45]) {
+      api.setState({ state: sc >= 1.25 ? "shop" : "playing", selectedMode: "classic", selectedMap: "spaceStation", equippedSkin: id, worldTime: 26, flapPulse: 0.45 });
+      api.resetMetrics();
+      api.drawBirdAt(150, 260, sc, 0, id);
+      const m = api.getMetrics();
+      assert.ok(m.bezierOrQuadOps >= 16, `Tier 7 skin '${id}'@${sc} must render rich sculpted curves (bezierOrQuadOps=${m.bezierOrQuadOps})`);
+      assert.ok(m.gradientCount >= 2, `Tier 7 skin '${id}'@${sc} must use >= 2 gradients (got ${m.gradientCount})`);
+      assert.equal(m.fillRectOps, 0, `Tier 7 skin '${id}'@${sc} must have zero fillRect boxes (got ${m.fillRectOps})`);
+      assert.equal(m.saveCount, m.restoreCount, `Tier 7 skin '${id}'@${sc} must balance save/restore`);
+      assert.equal(m.shadowBlurSets.length, 0);
+    }
+  }
+});

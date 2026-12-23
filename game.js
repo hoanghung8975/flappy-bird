@@ -18503,6 +18503,29 @@
         primary = "#fb7185"; secondary = "#881337"; ink = "#2c0410"; mode = "ink";
       } else if (equippedSkin === "mechaTitan") {
         primary = "#38bdf8"; secondary = "#f59e0b"; ink = "#0f172a"; mode = "cyber";
+      } else if (equippedSkin === "cosmicSovereign") {
+        const ch = (worldTime * 5) % 360;
+        primary = `hsl(${ch},95%,68%)`; secondary = "#fde047"; ink = "#1e1b4b"; mode = "helix";
+      } else if (equippedSkin === "voidSingularity") {
+        primary = "#a855f7"; secondary = "#f97316"; ink = "#020617"; mode = "soul";
+      } else if (equippedSkin === "celestialDragon") {
+        primary = "#fde047"; secondary = "#34d399"; ink = "#064e3b"; mode = "helix";
+      } else if (equippedSkin === "archangelSeraph") {
+        primary = "#ffffff"; secondary = "#fde047"; ink = "#451a03"; mode = "radiant";
+      } else if (equippedSkin === "abyssalOverlord") {
+        primary = "#ef4444"; secondary = "#f97316"; ink = "#09090b"; mode = "flame";
+      } else if (equippedSkin === "quantumGlitch") {
+        primary = "#22d3ee"; secondary = "#e879f9"; ink = "#020617"; mode = "cyber";
+      } else if (equippedSkin === "oceanEmperor") {
+        primary = "#38bdf8"; secondary = "#fef08a"; ink = "#082f49"; mode = "helix";
+      } else if (equippedSkin === "frostMonarch") {
+        primary = "#f0f9ff"; secondary = "#38bdf8"; ink = "#0c4a6e"; mode = "radiant";
+      } else if (equippedSkin === "cyberSamurai") {
+        primary = "#f472b6"; secondary = "#dc2626"; ink = "#09090b"; mode = "ink";
+      } else if (equippedSkin === "pharaohRa") {
+        primary = "#fde047"; secondary = "#1e3a8a"; ink = "#451a03"; mode = "radiant";
+      } else if (equippedSkin === "sylvanQueen") {
+        primary = "#6ee7b7"; secondary = "#f472b6"; ink = "#064e3b"; mode = "helix";
       } else if (equippedSkin === "cyberPrime") {
         const isNem = skinForms.cyberPrime === "nemesis";
         primary = isNem ? "#a855f7" : "#38bdf8";
@@ -21918,6 +21941,295 @@
       }
     }
 
+    function drawTier7Skin(skinId, skin, pose, meta) {
+      const ink = meta.ink || pose.shadowInk;
+      const rim = meta.rim || pose.rimLight;
+      const lag = pose.tailLag * 10;
+      const h1 = (worldTime * 4) % 360;
+      const showWide = pose.detailLevel !== "shop";
+
+      const bodyGrad = skinId === "cosmicSovereign" ? (() => {
+        const g = ctx.createLinearGradient(-18, -15, 18, 15);
+        g.addColorStop(0, "#fffdf5");
+        g.addColorStop(0.5, `hsl(${h1}, 90%, 72%)`);
+        g.addColorStop(1, `hsl(${(h1 + 140) % 360}, 85%, 58%)`);
+        return g;
+      })() : null;
+
+      const bodyPal = {
+        c1: skin.body1, c2: skin.body2, fillGrad: bodyGrad,
+        material: meta.material, matAlpha: 0.28, rimColor: rim, bounceColor: skin.wing, ink,
+        bellyColor: skinId === "voidSingularity" || skinId === "quantumGlitch" ? "rgba(192,132,252,0.22)" : "rgba(255,255,255,0.34)"
+      };
+      const wingPal = {
+        wing: skin.wing, wing2: skin.body2, farWing: skin.body2,
+        c2: skin.body2, accent: rim, rimColor: rim, ink, material: meta.material
+      };
+
+      const drawPlanet = (pObj) => {
+        const gx = Math.cos(pObj.a) * 30;
+        const gy = Math.sin(pObj.a) * 10;
+        ctx.save();
+        ctx.translate(gx, gy);
+        ctx.strokeStyle = "rgba(254,240,138,0.75)";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.ellipse(0, 0, 5.6, 1.9, -0.3, 0, Math.PI * 2); ctx.stroke();
+        const pg = ctx.createRadialGradient(-1, -1, 0.5, 0, 0, 3.6);
+        pg.addColorStop(0, "#ffffff"); pg.addColorStop(0.6, pObj.c); pg.addColorStop(1, "#0f172a");
+        ctx.fillStyle = pg;
+        ctx.beginPath(); ctx.arc(0, 0, 3.4, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      };
+      const planets = showWide && skinId === "cosmicSovereign"
+        ? ["#ff4d6d", "#00f5d4", "#ffe66d", "#c084fc"].map((c, i) => ({ c, a: worldTime * 0.08 + (i * Math.PI * 2) / 4 }))
+        : [];
+
+      // Back 3D orbital passes
+      if (planets.length) planets.filter(p => Math.sin(p.a) < 0).forEach(drawPlanet);
+      if (showWide && skinId === "voidSingularity") {
+        ctx.save();
+        ctx.rotate(-0.28);
+        const dGrad = ctx.createLinearGradient(-30, 0, 30, 0);
+        dGrad.addColorStop(0, "#f97316"); dGrad.addColorStop(0.5, "#a855f7"); dGrad.addColorStop(1, "#fde047");
+        ctx.strokeStyle = dGrad; ctx.lineWidth = 4.2;
+        ctx.beginPath(); ctx.ellipse(0, 1, 29, 7.2, 0, Math.PI, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      } else if (showWide && skinId === "archangelSeraph") {
+        for (let p = 0; p < 3; p++) {
+          const oy = (p - 1) * 7.5;
+          const span = 34 - p * 3.5;
+          const f = Math.sin(worldTime * 0.34 + p * 0.85) * 4.5;
+          const wPath = () => {
+            ctx.beginPath();
+            ctx.moveTo(-4, oy);
+            ctx.bezierCurveTo(-span * 0.45, oy - 16 + f, -span * 0.9, oy - 12 + f, -span, oy - 2 + f);
+            ctx.quadraticCurveTo(-span * 0.55, oy + 7, -4, oy + 3);
+            ctx.closePath();
+          };
+          drawPainterlyPath(ctx, wPath, { bx: -span, by: oy - 16, bw: span, bh: 23, c1: "#ffffff", c2: "#fde68a", material: "feather", ink: "#b45309", lineWidth: 1.15, rimColor: "#ffffff" });
+        }
+      } else if (showWide && skinId === "abyssalOverlord") {
+        for (const oy of [-6, 6]) {
+          const f = Math.sin(worldTime * 0.38 + oy) * 4.5;
+          const dPath = () => {
+            ctx.beginPath();
+            ctx.moveTo(-4, oy);
+            ctx.quadraticCurveTo(-18, oy - 18 + f, -32, oy - 10 + f);
+            ctx.quadraticCurveTo(-22, oy + f, -34, oy + 7 + f);
+            ctx.quadraticCurveTo(-16, oy + 9, -5, oy + 5);
+            ctx.closePath();
+          };
+          drawPainterlyPath(ctx, dPath, { bx: -34, by: oy - 18, bw: 30, bh: 27, c1: "#f97316", cMid: "#dc2626", c2: "#450a0a", material: "magma", ink: "#09090b", lineWidth: 1.25 });
+        }
+      } else if (showWide && skinId === "oceanEmperor") {
+        for (const [oy, c1, c2] of [[-5, "#7dd3fc", "#0284c7"], [5, "#38bdf8", "#0c4a6e"]]) {
+          const w = Math.sin(worldTime * 0.18 + oy) * 4;
+          drawFlowingAppendage(ctx, [{ x: -12, y: oy }, { x: -27, y: oy * 2 + w }, { x: -42, y: oy * 1.4 - w }], 6.2, 1.0, c1, c2, 1.0);
+        }
+      } else if (showWide && skinId === "frostMonarch") {
+        const w = Math.sin(worldTime * 0.18) * 3.5;
+        const cPath = () => {
+          ctx.beginPath();
+          ctx.moveTo(-9, -6);
+          ctx.bezierCurveTo(-22, -16 + w, -32, -8 + w, -36, -2 + w);
+          ctx.quadraticCurveTo(-30, 8 + w, -33, 12 + w);
+          ctx.quadraticCurveTo(-18, 12, -9, 6);
+          ctx.closePath();
+        };
+        ctx.save();
+        ctx.globalAlpha *= 0.65;
+        drawPainterlyPath(ctx, cPath, { bx: -36, by: -16, bw: 28, bh: 28, c1: "#e0f2fe", c2: "#38bdf8", material: "crystal", ink: "#0284c7", lineWidth: 1.1 });
+        ctx.restore();
+      } else if (showWide && skinId === "cyberSamurai") {
+        for (const [oy, col] of [[-3, "#ef4444"], [3, "#b91c1c"]]) {
+          const w = Math.sin(worldTime * 0.22 + oy) * 5 + lag * 0.45;
+          drawFlowingAppendage(ctx, [{ x: -9, y: oy }, { x: -24, y: oy - 6 + w }, { x: -43, y: oy - 2 - w }], 5.4, 1.1, col, "#fbbf24", 1.0);
+        }
+      } else if (showWide && skinId === "sylvanQueen") {
+        drawArticulatedWing(ctx, "butterflyGossamer", pose, { wing: "#6ee7b7", wing2: "#a7f3d0", accent: "#f472b6", rimColor: "#fef08a", ink: "#065f46" }, true);
+      }
+
+      // Far wing (avoid double-drawing Seraph/Sylvan wide back wings)
+      if (!(showWide && (skinId === "archangelSeraph" || skinId === "sylvanQueen"))) {
+        drawArticulatedWing(ctx, meta.wing, pose, wingPal, true);
+      }
+
+      // Secondary tail appendages
+      if (skinId === "celestialDragon") {
+        const s1 = Math.sin(worldTime * 0.24) * 4.5 + lag * 0.45;
+        const s2 = Math.sin(worldTime * 0.24 - 1.1) * 6.5 + lag * 0.65;
+        for (const [cx, cy, r] of [[-21, s1, 10], [-32, s2, 7.8], [-42, s1 * 0.9, 5.4]]) {
+          const sp = () => { ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); };
+          drawPainterlyPath(ctx, sp, { bx: cx - r, by: cy - r, bw: r * 2, bh: r * 2, c1: "#ffffff", c2: "#94a3b8", material: "scale", ink: "#b45309", lineWidth: 1.25, rimColor: "#fde047" });
+        }
+      } else if (skinId === "oceanEmperor") {
+        for (const s of [-1, 1]) {
+          const fw = Math.sin(worldTime * 0.22) * 3.5 + lag * 0.4;
+          const tPath = () => {
+            ctx.beginPath();
+            ctx.moveTo(-14, s * 1.5);
+            ctx.bezierCurveTo(-24, s * 14 + fw, -36, s * 14 + fw, -40, s * 7 + fw);
+            ctx.quadraticCurveTo(-26, s * 3, -14, -s * 1.5);
+            ctx.closePath();
+          };
+          drawPainterlyPath(ctx, tPath, { bx: -40, by: -15, bw: 27, bh: 30, c1: "#38bdf8", c2: "#0369a1", material: "scale", ink: "#e0f2fe", lineWidth: 1.15 });
+        }
+      } else if (skinId === "pharaohRa") {
+        const cols = ["#fef08a", "#f59e0b", "#fbbf24"];
+        for (let r = -1; r <= 1; r++) {
+          const rw = Math.sin(worldTime * 0.2 + r * 1.1) * 3 + lag * 0.35;
+          drawFlowingAppendage(ctx, [{ x: -14, y: r * 3.5 }, { x: -26, y: r * 6 + rw * 0.5 }, { x: -38, y: r * 8 + rw }], 5.2, 0.7, cols[r + 1], "#78350f", 0.95);
+        }
+      } else if (skinId === "sylvanQueen") {
+        for (let v = 0; v < 2; v++) {
+          const vw = Math.sin(worldTime * 0.2 + v * 1.5) * 4 + lag * 0.45;
+          const vy = v === 0 ? -2 : 3.5;
+          drawFlowingAppendage(ctx, [{ x: -14, y: vy }, { x: -29, y: vy - 8 + vw }, { x: -43, y: vy + 3 - vw }], 3.8, 0.7, "#10b981", "#064e3b", 0.85);
+          ctx.fillStyle = "#fef08a";
+          ctx.beginPath(); ctx.arc(-43, vy + 3 - vw, 2.0, 0, Math.PI * 2); ctx.fill();
+        }
+      } else if (skinId === "quantumGlitch") {
+        for (let i = -1; i <= 1; i++) {
+          const jx = Math.sin(worldTime * 0.42 + i * 2) * 2.5;
+          drawFlowingAppendage(ctx, [{ x: -15, y: i * 5 }, { x: -25 + jx, y: i * 7 }, { x: -33 - jx, y: i * 4 }], 4.6, 0.6, i % 2 === 0 ? "#e879f9" : "#22d3ee", "#020617", 0.9);
+        }
+      } else {
+        drawFlowingAppendage(ctx, [{ x: -14, y: 1 }, { x: -25, y: 3 + lag * 0.5 }, { x: -36, y: lag * 0.85 }], 7.2, 1.0, skin.wing, ink, 1.0);
+      }
+
+      // Main sculpted body (bespoke silhouette per archetype)
+      drawSculptedBody(ctx, meta.archetype, pose, bodyPal);
+
+      // Torso inlays & foreground 3D orbital passes
+      if (skinId === "voidSingularity") {
+        const hole = ctx.createRadialGradient(-2, 0, 1, -2, 0, 9.5);
+        hole.addColorStop(0, "#020617"); hole.addColorStop(0.7, "#1e1b4b"); hole.addColorStop(1, "rgba(168,85,247,0)");
+        ctx.fillStyle = hole; ctx.beginPath(); ctx.arc(-2, 0, 9.5, 0, Math.PI * 2); ctx.fill();
+        if (showWide) {
+          ctx.save(); ctx.rotate(-0.28);
+          ctx.strokeStyle = "#f97316"; ctx.lineWidth = 3.2;
+          ctx.beginPath(); ctx.ellipse(0, 1, 29, 7.2, 0, 0.08, Math.PI - 0.08); ctx.stroke();
+          ctx.strokeStyle = "#fde047"; ctx.lineWidth = 1.1; ctx.stroke();
+          ctx.restore();
+        }
+      } else if (skinId === "oceanEmperor") {
+        ctx.strokeStyle = "#e0f2fe"; ctx.lineWidth = 1.3;
+        for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(-3 + i * 4.5, 1 + i * 2.5, 3.0, 0.1, Math.PI - 0.1); ctx.stroke(); }
+      } else if (skinId === "pharaohRa") {
+        ctx.strokeStyle = "#fde047"; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.arc(1, 3, 4.8, 0.18, Math.PI - 0.18); ctx.moveTo(-3.5, 3); ctx.lineTo(5.5, 3); ctx.stroke();
+        ctx.fillStyle = "#fde047"; ctx.beginPath(); ctx.arc(1, 3, 1.5, 0, Math.PI * 2); ctx.fill();
+      } else if (skinId === "abyssalOverlord") {
+        const pulse = 0.6 + Math.sin(worldTime * 0.2) * 0.35;
+        ctx.save(); ctx.globalAlpha *= pulse;
+        ctx.strokeStyle = "#facc15"; ctx.lineWidth = 1.7;
+        ctx.beginPath(); ctx.moveTo(-10, -2); ctx.quadraticCurveTo(-2, 3, 5, 1); ctx.quadraticCurveTo(9, 6, 12, 8); ctx.stroke();
+        ctx.restore();
+      } else if (skinId === "celestialDragon") {
+        const py = Math.sin(worldTime * 0.2) * 3.5;
+        drawGlowSprite("#34d399", 30, py, 10, 0.55);
+        const pPath = () => { ctx.beginPath(); ctx.arc(30, py, 4.6, 0, Math.PI * 2); };
+        drawPainterlyPath(ctx, pPath, { bx: 25, by: py - 5, bw: 10, bh: 10, c1: "#d1fae5", c2: "#059669", ink: "#fde047", lineWidth: 1.2, rimColor: "#ffffff" });
+        ctx.strokeStyle = "#fde047"; ctx.lineWidth = 1.3;
+        ctx.beginPath(); ctx.moveTo(15, 2); ctx.quadraticCurveTo(23, 8, 27, 4 + py * 0.3); ctx.stroke();
+      }
+
+      // Near articulated wing (zero fillRect for quantumGlitch)
+      drawArticulatedWing(ctx, meta.wing, pose, wingPal, false);
+
+      // Expressive face / visor / Oni mask
+      drawExpressiveBeakAndEye(ctx, meta.archetype, pose, {
+        beak: meta.beak, beakDark: meta.beakDark, ink, iris: meta.iris,
+        sclera: skinId === "abyssalOverlord" ? "#fef08a" : "#fffdf7",
+        pupilColor: skinId === "voidSingularity" ? "#f97316" : "#0f172a",
+        visorColor: skinId === "quantumGlitch" ? "#e879f9" : (skinId === "cyberSamurai" ? "#ef4444" : null),
+        visorHi: "#ffffff"
+      });
+
+      if (skinId === "abyssalOverlord") {
+        // Blinking 3rd forehead eye
+        const r3 = 2.6 * Math.max(0.2, 1 - pose.eyeBlink * 0.9);
+        ctx.fillStyle = "#ef4444"; ctx.strokeStyle = "#09090b"; ctx.lineWidth = 1.0;
+        ctx.beginPath(); ctx.ellipse(2, -10.5, 2.8, r3, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#fde047"; ctx.beginPath(); ctx.arc(2, -10.5, 1.0, 0, Math.PI * 2); ctx.fill();
+      } else if (skinId === "cyberSamurai") {
+        const oniPath = () => {
+          ctx.beginPath();
+          ctx.moveTo(4, -2); ctx.quadraticCurveTo(10, -4, 15, -1); ctx.quadraticCurveTo(14, 5, 9, 6); ctx.quadraticCurveTo(4, 4, 4, -2); ctx.closePath();
+        };
+        drawPainterlyPath(ctx, oniPath, { bx: 4, by: -4, bw: 12, bh: 10, c1: "#27272a", c2: "#09090b", material: "metal", ink: "#dc2626", lineWidth: 1.2 });
+      }
+
+      // Crowns / Horns / Helms
+      if (skinId === "cosmicSovereign") {
+        const cPath = () => {
+          ctx.beginPath();
+          ctx.moveTo(-9, -12); ctx.quadraticCurveTo(-8, -25, -2, -17); ctx.quadraticCurveTo(4, -29, 9, -16); ctx.quadraticCurveTo(14, -23, 14, -11); ctx.quadraticCurveTo(2, -14, -9, -12); ctx.closePath();
+        };
+        drawPainterlyPath(ctx, cPath, { bx: -9, by: -29, bw: 24, bh: 18, c1: "#ffffff", cMid: "#fef08a", c2: "#d97706", material: "metal", ink: "#78350f", lineWidth: 1.25 });
+        ctx.fillStyle = "#00f5d4"; ctx.beginPath(); ctx.arc(3.5, -18, 2.3, 0, Math.PI * 2); ctx.fill();
+      } else if (skinId === "archangelSeraph") {
+        ctx.strokeStyle = "#fde047"; ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.ellipse(2, -22, 12, 3.3, -0.06, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.1;
+        ctx.beginPath(); ctx.ellipse(2, -22, 8, 2.0, -0.06, 0, Math.PI * 2); ctx.stroke();
+      } else if (skinId === "abyssalOverlord" || skinId === "celestialDragon") {
+        const hc = skinId === "abyssalOverlord" ? "#f97316" : "#34d399";
+        const hi = skinId === "abyssalOverlord" ? "#09090b" : "#064e3b";
+        for (const [ox, tx, ty] of [[-3, -15, -27], [4, -4, -28]]) {
+          drawFlowingAppendage(ctx, [{ x: ox, y: -12 }, { x: (ox + tx) * 0.5, y: -21 }, { x: tx, y: ty }], 5.0, 0.9, hc, hi, 1.1);
+        }
+      } else if (skinId === "oceanEmperor") {
+        const trPath = () => {
+          ctx.beginPath();
+          ctx.moveTo(0, -12); ctx.quadraticCurveTo(-2, -21, -4, -23); ctx.quadraticCurveTo(2, -19, 5, -14);
+          ctx.quadraticCurveTo(7, -24, 8, -28); ctx.quadraticCurveTo(9, -24, 11, -14);
+          ctx.quadraticCurveTo(14, -19, 19, -23); ctx.quadraticCurveTo(16, -20, 15, -12);
+          ctx.quadraticCurveTo(8, -15, 0, -12); ctx.closePath();
+        };
+        drawPainterlyPath(ctx, trPath, { bx: -4, by: -28, bw: 24, bh: 17, c1: "#fef08a", c2: "#b45309", material: "metal", ink: "#451a03", lineWidth: 1.15 });
+        ctx.fillStyle = "#38bdf8"; ctx.beginPath(); ctx.arc(8, -15, 2.1, 0, Math.PI * 2); ctx.fill();
+      } else if (skinId === "frostMonarch") {
+        const fcPath = () => {
+          ctx.beginPath();
+          ctx.moveTo(0, -12); ctx.quadraticCurveTo(1, -21, 3, -15); ctx.quadraticCurveTo(7, -27, 11, -15); ctx.quadraticCurveTo(14, -21, 15, -12); ctx.closePath();
+        };
+        drawPainterlyPath(ctx, fcPath, { bx: 0, by: -27, bw: 16, bh: 16, c1: "#ffffff", c2: "#7dd3fc", material: "crystal", ink: "#0284c7", lineWidth: 1.15 });
+      } else if (skinId === "cyberSamurai") {
+        const kbPath = () => {
+          ctx.beginPath();
+          ctx.moveTo(-9, -8); ctx.bezierCurveTo(-6, -21, 10, -21, 15, -10); ctx.quadraticCurveTo(4, -13, -9, -8); ctx.closePath();
+        };
+        drawPainterlyPath(ctx, kbPath, { bx: -9, by: -21, bw: 24, bh: 13, c1: "#27272a", c2: "#09090b", material: "metal", ink: "#dc2626", lineWidth: 1.25 });
+        const mdPath = () => {
+          ctx.beginPath();
+          ctx.moveTo(4, -12); ctx.quadraticCurveTo(-5, -24, -10, -21); ctx.quadraticCurveTo(1, -25, 6, -20); ctx.quadraticCurveTo(12, -25, 19, -20); ctx.quadraticCurveTo(12, -22, 4, -12); ctx.closePath();
+        };
+        drawPainterlyPath(ctx, mdPath, { bx: -10, by: -25, bw: 29, bh: 13, c1: "#fef08a", c2: "#b45309", material: "metal", ink: "#451a03", lineWidth: 1.0 });
+      } else if (skinId === "pharaohRa") {
+        const nmPath = () => {
+          ctx.beginPath();
+          ctx.moveTo(-13, -4); ctx.bezierCurveTo(-11, -19, 8, -21, 16, -11); ctx.quadraticCurveTo(3, -12, -8, -1); ctx.closePath();
+        };
+        drawPainterlyPath(ctx, nmPath, { bx: -13, by: -21, bw: 30, bh: 20, c1: "#fef08a", cMid: "#1e3a8a", c2: "#d97706", material: "silk", ink: "#1e3a8a", lineWidth: 1.2 });
+        drawFlowingAppendage(ctx, [{ x: 11, y: -15 }, { x: 15, y: -20 }, { x: 11, y: -24 }], 3.2, 1.4, "#fbbf24", "#78350f", 0.9);
+      } else if (skinId === "sylvanQueen") {
+        const cols = ["#f472b6", "#fde047", "#ffffff"];
+        for (let f = 0; f < 3; f++) {
+          const fx = 2 + f * 5.2, fy = -15.5;
+          ctx.fillStyle = cols[f];
+          for (let p = 0; p < 4; p++) {
+            const pa = (p * Math.PI) / 2 + Math.sin(worldTime * 0.08 + f) * 0.1;
+            ctx.beginPath(); ctx.ellipse(fx + Math.cos(pa) * 2.1, fy + Math.sin(pa) * 2.1, 2.0, 1.4, pa, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.fillStyle = "#ea580c"; ctx.beginPath(); ctx.arc(fx, fy, 1.1, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+
+      // Front 3D orbital planets
+      if (planets.length) planets.filter(p => Math.sin(p.a) >= 0).forEach(drawPlanet);
+    }
+
     function drawBirdAt(x, y, scale = 1, rotation = 0, skinId = equippedSkin) {
       const skin = skins[skinId];
 
@@ -21941,6 +22253,13 @@
       if (skinId && skins[skinId] && skins[skinId].tier === 6) {
         ctx.scale(rigPose.squashX, rigPose.squashY);
         drawTier6Skin(skinId, skin, rigPose, getSkinVisualSpec(skinId));
+        ctx.restore();
+        return;
+      }
+
+      if (skinId && skins[skinId] && skins[skinId].tier === 7) {
+        ctx.scale(rigPose.squashX, rigPose.squashY);
+        drawTier7Skin(skinId, skin, rigPose, getSkinVisualSpec(skinId));
         ctx.restore();
         return;
       }

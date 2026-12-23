@@ -398,3 +398,42 @@ test("test_shop_lod_and_canvas_state_isolation", () => {
   assert.equal(after.y, before.y);
   assert.equal(after.rotation, before.rotation);
 });
+
+const TIER_6_IDS = ["shadowDragon", "thunderGod", "nebulaPhoenix", "bloodMoon", "mechaTitan"];
+
+test("test_tier_6_mythic_silhouette_break_and_shop_lod", () => {
+  const api = createSkinsSandbox();
+  for (const id of TIER_6_IDS) {
+    api.setState({ state: "playing", selectedMode: "classic", selectedMap: "hell", equippedSkin: id, worldTime: 22, flapPulse: 0.5 });
+    api.resetMetrics();
+    api.drawBirdAt(150, 260, 1.0, 0, id);
+    const playM = api.getMetrics();
+    assert.ok(playM.bezierOrQuadOps >= 14, `Tier 6 skin '${id}' must render sculpted silhouette (bezierOrQuadOps=${playM.bezierOrQuadOps})`);
+    assert.ok(playM.gradientCount >= 2, `Tier 6 skin '${id}' must use >= 2 gradients (got ${playM.gradientCount})`);
+    assert.equal(playM.fillRectOps, 0, `Tier 6 skin '${id}' must have zero fillRect boxes (got ${playM.fillRectOps})`);
+    assert.equal(playM.saveCount, playM.restoreCount, `Tier 6 skin '${id}' must balance save/restore`);
+    assert.equal(playM.shadowBlurSets.length, 0);
+
+    api.setState({ state: "shop", equippedSkin: id, worldTime: 22, flapPulse: 0 });
+    api.resetMetrics();
+    api.drawBirdAt(80, 120, 0.68, 0, id);
+    const shopM = api.getMetrics();
+    assert.equal(shopM.fillRectOps, 0);
+    assert.equal(shopM.saveCount, shopM.restoreCount);
+    assert.ok(playM.pathOps >= shopM.pathOps, `Tier 6 skin '${id}' play LOD must be >= shop LOD`);
+  }
+});
+
+test("test_rare_silhouettes_stay_anchored_and_cannon_guard_intact", () => {
+  const api = createSkinsSandbox();
+  for (const phase of ["aiming", "charging"]) {
+    api.setState({ state: "playing", selectedMode: "diveBounce", divePhase: phase, equippedSkin: "shadowDragon" });
+    api.resetMetrics();
+    api.drawBird();
+    assert.equal(api.getMetrics().pathOps, 0, `drawBird must stay hidden in diveBounce phase '${phase}'`);
+  }
+  api.setState({ state: "ready", selectedMode: "diveBounce", divePhase: "aiming", equippedSkin: "mechaTitan" });
+  api.resetMetrics();
+  api.drawBird();
+  assert.equal(api.getMetrics().pathOps, 0, "drawBird must stay hidden in diveBounce ready aiming");
+});

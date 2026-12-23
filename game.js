@@ -4407,6 +4407,7 @@
       try {
         const size = 64;
         const c = document.createElement("canvas");
+        if (!c || c === canvas) return null;
         c.width = size;
         c.height = size;
         const gctx = c.getContext && c.getContext("2d");
@@ -18492,6 +18493,16 @@
         primary = `hsl(${rh},95%,65%)`; secondary = `hsl(${(rh + 150) % 360},95%,62%)`; ink = "#312e81"; mode = "helix";
       } else if (equippedSkin === "royal") {
         primary = "#fef08a"; secondary = "#d97706"; ink = "#451a03"; mode = "radiant";
+      } else if (equippedSkin === "shadowDragon") {
+        primary = "#c084fc"; secondary = "#4c1d95"; ink = "#0f051d"; mode = "flame";
+      } else if (equippedSkin === "thunderGod") {
+        primary = "#38bdf8"; secondary = "#fef08a"; ink = "#0c4a6e"; mode = "cyber";
+      } else if (equippedSkin === "nebulaPhoenix") {
+        primary = "#2dd4bf"; secondary = "#f43f5e"; ink = "#2e1065"; mode = "helix";
+      } else if (equippedSkin === "bloodMoon") {
+        primary = "#fb7185"; secondary = "#881337"; ink = "#2c0410"; mode = "ink";
+      } else if (equippedSkin === "mechaTitan") {
+        primary = "#38bdf8"; secondary = "#f59e0b"; ink = "#0f172a"; mode = "cyber";
       } else if (equippedSkin === "cyberPrime") {
         const isNem = skinForms.cyberPrime === "nemesis";
         primary = isNem ? "#a855f7" : "#38bdf8";
@@ -21704,6 +21715,209 @@
       }
     }
 
+    function drawTier6Skin(skinId, skin, pose, meta) {
+      const ink = meta.ink || pose.shadowInk;
+      const rim = meta.rim || pose.rimLight;
+      const lag = pose.tailLag * 10;
+      const bodyPal = {
+        c1: skin.body1, c2: skin.body2, material: meta.material,
+        matAlpha: skinId === "nebulaPhoenix" ? 0.3 : 0.26,
+        rimColor: rim, bounceColor: skin.wing, ink,
+        bellyColor: skinId === "shadowDragon" ? "rgba(192,132,252,0.28)" : (skinId === "mechaTitan" ? "rgba(186,230,253,0.28)" : "rgba(255,255,255,0.34)")
+      };
+      const wingPal = {
+        wing: skin.wing, wing2: skin.body2, farWing: skin.body2,
+        c2: skin.body2, accent: rim, rimColor: rim, ink, material: meta.material
+      };
+
+      // Back motif (hidden in shop LOD for crisp 6-card shop)
+      if (pose.detailLevel !== "shop") {
+        if (skinId === "thunderGod") {
+          ctx.save();
+          ctx.translate(-7, -1);
+          ctx.rotate(worldTime * 0.055);
+          ctx.strokeStyle = "#38bdf8";
+          ctx.lineWidth = 2.0;
+          ctx.beginPath();
+          ctx.arc(0, 0, 25, 0, Math.PI * 2);
+          ctx.stroke();
+          for (let i = 0; i < 6; i++) {
+            const a = (i / 6) * Math.PI * 2;
+            const dPath = () => {
+              ctx.beginPath();
+              ctx.arc(Math.cos(a) * 25, Math.sin(a) * 25, 3.6, 0, Math.PI * 2);
+            };
+            drawPainterlyPath(ctx, dPath, { bx: Math.cos(a) * 25 - 4, by: Math.sin(a) * 25 - 4, bw: 8, bh: 8, c1: "#fef08a", c2: "#b45309", ink: "#1e293b", lineWidth: 1.0 });
+          }
+          ctx.restore();
+        } else if (skinId === "bloodMoon") {
+          ctx.save();
+          ctx.translate(-6, -2);
+          ctx.rotate(Math.sin(worldTime * 0.06) * 0.14);
+          const mPath = () => {
+            ctx.beginPath();
+            ctx.arc(0, 0, 25, -Math.PI * 0.65, Math.PI * 0.65);
+            ctx.quadraticCurveTo(-8, 0, Math.cos(-Math.PI * 0.65) * 25, Math.sin(-Math.PI * 0.65) * 25);
+            ctx.closePath();
+          };
+          drawPainterlyPath(ctx, mPath, { bx: -12, by: -26, bw: 38, bh: 52, c1: "#fda4af", cMid: "#e11d48", c2: "#4c0519", material: "silk", ink: "#2c0410", lineWidth: 1.2 });
+          ctx.restore();
+        }
+      }
+
+      drawArticulatedWing(ctx, meta.wing, pose, wingPal, true);
+
+      // Tail / jet thruster secondary motion (zero fillRect)
+      if (skinId === "shadowDragon") {
+        drawFlowingAppendage(ctx, [
+          { x: -15, y: 2 },
+          { x: -27, y: -3 + lag * 0.45 },
+          { x: -39, y: 4 - Math.sin(worldTime * 0.24) * 5 + lag * 0.7 },
+          { x: -49, y: -2 + Math.cos(worldTime * 0.24) * 4 + lag * 0.85 }
+        ], 9.0, 1.4, "#4c1d95", "#c084fc", 1.2);
+      } else if (skinId === "thunderGod") {
+        for (const [oy, c] of [[-2, "#38bdf8"], [2.5, "#fef08a"]]) {
+          drawFlowingAppendage(ctx, [
+            { x: -14, y: oy },
+            { x: -25, y: oy + lag * 0.4 - 2 },
+            { x: -36, y: oy + lag * 0.8 + Math.sin(worldTime * 0.35 + oy) * 3 }
+          ], 5.6, 0.8, c, "#0c4a6e", 1.0);
+        }
+      } else if (skinId === "nebulaPhoenix") {
+        const cols = ["#2dd4bf", "#f43f5e", "#fde047"];
+        for (let r = 0; r < 3; r++) {
+          const w = Math.sin(worldTime * 0.24 + r * 1.4) * 6 + lag * 0.5;
+          drawFlowingAppendage(ctx, [
+            { x: -14, y: (r - 1) * 4 },
+            { x: -27, y: (r - 1) * 6 + w * 0.55 },
+            { x: -43 - (r === 1 ? 5 : 0), y: (r - 1) * 3 - w }
+          ], 5.2 - r * 0.6, 0.8, cols[r], "#2e1065", 0.9);
+        }
+      } else if (skinId === "bloodMoon") {
+        for (let c = -1; c <= 1; c++) {
+          const w = Math.sin(worldTime * 0.2 + c * 1.1) * 4 + lag * 0.5;
+          drawFlowingAppendage(ctx, [
+            { x: -14, y: c * 4 },
+            { x: -26, y: c * 6 + w * 0.5 },
+            { x: -37, y: c * 8 + w }
+          ], 7.0, 0.9, c === 0 ? "#881337" : "#be123c", "#2c0410", 1.0);
+        }
+      } else if (skinId === "mechaTitan") {
+        const pulse = 0.8 + Math.sin(worldTime * 0.55) * 0.2 + flapPulse * 0.55;
+        for (const py of [-6, 5]) {
+          // Conical turbine shroud (curved path, zero fillRect)
+          const nPath = () => {
+            ctx.beginPath();
+            ctx.moveTo(-14, py - 3.6);
+            ctx.quadraticCurveTo(-21, py - 4.4, -24, py - 2.6);
+            ctx.quadraticCurveTo(-25, py, -24, py + 2.6);
+            ctx.quadraticCurveTo(-21, py + 4.4, -14, py + 3.6);
+            ctx.closePath();
+          };
+          drawPainterlyPath(ctx, nPath, { bx: -25, by: py - 5, bw: 12, bh: 10, c1: "#cbd5e1", c2: "#334155", material: "metal", ink: "#0f172a", lineWidth: 1.2 });
+          const fLen = 13 * pulse;
+          const pGrad = ctx.createLinearGradient(-24 - fLen, py, -23, py);
+          pGrad.addColorStop(0, "rgba(56,189,248,0)");
+          pGrad.addColorStop(0.55, "#38bdf8");
+          pGrad.addColorStop(1, "#ffffff");
+          drawFlowingAppendage(ctx, [{ x: -23, y: py }, { x: -24 - fLen * 0.5, y: py }, { x: -24 - fLen, y: py }], 5.2, 0.6, pGrad, null, 0);
+        }
+      }
+
+      drawSculptedBody(ctx, meta.archetype, pose, bodyPal);
+
+      // Torso armor/detail overlays
+      if (skinId === "shadowDragon") {
+        ctx.strokeStyle = "#e879f9";
+        ctx.lineWidth = 1.25;
+        for (let i = 0; i < 3; i++) {
+          ctx.beginPath();
+          ctx.arc(-5 + i * 5.5, 1 + (i % 2) * 3, 3.4, -0.35 * Math.PI, 0.45 * Math.PI);
+          ctx.stroke();
+        }
+      } else if (skinId === "mechaTitan") {
+        const chestPath = () => {
+          ctx.beginPath();
+          ctx.moveTo(-6, -3);
+          ctx.quadraticCurveTo(3, -5, 10, 0);
+          ctx.quadraticCurveTo(6, 7, -4, 7);
+          ctx.quadraticCurveTo(-8, 3, -6, -3);
+          ctx.closePath();
+        };
+        drawPainterlyPath(ctx, chestPath, { bx: -8, by: -5, bw: 18, bh: 13, c1: "#fbbf24", c2: "#b45309", material: "metal", ink: "#0f172a", lineWidth: 1.15, rimColor: "#ffffff" });
+        drawGlowSprite("#38bdf8", 1.5, 2, 7, 0.45);
+      } else if (skinId === "thunderGod") {
+        ctx.strokeStyle = "#fef08a";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-8, -2); ctx.quadraticCurveTo(-1, -5, 4, 2); ctx.quadraticCurveTo(9, 7, 13, 4);
+        ctx.stroke();
+      } else if (skinId === "bloodMoon") {
+        ctx.strokeStyle = "#fda4af";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(-10, 0); ctx.bezierCurveTo(-2, -6, 6, 6, 12, 0);
+        ctx.stroke();
+      }
+
+      drawArticulatedWing(ctx, meta.wing, pose, wingPal, false);
+
+      drawExpressiveBeakAndEye(ctx, meta.archetype, pose, {
+        beak: meta.beak, beakDark: meta.beakDark, ink,
+        iris: meta.iris,
+        sclera: skinId === "shadowDragon" || skinId === "bloodMoon" ? "#fda4af" : "#fffdf7",
+        pupilColor: skinId === "shadowDragon" ? "#4c1d95" : "#0f172a",
+        visorColor: skinId === "mechaTitan" ? "#ef4444" : null,
+        visorHi: "#fef08a"
+      });
+
+      // Headgear & scanning beam
+      if (skinId === "shadowDragon") {
+        for (const [ox, tx, ty] of [[-2, -16, -28], [5, -6, -29]]) {
+          drawFlowingAppendage(ctx, [
+            { x: ox, y: -12 },
+            { x: (ox + tx) * 0.5, y: -21 },
+            { x: tx, y: ty }
+          ], 5.6, 1.0, "#c084fc", "#0f051d", 1.15);
+        }
+      } else if (skinId === "thunderGod") {
+        const crestPath = () => {
+          ctx.beginPath();
+          ctx.moveTo(-5, -13);
+          ctx.quadraticCurveTo(0, -25, 3, -16);
+          ctx.quadraticCurveTo(8, -28, 12, -14);
+          ctx.quadraticCurveTo(4, -15, -5, -13);
+          ctx.closePath();
+        };
+        drawPainterlyPath(ctx, crestPath, { bx: -5, by: -28, bw: 18, bh: 16, c1: "#fef08a", c2: "#38bdf8", ink: "#0c4a6e", lineWidth: 1.15, rimColor: "#ffffff" });
+      } else if (skinId === "nebulaPhoenix") {
+        for (let c = 0; c < 3; c++) {
+          drawFlowingAppendage(ctx, [
+            { x: 2 + c * 3, y: -13 },
+            { x: -5 + c * 2, y: -22 - c * 2 },
+            { x: -14 + c * 3, y: -26 + Math.sin(worldTime * 0.22 + c) * 2 }
+          ], 3.8, 0.7, c === 1 ? "#fde047" : "#2dd4bf", "#2e1065", 0.9);
+        }
+      } else if (skinId === "bloodMoon") {
+        const mkPath = () => {
+          ctx.beginPath();
+          ctx.moveTo(-4, -10);
+          ctx.quadraticCurveTo(4, -22, 13, -11);
+          ctx.quadraticCurveTo(5, -14, -4, -10);
+          ctx.closePath();
+        };
+        drawPainterlyPath(ctx, mkPath, { bx: -4, by: -22, bw: 18, bh: 12, c1: "#ffe4e6", c2: "#be123c", ink: "#2c0410", lineWidth: 1.1 });
+      } else if (skinId === "mechaTitan" && pose.detailLevel !== "shop") {
+        ctx.strokeStyle = "rgba(239, 68, 68, 0.5)";
+        ctx.lineWidth = 1.6;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(16, -7.5);
+        ctx.lineTo(42, -7.5 + Math.sin(worldTime * 0.25) * 10);
+        ctx.stroke();
+      }
+    }
+
     function drawBirdAt(x, y, scale = 1, rotation = 0, skinId = equippedSkin) {
       const skin = skins[skinId];
 
@@ -21720,6 +21934,13 @@
       if (skinId && skins[skinId] && skins[skinId].tier <= 5 && !skins[skinId].dualForm) {
         ctx.scale(rigPose.squashX, rigPose.squashY);
         drawTier0to5Skin(skinId, skin, rigPose, getSkinVisualSpec(skinId));
+        ctx.restore();
+        return;
+      }
+
+      if (skinId && skins[skinId] && skins[skinId].tier === 6) {
+        ctx.scale(rigPose.squashX, rigPose.squashY);
+        drawTier6Skin(skinId, skin, rigPose, getSkinVisualSpec(skinId));
         ctx.restore();
         return;
       }

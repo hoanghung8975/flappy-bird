@@ -2299,7 +2299,6 @@
           particles.push({ x: bird.x - 8, y: bird.y, vx: Math.cos(a) * 2.8, vy: Math.sin(a) * 2.4, life: 22, maxLife: 22, color: i % 2 === 0 ? "#fff36b" : "#ffffff", kind: "feather", size: 4.2 });
         }
       } else if (id === "ocean") {
-        particles.push({ x: bird.x - 4, y: bird.y, vx: 0, vy: 0, life: 18, maxLife: 18, color: "#38bdf8", kind: "shockwave", size: 12 });
         for (let i = 0; i < 7; i++) {
           const a = Math.PI - 0.8 + (i / 6) * 1.6;
           particles.push({ x: bird.x - 10, y: bird.y, vx: Math.cos(a) * 2.6, vy: Math.sin(a) * 2.2 - 0.6, life: 26, maxLife: 26, color: i % 2 === 0 ? "#7dd3fc" : "#e0f2fe", kind: "bubble", size: 3.2 + (i % 3) });
@@ -2310,49 +2309,41 @@
           particles.push({ x: bird.x - 6, y: bird.y, vx: Math.cos(a) * 2.8 - 1.2, vy: Math.sin(a) * 2.2, life: 24, maxLife: 24, color: i % 2 === 0 ? "#34d399" : "#bbf7d0", kind: i % 2 === 0 ? "leaf" : "star", size: 4.2 });
         }
       } else if (id === "sunset") {
-        particles.push({ x: bird.x - 6, y: bird.y, vx: 0, vy: 0, life: 18, maxLife: 18, color: "#fb923c", kind: "shockwave", size: 13 });
         for (let i = 0; i < 7; i++) {
           const a = Math.PI - 0.75 + (i / 6) * 1.5;
           particles.push({ x: bird.x - 10, y: bird.y, vx: Math.cos(a) * 3.2, vy: Math.sin(a) * 2.4, life: 22, maxLife: 22, color: i % 2 === 0 ? "#fde047" : "#f43f5e", kind: "ember", size: 3.8 });
         }
       } else if (id === "frost") {
-        particles.push({ x: bird.x - 4, y: bird.y, vx: 0, vy: 0, life: 18, maxLife: 18, color: "#bae6fd", kind: "shockwave", size: 12 });
         for (let i = 0; i < 7; i++) {
           const a = (i / 7) * Math.PI * 2;
           particles.push({ x: bird.x - 6, y: bird.y, vx: Math.cos(a) * 2.4 - 0.8, vy: Math.sin(a) * 2.2 + 0.3, life: 28, maxLife: 28, color: i % 2 === 0 ? "#ffffff" : "#7dd3fc", kind: "snowflake", size: 4.5 });
         }
       } else if (id === "phantom") {
-        particles.push({ x: bird.x - 4, y: bird.y, vx: 0, vy: 0, life: 20, maxLife: 20, color: "#a855f7", kind: "shockwave", size: 13 });
         for (let i = 0; i < 6; i++) {
           const a = (i / 6) * Math.PI * 2;
           particles.push({ x: bird.x - 6, y: bird.y, vx: Math.cos(a) * 2.3 - 0.9, vy: Math.sin(a) * 2.1 - 0.5, life: 28, maxLife: 28, color: i % 2 === 0 ? "#c4b5fd" : "#67e8f9", kind: "wisp", size: 4.8 });
         }
       } else if (id === "galaxy") {
-        particles.push({ x: bird.x - 2, y: bird.y, vx: 0, vy: 0, life: 20, maxLife: 20, color: "#c084fc", kind: "shockwave", size: 14 });
         for (let i = 0; i < 7; i++) {
           const a = (i / 7) * Math.PI * 2;
           particles.push({ x: bird.x - 4, y: bird.y, vx: Math.cos(a) * 3.0, vy: Math.sin(a) * 2.2, life: 24, maxLife: 24, color: i % 2 === 0 ? "#f0abfc" : "#75eaff", kind: "star", size: 4.0 });
         }
       } else if (id === "cyberpunk") {
-        particles.push({ x: bird.x - 4, y: bird.y, vx: 0, vy: 0, life: 16, maxLife: 16, color: "#00f5d4", kind: "shockwave", size: 13 });
         for (let i = 0; i < 6; i++) {
           const a = Math.PI - 0.9 + (i / 5) * 1.8;
           particles.push({ x: bird.x - 8, y: bird.y, vx: Math.cos(a) * 3.6, vy: Math.sin(a) * 2.2, life: 18, maxLife: 18, color: i % 2 === 0 ? "#00f5d4" : "#ff2a85", kind: i % 2 === 0 ? "bolt" : "pixel", size: 5.5 });
         }
       } else if (id === "magma") {
-        particles.push({ x: bird.x - 4, y: bird.y, vx: 0, vy: 0, life: 18, maxLife: 18, color: "#f97316", kind: "shockwave", size: 13 });
         for (let i = 0; i < 7; i++) {
           const a = Math.PI - 0.8 + (i / 6) * 1.6;
           particles.push({ x: bird.x - 8, y: bird.y, vx: Math.cos(a) * 3.1, vy: Math.sin(a) * 2.5 - 0.4, life: 24, maxLife: 24, color: i % 2 === 0 ? "#ff5400" : "#fde047", kind: i % 2 === 0 ? "lava" : "ember", size: 4.2 });
         }
       } else if (id === "rainbow") {
-        particles.push({ x: bird.x - 2, y: bird.y, vx: 0, vy: 0, life: 20, maxLife: 20, color: "#ffffff", kind: "shockwave", size: 14 });
         for (let i = 0; i < 8; i++) {
           const a = (i / 8) * Math.PI * 2;
           particles.push({ x: bird.x - 4, y: bird.y, vx: Math.cos(a) * 3.2, vy: Math.sin(a) * 2.6, life: 24, maxLife: 24, color: `hsl(${i * 45}, 95%, 65%)`, kind: "star", size: 4.2 });
         }
       } else if (id === "royal") {
-        particles.push({ x: bird.x - 2, y: bird.y, vx: 0, vy: 0, life: 20, maxLife: 20, color: "#fde047", kind: "shockwave", size: 15 });
         for (let i = 0; i < 7; i++) {
           const a = Math.PI - 0.9 + (i / 6) * 1.8;
           particles.push({ x: bird.x - 6, y: bird.y, vx: Math.cos(a) * 3.2, vy: Math.sin(a) * 2.6, life: 26, maxLife: 26, color: i % 2 === 0 ? "#ffe66d" : "#ffffff", kind: "royal", size: 4.6 });
@@ -2369,10 +2360,6 @@
           });
         }
       } else if (id === "thunderGod") {
-        particles.push({
-          x: bird.x, y: bird.y, vx: 0, vy: 0,
-          life: 18, maxLife: 18, color: "#38bdf8", kind: "shockwave", size: 14
-        });
         for (let i = 0; i < 6; i++) {
           particles.push({
             x: bird.x + (Math.random() - 0.5) * 40,
@@ -26325,38 +26312,34 @@
           ctx.beginPath();
           ctx.arc(sz * 0.2, 0, sz * 0.26, 0, Math.PI * 2);
           ctx.fill();
-        } else if (particle.kind === "pixelShockwave") {
-          ctx.lineWidth = particle.lineWidth || 2.5;
-          ctx.strokeRect(particle.x - particle.size, particle.y - particle.size, particle.size * 2, particle.size * 2);
-        } else if (particle.kind === "shockwave" || particle.kind === "implosion") {
+        } else if (
+          particle.kind === "shockwave" ||
+          particle.kind === "implosion" ||
+          particle.kind === "timeRing" ||
+          particle.kind === "pixelShockwave"
+        ) {
+          // Loại bỏ hoàn toàn vòng tròn khuyết / khung giãn nở nhựa: thay bằng làn sương lóe mềm + 4 tia cọ vuốt nhọn tỏa êm kiểu Hollow Knight / PvZ
           ctx.translate(particle.x, particle.y);
-          ctx.rotate((particle.seed || 0) * 1.1 + alpha * 1.5);
-          const r = Math.max(4, particle.size);
-          ctx.strokeStyle = "#09090b";
-          ctx.lineWidth = 5.0;
-          ctx.lineCap = "round";
-          ctx.beginPath();
-          ctx.arc(0, 0, r, 0, Math.PI * 1.65);
-          ctx.stroke();
+          const col = particle.color || "#38bdf8";
+          const r = Math.max(8, particle.size || 14);
+          const t = Math.max(0, Math.min(1, 1 - alpha));
+          const ease = 1 - Math.pow(1 - t, 3);
+          const flashR = r * (0.55 + ease * 0.45);
+          drawGlowSprite(col, 0, 0, flashR, alpha * 0.42);
           ctx.globalCompositeOperation = "lighter";
-          ctx.globalAlpha = alpha * 0.72;
-          ctx.strokeStyle = particle.color || "#38bdf8";
-          ctx.lineWidth = 3.0;
-          ctx.beginPath();
-          ctx.arc(0, 0, r, 0, Math.PI * 1.65);
-          ctx.stroke();
-          ctx.strokeStyle = "#ffffff";
-          ctx.globalAlpha = alpha * 0.55;
-          ctx.lineWidth = 1.3;
-          ctx.beginPath();
-          ctx.arc(0, 0, Math.max(2, r * 0.86), 0.25, Math.PI * 1.45);
-          ctx.stroke();
-        } else if (particle.kind === "timeRing") {
-          ctx.lineWidth = 2.5;
-          ctx.setLineDash([6, 4]);
-          ctx.beginPath();
-          ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
-          ctx.stroke();
+          const baseAng = (particle.seed || 0) * 1.37;
+          const rays = 4;
+          for (let i = 0; i < rays; i++) {
+            const a = baseAng + (i * Math.PI * 2) / rays + t * 0.25;
+            const r0 = r * (0.28 + ease * 0.22);
+            const r1 = r * (0.68 + ease * 0.42);
+            const x0 = Math.cos(a) * r0, y0 = Math.sin(a) * r0;
+            const x1 = Math.cos(a) * r1, y1 = Math.sin(a) * r1;
+            const mx = Math.cos(a + 0.08) * (r0 + r1) * 0.5;
+            const my = Math.sin(a + 0.08) * (r0 + r1) * 0.5;
+            drawTaperedStroke(ctx, x0, y0, mx, my, x1, y1, Math.max(1.4, (4.2 - t * 2.8)), col, alpha * 0.58);
+            drawTaperedStroke(ctx, x0, y0, mx, my, x1, y1, Math.max(0.8, (1.8 - t * 1.2)), "#ffffff", alpha * 0.65);
+          }
         } else if (particle.kind === "slash") {
           const r = Math.max(8, particle.size || 18);
           const sx = particle.x - 10;

@@ -10519,28 +10519,19 @@
             continue;
           }
 
-          // Layer 0: Dark ink contrast backing
-          ctx.strokeStyle = "#09090b";
-          ctx.globalAlpha = (isBeamTrail ? 0.36 : 0.42) * t;
-          ctx.lineWidth = (p.isHeavy ? p.size * 1.15 : p.size * 0.92) * t;
-          ctx.beginPath();
-          ctx.moveTo(p1.x, p1.y + sway1);
-          ctx.lineTo(p2.x, p2.y + sway2);
-          ctx.stroke();
-
-          // Layer 1: Outer color trail
+          // Layer 1: Soft translucent outer color wake (không còn viền đen cứng kiểu nhựa)
           ctx.strokeStyle = p.color1 || "#ffd700";
-          ctx.globalAlpha = (isBeamTrail ? 0.7 : 0.58) * t;
-          ctx.lineWidth = (p.isHeavy ? p.size * (isBeamTrail ? 0.85 : 0.95) : p.size * 0.75) * t;
+          ctx.globalAlpha = (isBeamTrail ? 0.52 : 0.44) * t * t;
+          ctx.lineWidth = (p.isHeavy ? p.size * (isBeamTrail ? 0.85 : 0.92) : p.size * 0.72) * t;
           ctx.beginPath();
           ctx.moveTo(p1.x, p1.y + sway1);
           ctx.lineTo(p2.x, p2.y + sway2);
           ctx.stroke();
 
-          // Layer 2: Inner white core trail
+          // Layer 2: Luminous inner core wake
           ctx.strokeStyle = "#ffffff";
-          ctx.globalAlpha = (isBeamTrail ? 0.9 : 0.78) * t;
-          ctx.lineWidth = Math.max(1, (p.isHeavy ? p.size * 0.38 : p.size * 0.28) * t);
+          ctx.globalAlpha = (isBeamTrail ? 0.72 : 0.58) * t * t;
+          ctx.lineWidth = Math.max(1, (p.isHeavy ? p.size * 0.34 : p.size * 0.24) * t);
           ctx.beginPath();
           ctx.moveTo(p1.x, p1.y + sway1);
           ctx.lineTo(p2.x, p2.y + sway2);
@@ -10560,6 +10551,29 @@
         const c1 = p.color1 || "#ffd700";
         const c2 = p.color2 || "#ffffff";
         const age = p.age || 0;
+
+        // Ưu tiên sprite vũ khí vẽ tay mượt kiểu Hollow Knight / PvZ (Đạn Thường ≠ Đạn To, đúng từng skin)
+        const painterlyBullet = getPainterlyBulletSprite(p.style, isH, c1, c2);
+        if (painterlyBullet && typeof ctx.drawImage === "function") {
+          const rot = painterlyBullet.spins
+            ? age * (isH ? 0.18 : 0.28)
+            : Math.atan2(p.vy || 0, p.vx || 1);
+          ctx.rotate(rot);
+          const baseScale = isH
+            ? Math.max(0.40, Math.min(0.68, (size / 24) * 0.54))
+            : Math.max(0.36, Math.min(0.58, (size / 12) * 0.44));
+          const pulse = isH ? (1 + Math.sin(age * 0.34) * 0.05) : 1;
+          ctx.scale(baseScale * pulse, baseScale * pulse);
+          ctx.drawImage(
+            painterlyBullet.canvas,
+            -painterlyBullet.w * 0.5,
+            -painterlyBullet.h * 0.5,
+            painterlyBullet.w,
+            painterlyBullet.h
+          );
+          ctx.restore();
+          continue;
+        }
 
         if (style.includes("ioncannon")) {
           drawGlowSprite("#38bdf8", 0, 0, size * (isH ? 2.4 : 1.9), 0.62);
@@ -17326,6 +17340,382 @@
           });
         }
       }
+    }
+
+    // ---- Hệ thống Sprite Đạn Boss Raid Vẽ Tay Mượt kiểu Hollow Knight / PvZ (16 họ vũ khí đúng skin, Đạn Thường ≠ Đạn To) ----
+    const PAINTERLY_BULLET_CACHE = {};
+
+    function resolveProjectileArchetype(rawStyle) {
+      const s = String(rawStyle || "").toLowerCase();
+      if (!s) return "featherPlume";
+      // Giữ nguyên 4 sprite PNG chuyên biệt cho skin Người Nhện / Venom
+      if (s.includes("spiderweb") || s.includes("venomtendril")) return null;
+      if (s.includes("pixel")) return "pixelPrism";
+      if (s.includes("trident") || s.includes("waterarrow")) return "aquaTrident";
+      if (s.includes("shuriken") || s.includes("petalstorm") || s.includes("kunai")) return "leafShuriken";
+      if (s.includes("frost") || s.includes("icearrow") || s.includes("azurephoenix")) return "frostLance";
+      if (s.includes("solarphoenix") || s.includes("fireball") || s.includes("magma") || s.includes("abyssalorb")) return "flameMeteor";
+      if (s.includes("foxfire") || s.includes("ghostflame") || s.includes("anubis")) return "spiritWisp";
+      if (s.includes("ioncannon") || s.includes("fusioncannon") || s.includes("neonlaser") || s.includes("mechamis") || s.includes("photon")) return "plasmaCannon";
+      if (s.includes("galaxy") || s.includes("nebula") || s.includes("cosmicplanet")) return "cosmicComet";
+      if (s.includes("rainbow") || s.includes("genesisdna") || s.includes("soundwave")) return "prismOrb";
+      if (s.includes("royal") || s.includes("seraph") || s.includes("angellance") || s.includes("solarankh") || s.includes("horus")) return "royalSpear";
+      if (s.includes("dragon") || s.includes("celestialpearl") || s.includes("qilin")) return "dragonFang";
+      if (s.includes("thunder") || s.includes("stormfang") || s.includes("quantum")) return "stormBolt";
+      if (s.includes("bloodmoon") || s.includes("soulscythe") || s.includes("demoncrescent")) return "reaperCrescent";
+      if (s.includes("sakuraslash") || s.includes("divinesword") || s.includes("abyssalblade") || s.includes("oniblade") || s.includes("shogun")) return "katanaSlash";
+      if (s.includes("voidsingularity") || s.includes("chronos")) return "voidVortex";
+      return "featherPlume";
+    }
+
+    function drawPainterlyLightBullet(g, arch, c1, c2) {
+      // Khung 128×72, tâm (64, 36), hướng bay sang PHẢI (+X)
+      const cx = 64, cy = 36;
+      const bodyGrad = g.createLinearGradient(112, cy, 16, cy);
+      bodyGrad.addColorStop(0, "#ffffff");
+      bodyGrad.addColorStop(0.32, c2);
+      bodyGrad.addColorStop(0.75, c1);
+      bodyGrad.addColorStop(1, "rgba(0,0,0,0)");
+
+      drawPainterlySoftDisc(g, cx + 8, cy, 34, 18, c2, c1, c1, 0.36);
+
+      if (arch === "featherPlume") {
+        // Đạn thường Classic: 1 chiếc lông vũ vuốt nhọn sắc mượt
+        drawPaintedFeather(g, cx + 6, cy, 74, 13, 0, c1, "#ffffff", 0.96);
+        drawTaperedStroke(g, 102, cy, 62, cy - 3, 20, cy, 3.2, "#ffffff", 0.85);
+      } else if (arch === "aquaTrident") {
+        // Đạn thường Ocean: Mũi nước thuôn xoắn bọt biển
+        drawTaperedStroke(g, 108, cy, 68, cy - 10, 22, cy - 2, 10, bodyGrad, 0.95);
+        drawTaperedStroke(g, 108, cy, 68, cy + 10, 22, cy + 2, 10, bodyGrad, 0.95);
+        drawTaperedStroke(g, 104, cy, 68, cy, 34, cy, 4.2, "#ffffff", 0.92);
+        drawTaperedStroke(g, 58, cy - 4, 38, cy - 16, 20, cy - 8, 4.5, c2, 0.78);
+        drawTaperedStroke(g, 58, cy + 4, 38, cy + 16, 20, cy + 8, 4.5, c2, 0.78);
+      } else if (arch === "leafShuriken") {
+        // Đạn thường Emerald/Sylvan/Shinobi: Phi tiêu 4 cánh lá/kunai cong xoáy
+        for (let i = 0; i < 4; i++) {
+          const a = i * Math.PI * 0.5;
+          drawPaintedFeather(g, cx + Math.cos(a) * 14, cy + Math.sin(a) * 14, 34, 8.5, a + 0.35, c1, c2, 0.94);
+        }
+        drawPainterlySoftDisc(g, cx, cy, 8, 8, "#ffffff", c2, c1, 0.95);
+      } else if (arch === "flameMeteor") {
+        // Đạn thường Fire/Magma/Phoenix Solar: Lưỡi lửa lỏng uốn lượn
+        drawTaperedStroke(g, 106, cy, 68, cy - 14, 18, cy - 4, 12, bodyGrad, 0.96);
+        drawTaperedStroke(g, 106, cy, 68, cy + 14, 20, cy + 6, 11, bodyGrad, 0.92);
+        drawTaperedStroke(g, 102, cy, 72, cy - 4, 36, cy, 6.5, "#ffffff", 0.92);
+        drawPainterlySoftDisc(g, 92, cy, 12, 10, "#ffffff", c2, c1, 0.88);
+      } else if (arch === "frostLance") {
+        // Đạn thường Frost: Mũi băng pha lê mỏng sắc
+        drawTaperedStroke(g, 112, cy, 72, cy - 7, 24, cy, 7.5, bodyGrad, 0.96);
+        drawTaperedStroke(g, 112, cy, 72, cy + 7, 24, cy, 7.5, bodyGrad, 0.96);
+        drawTaperedStroke(g, 108, cy, 74, cy, 38, cy, 3.2, "#ffffff", 0.96);
+        drawTaperedStroke(g, 76, cy, 62, cy - 14, 48, cy - 18, 3.2, c2, 0.84);
+        drawTaperedStroke(g, 76, cy, 62, cy + 14, 48, cy + 18, 3.2, c2, 0.84);
+      } else if (arch === "spiritWisp") {
+        // Đạn thường Phantom/Kitsune/Anubis: Đốm lửa hồ ly / linh hồn uốn đuôi
+        drawPainterlySoftDisc(g, 84, cy, 18, 15, "#ffffff", c2, c1, 0.92);
+        drawTaperedStroke(g, 96, cy, 60, cy - 14, 16, cy - 2, 10, bodyGrad, 0.92);
+        drawTaperedStroke(g, 92, cy + 3, 56, cy + 14, 22, cy + 8, 7.5, bodyGrad, 0.82);
+        drawPainterlySoftDisc(g, 88, cy, 7.5, 7.5, "#ffffff", "#ffffff", c2, 0.96);
+      } else if (arch === "plasmaCannon") {
+        // Đạn thường Cyber/Mecha/Prime: Tia xung plasma thuôn + 2 vây dẫn hướng
+        drawTaperedStroke(g, 112, cy, 68, cy - 5, 20, cy, 7.5, bodyGrad, 0.96);
+        drawTaperedStroke(g, 112, cy, 68, cy + 5, 20, cy, 7.5, bodyGrad, 0.96);
+        drawTaperedStroke(g, 108, cy, 68, cy, 32, cy, 3.4, "#ffffff", 0.98);
+        drawTaperedStroke(g, 66, cy - 6, 48, cy - 16, 32, cy - 14, 3.8, c2, 0.88);
+        drawTaperedStroke(g, 66, cy + 6, 48, cy + 16, 32, cy + 14, 3.8, c2, 0.88);
+      } else if (arch === "cosmicComet") {
+        // Đạn thường Galaxy/Cosmic: Sao chổi đuôi tinh vân
+        drawTaperedStroke(g, 98, cy, 58, cy - 11, 14, cy - 4, 9.5, bodyGrad, 0.92);
+        drawTaperedStroke(g, 98, cy, 58, cy + 11, 18, cy + 6, 8.5, bodyGrad, 0.86);
+        drawPainterlySoftDisc(g, 92, cy, 13, 13, "#ffffff", c2, c1, 0.96);
+        drawTaperedStroke(g, 92, cy - 16, 92, cy, 92, cy + 16, 2.5, "#ffffff", 0.9);
+      } else if (arch === "prismOrb") {
+        // Đạn thường Rainbow/Genesis/Maestro: Mũi sóng cầu vồng uốn lượn
+        drawTaperedStroke(g, 104, cy, 72, cy - 14, 20, cy + 6, 8.5, bodyGrad, 0.94);
+        drawTaperedStroke(g, 104, cy, 72, cy + 14, 20, cy - 6, 7.5, c2, 0.84);
+        drawPainterlySoftDisc(g, 96, cy, 11, 11, "#ffffff", c2, c1, 0.95);
+      } else if (arch === "royalSpear") {
+        // Đạn thường Royal/Seraph/Ra/Horus: Thương ánh sáng mảnh có cánh nhỏ
+        drawTaperedStroke(g, 114, cy, 70, cy - 5, 18, cy, 6.2, bodyGrad, 0.96);
+        drawTaperedStroke(g, 114, cy, 70, cy + 5, 18, cy, 6.2, bodyGrad, 0.96);
+        drawTaperedStroke(g, 110, cy, 72, cy, 34, cy, 2.8, "#ffffff", 0.96);
+        drawPaintedFeather(g, 64, cy - 12, 30, 6.5, -0.55, c2, "#ffffff", 0.9);
+        drawPaintedFeather(g, 64, cy + 12, 30, 6.5, 0.55, c2, "#ffffff", 0.9);
+      } else if (arch === "dragonFang") {
+        // Đạn thường Dragon/Qilin: Nanh rồng / Ngọc rồng lướt khí
+        drawTaperedStroke(g, 108, cy - 2, 74, cy - 14, 24, cy + 4, 11, bodyGrad, 0.95);
+        drawTaperedStroke(g, 102, cy - 1, 72, cy - 8, 38, cy + 2, 4.5, "#ffffff", 0.9);
+        drawPainterlySoftDisc(g, 82, cy + 2, 11, 11, "#ffffff", c2, c1, 0.88);
+      } else if (arch === "stormBolt") {
+        // Đạn thường Thunder/Storm/Quantum: Tia sét nhánh gãy khúc mềm
+        const pts = [[110, cy], [84, cy - 10], [64, cy + 8], [40, cy - 9], [16, cy + 4]];
+        for (let i = 0; i < pts.length - 1; i++) {
+          const [ax, ay] = pts[i], [bx, by] = pts[i + 1];
+          drawTaperedStroke(g, ax, ay, (ax + bx) * 0.5, (ay + by) * 0.5 - 2, bx, by, 7.2 - i * 1.1, bodyGrad, 0.96);
+          drawTaperedStroke(g, ax, ay, (ax + bx) * 0.5, (ay + by) * 0.5, bx, by, 3.2 - i * 0.4, "#ffffff", 0.95);
+        }
+      } else if (arch === "reaperCrescent") {
+        // Đạn thường BloodMoon/Eclipse/Demon: Lưỡi liềm trăng khuyết cong sắc
+        g.save();
+        g.fillStyle = bodyGrad;
+        g.globalAlpha = 0.95;
+        g.beginPath();
+        g.moveTo(76, 8);
+        g.bezierCurveTo(108, 18, 110, 54, 76, 64);
+        g.bezierCurveTo(94, 48, 94, 24, 76, 8);
+        g.closePath();
+        g.fill();
+        g.fillStyle = "#ffffff";
+        g.globalAlpha = 0.88;
+        g.beginPath();
+        g.moveTo(82, 14);
+        g.bezierCurveTo(102, 24, 102, 48, 82, 58);
+        g.bezierCurveTo(94, 46, 94, 26, 82, 14);
+        g.closePath();
+        g.fill();
+        g.restore();
+      } else if (arch === "katanaSlash") {
+        // Đạn thường Samurai/Blade/Shogun: 1 vệt kiếm khí vuốt cong thanh mảnh
+        drawTaperedStroke(g, 82, 8, 110, cy, 82, 64, 10.5, bodyGrad, 0.96);
+        drawTaperedStroke(g, 86, 14, 105, cy, 86, 58, 4.4, "#ffffff", 0.94);
+        drawTaperedStroke(g, 92, cy, 56, cy, 18, cy, 3.8, c2, 0.72);
+      } else if (arch === "voidVortex") {
+        // Đạn thường Void/Chronos: Mảnh hư không / Kim đồng hồ xoay
+        drawPainterlySoftDisc(g, cx + 10, cy, 16, 16, "#0f0720", c1, c2, 0.92);
+        drawTaperedStroke(g, 108, cy, 76, cy - 8, 22, cy, 7.5, bodyGrad, 0.94);
+        drawTaperedStroke(g, 108, cy, 76, cy + 8, 22, cy, 7.5, bodyGrad, 0.94);
+        drawPainterlySoftDisc(g, 82, cy, 6.5, 6.5, "#ffffff", c2, c1, 0.95);
+      } else {
+        // pixelPrism light: Tia chớp Arcade sắc nét phát sáng
+        drawTaperedStroke(g, 110, cy, 74, cy - 10, 22, cy, 9, bodyGrad, 0.96);
+        drawTaperedStroke(g, 110, cy, 74, cy + 10, 22, cy, 9, bodyGrad, 0.96);
+        drawTaperedStroke(g, 104, cy, 70, cy, 34, cy, 4.2, "#ffffff", 0.96);
+      }
+    }
+
+    function drawPainterlyHeavyBullet(g, arch, c1, c2) {
+      // Khung 184×112, tâm (92, 56), hướng bay sang PHẢI (+X) — HÌNH THÙ KHÁC HẲN ĐẠN THƯỜNG!
+      const cx = 92, cy = 56;
+      const bodyGrad = g.createLinearGradient(168, cy, 16, cy);
+      bodyGrad.addColorStop(0, "#ffffff");
+      bodyGrad.addColorStop(0.28, c2);
+      bodyGrad.addColorStop(0.72, c1);
+      bodyGrad.addColorStop(1, "rgba(0,0,0,0)");
+
+      drawPainterlySoftDisc(g, cx + 10, cy, 56, 36, c2, c1, c1, 0.44);
+
+      if (arch === "featherPlume") {
+        // Đạn to Classic: ĐÔI CÁNH ĐẠI BÀNG VÀNG XÒE RỘNG RẼ GIÓ
+        for (const s of [-1, 1]) {
+          drawPaintedFeather(g, 116, cy + s * 20, 88, 17, s * 0.42, c1, "#ffffff", 0.96);
+          drawPaintedFeather(g, 96, cy + s * 34, 76, 13, s * 0.68, c2, "#ffffff", 0.90);
+          drawPaintedFeather(g, 76, cy + s * 14, 64, 11, s * 0.22, c1, c2, 0.84);
+        }
+        drawPainterlySoftDisc(g, 132, cy, 16, 12, "#ffffff", c2, c1, 0.95);
+      } else if (arch === "aquaTrident") {
+        // Đạn to Ocean/OceanEmperor: ĐINH BA HẢI VƯƠNG 3 MŨI + SÓNG CUỘN HOKUSAI
+        // Thân & mũi chính
+        drawTaperedStroke(g, 168, cy, 104, cy - 6, 22, cy, 9.5, bodyGrad, 0.96);
+        drawTaperedStroke(g, 168, cy, 104, cy + 6, 22, cy, 9.5, bodyGrad, 0.96);
+        drawTaperedStroke(g, 162, cy, 106, cy, 42, cy, 4.2, "#ffffff", 0.96);
+        // 2 mũi đinh ba cong hai bên
+        for (const s of [-1, 1]) {
+          drawTaperedStroke(g, 152, cy + s * 24, 120, cy + s * 32, 92, cy + s * 8, 8.2, bodyGrad, 0.95);
+          drawTaperedStroke(g, 148, cy + s * 24, 120, cy + s * 29, 98, cy + s * 10, 3.4, "#ffffff", 0.9);
+          // Sóng cuộn xoáy phía sau chĩa đinh ba
+          drawTaperedStroke(g, 92, cy + s * 12, 56, cy + s * 42, 22, cy + s * 20, 10.5, c2, 0.82);
+        }
+      } else if (arch === "leafShuriken") {
+        // Đạn to Emerald/Sylvan/Shinobi: BÃO HOA & VÒNG PHI TIÊU 6 CÁNH NỞ RỘ
+        for (let i = 0; i < 6; i++) {
+          const a = (i * Math.PI) / 3;
+          drawPaintedFeather(g, cx + Math.cos(a) * 24, cy + Math.sin(a) * 24, 54, 13, a + 0.42, i % 2 === 0 ? c1 : c2, "#ffffff", 0.95);
+        }
+        drawPainterlySoftDisc(g, cx, cy, 18, 18, "#ffffff", c2, c1, 0.95);
+      } else if (arch === "flameMeteor") {
+        // Đạn to Fire/Magma/Phoenix Solar: PHƯỢNG HOÀNG LỬA / THIÊN THẠCH RỰC CHÁY XÒE CÁNH
+        drawPainterlySoftDisc(g, 128, cy, 28, 24, "#ffffff", c2, c1, 0.94);
+        // 2 cánh lửa lớn quạt ngược
+        for (const s of [-1, 1]) {
+          drawTaperedStroke(g, 150, cy + s * 6, 102, cy + s * 44, 24, cy + s * 32, 17, bodyGrad, 0.96);
+          drawTaperedStroke(g, 144, cy + s * 6, 104, cy + s * 36, 40, cy + s * 26, 7.5, "#ffffff", 0.90);
+          drawTaperedStroke(g, 118, cy + s * 14, 70, cy + s * 22, 18, cy + s * 10, 11, c2, 0.86);
+        }
+        drawTaperedStroke(g, 166, cy, 120, cy, 48, cy, 11, "#ffffff", 0.95);
+      } else if (arch === "frostLance") {
+        // Đạn to Frost/FrostMonarch/Azure: THƯƠNG BĂNG HOÀNG + BÔNG TUYẾT 6 NHÁNH
+        const sx = 84;
+        for (let i = 0; i < 6; i++) {
+          const a = (i * Math.PI) / 3;
+          drawTaperedStroke(g, sx, cy, sx + Math.cos(a) * 22, cy + Math.sin(a) * 22, sx + Math.cos(a) * 44, cy + Math.sin(a) * 44, 5.5, c2, 0.90);
+          drawTaperedStroke(g, sx, cy, sx + Math.cos(a) * 22, cy + Math.sin(a) * 22, sx + Math.cos(a) * 40, cy + Math.sin(a) * 40, 2.2, "#ffffff", 0.92);
+        }
+        drawTaperedStroke(g, 172, cy, 114, cy - 11, 28, cy, 11, bodyGrad, 0.98);
+        drawTaperedStroke(g, 172, cy, 114, cy + 11, 28, cy, 11, bodyGrad, 0.98);
+        drawTaperedStroke(g, 166, cy, 116, cy, 44, cy, 4.5, "#ffffff", 0.98);
+      } else if (arch === "spiritWisp") {
+        // Đạn to Phantom/Kitsune/Anubis: CHUỖI 3 HỒN CÁO / LINH THẦN XOÁY KHÓI
+        drawPainterlySoftDisc(g, 122, cy, 30, 24, "#ffffff", c2, c1, 0.92);
+        for (const s of [-1, 0, 1]) {
+          const sy = cy + s * 22;
+          drawTaperedStroke(g, 148 - Math.abs(s) * 14, sy, 92, sy + s * 18, 16, sy - s * 8, 14 - Math.abs(s) * 2, bodyGrad, 0.94);
+          drawTaperedStroke(g, 142 - Math.abs(s) * 14, sy, 94, sy + s * 14, 34, sy - s * 4, 5.5, "#ffffff", 0.90);
+          drawPainterlySoftDisc(g, 140 - Math.abs(s) * 14, sy, 9, 9, "#ffffff", c2, c1, 0.94);
+        }
+      } else if (arch === "plasmaCannon") {
+        // Đạn to Cyber/Mecha/Prime: ĐẠI PHÁO ION / FUSION TÁCH NÒNG 3 CHÙM TIA
+        drawTaperedStroke(g, 170, cy, 102, cy - 12, 18, cy, 13, bodyGrad, 0.98);
+        drawTaperedStroke(g, 170, cy, 102, cy + 12, 18, cy, 13, bodyGrad, 0.98);
+        drawTaperedStroke(g, 164, cy, 104, cy, 34, cy, 5.8, "#ffffff", 0.98);
+        for (const s of [-1, 1]) {
+          // 2 cánh năng lượng song song bắn kèm
+          drawTaperedStroke(g, 142, cy + s * 26, 94, cy + s * 34, 30, cy + s * 22, 8.2, c2, 0.92);
+          drawTaperedStroke(g, 138, cy + s * 26, 94, cy + s * 31, 44, cy + s * 22, 3.4, "#ffffff", 0.94);
+        }
+      } else if (arch === "cosmicComet") {
+        // Đạn to Galaxy/Cosmic: HÀNH TINH TINH VÂN CÓ VÀNH ĐAI XOẮN KÉP
+        drawPainterlySoftDisc(g, 114, cy, 28, 28, "#ffffff", c2, c1, 0.96);
+        // Vành đai hành tinh nghiêng
+        g.save();
+        g.translate(114, cy);
+        g.rotate(-0.35);
+        g.strokeStyle = c2;
+        g.lineWidth = 6.5;
+        g.globalAlpha = 0.88;
+        g.beginPath(); g.ellipse(0, 0, 50, 14, 0, 0, Math.PI * 2); g.stroke();
+        g.strokeStyle = "#ffffff";
+        g.lineWidth = 2.4;
+        g.beginPath(); g.ellipse(0, 0, 48, 12, 0, 0, Math.PI * 2); g.stroke();
+        g.restore();
+        // Đuôi tinh vân xoắn kép
+        drawTaperedStroke(g, 102, cy - 14, 58, cy - 32, 14, cy - 6, 11, bodyGrad, 0.88);
+        drawTaperedStroke(g, 102, cy + 14, 58, cy + 32, 14, cy + 6, 11, bodyGrad, 0.88);
+      } else if (arch === "prismOrb") {
+        // Đạn to Rainbow/Genesis/Maestro: CHUỖI XOẮN KÉP DNA / SÓNG GIAO HƯỞNG
+        for (const ph of [0, Math.PI]) {
+          const y0 = cy + Math.sin(ph) * 20;
+          const y1 = cy + Math.sin(ph + 2.1) * 28;
+          const y2 = cy + Math.sin(ph + 4.2) * 24;
+          drawTaperedStroke(g, 162, y0, 126, (y0 + y1) * 0.5 + (ph === 0 ? -12 : 12), 90, y1, 11, ph === 0 ? bodyGrad : c2, 0.94);
+          drawTaperedStroke(g, 90, y1, 54, (y1 + y2) * 0.5 + (ph === 0 ? 12 : -12), 18, y2, 9.5, ph === 0 ? c2 : bodyGrad, 0.88);
+          drawTaperedStroke(g, 158, y0, 126, (y0 + y1) * 0.5, 92, y1, 4.2, "#ffffff", 0.92);
+        }
+        drawPainterlySoftDisc(g, 154, cy, 15, 15, "#ffffff", c2, c1, 0.95);
+      } else if (arch === "royalSpear") {
+        // Đạn to Royal/Seraph/Ra/Horus: ĐẠI THÁNH THƯƠNG CÓ ĐÔI CÁNH QUANG MINH
+        drawTaperedStroke(g, 174, cy, 106, cy - 8, 20, cy, 10, bodyGrad, 0.98);
+        drawTaperedStroke(g, 174, cy, 106, cy + 8, 20, cy, 10, bodyGrad, 0.98);
+        drawTaperedStroke(g, 168, cy, 110, cy, 40, cy, 4.2, "#ffffff", 0.98);
+        for (const s of [-1, 1]) {
+          drawPaintedFeather(g, 104, cy + s * 26, 68, 14, s * 0.65, c2, "#ffffff", 0.95);
+          drawPaintedFeather(g, 82, cy + s * 34, 54, 10, s * 0.85, c1, c2, 0.86);
+        }
+        drawPainterlySoftDisc(g, 116, cy, 18, 18, "#ffffff", c2, c1, 0.88);
+      } else if (arch === "dragonFang") {
+        // Đạn to Dragon/Qilin: ĐẦU RỒNG THẦN HÁ HÀM PHUN KHÍ
+        // Hàm trên cong sắc
+        drawTaperedStroke(g, 166, cy - 10, 122, cy - 34, 42, cy - 14, 16, bodyGrad, 0.96);
+        drawTaperedStroke(g, 160, cy - 10, 122, cy - 28, 60, cy - 12, 6.5, "#ffffff", 0.92);
+        // Hàm dưới há rộng
+        drawTaperedStroke(g, 156, cy + 16, 114, cy + 32, 46, cy + 14, 13, bodyGrad, 0.94);
+        // Sừng rồng quét ngược
+        drawTaperedStroke(g, 118, cy - 22, 82, cy - 44, 34, cy - 42, 7.5, c2, 0.92);
+        // Ngọc rồng phát sáng trong miệng rồng
+        drawPainterlySoftDisc(g, 132, cy + 2, 16, 14, "#ffffff", c2, c1, 0.98);
+        // Bờm khí rồng cuộn phía sau
+        drawTaperedStroke(g, 88, cy, 48, cy - 14, 14, cy + 8, 12, c1, 0.82);
+      } else if (arch === "stormBolt") {
+        // Đạn to Thunder/Storm/Quantum: CHÙM SÉT 3 NHÁNH CUỒNG PHONG
+        const branches = [
+          [[168, cy], [130, cy - 22], [92, cy - 6], [54, cy - 34], [18, cy - 18]],
+          [[168, cy], [126, cy + 22], [88, cy + 8], [50, cy + 34], [18, cy + 18]],
+          [[168, cy], [124, cy - 4], [84, cy + 6], [42, cy - 6], [14, cy]]
+        ];
+        for (let b = 0; b < branches.length; b++) {
+          const pts = branches[b];
+          for (let i = 0; i < pts.length - 1; i++) {
+            const [ax, ay] = pts[i], [bx, by] = pts[i + 1];
+            drawTaperedStroke(g, ax, ay, (ax + bx) * 0.5, (ay + by) * 0.5 - 3, bx, by, (10 - i * 1.4), b === 2 ? "#ffffff" : bodyGrad, 0.96);
+            drawTaperedStroke(g, ax, ay, (ax + bx) * 0.5, (ay + by) * 0.5, bx, by, 4.2 - i * 0.5, "#ffffff", 0.96);
+          }
+        }
+        drawPainterlySoftDisc(g, 152, cy, 18, 18, "#ffffff", c2, c1, 0.95);
+      } else if (arch === "reaperCrescent") {
+        // Đạn to BloodMoon/Eclipse/Demon: SONG LIỀM TỬ THẦN XOÁY NHẬT THỰC
+        drawPainterlySoftDisc(g, cx, cy, 28, 28, "#09090b", c1, c2, 0.92);
+        for (const flip of [1, -1]) {
+          g.save();
+          g.translate(cx, cy);
+          g.scale(flip, flip);
+          g.fillStyle = bodyGrad;
+          g.globalAlpha = 0.96;
+          g.beginPath();
+          g.moveTo(8, -46);
+          g.bezierCurveTo(56, -34, 62, 16, 18, 42);
+          g.bezierCurveTo(40, 14, 34, -22, 8, -46);
+          g.closePath();
+          g.fill();
+          g.fillStyle = "#ffffff";
+          g.globalAlpha = 0.86;
+          g.beginPath();
+          g.moveTo(14, -38);
+          g.bezierCurveTo(48, -26, 50, 12, 22, 34);
+          g.bezierCurveTo(38, 12, 34, -18, 14, -38);
+          g.closePath();
+          g.fill();
+          g.restore();
+        }
+      } else if (arch === "katanaSlash") {
+        // Đạn to Samurai/Blade/Shogun: ĐẠI KIẾM KHÍ CHỮ X CHÉM ĐÔI TRỜI
+        drawTaperedStroke(g, 154, 12, 102, cy, 44, 100, 14.5, bodyGrad, 0.96);
+        drawTaperedStroke(g, 150, 16, 102, cy, 50, 96, 5.8, "#ffffff", 0.96);
+        drawTaperedStroke(g, 154, 100, 102, cy, 44, 12, 14.5, bodyGrad, 0.96);
+        drawTaperedStroke(g, 150, 96, 102, cy, 50, 16, 5.8, "#ffffff", 0.96);
+        drawTaperedStroke(g, 168, cy, 104, cy, 16, cy, 8.5, "#ffffff", 0.90);
+      } else if (arch === "voidVortex") {
+        // Đạn to Void/Chronos: XOÁY HỐ ĐEN / ĐẠI ĐỒNG HỒ THỜI GIAN 4 NHÁNH
+        drawPainterlySoftDisc(g, cx, cy, 24, 24, "#09090b", c1, c2, 0.96);
+        for (let i = 0; i < 4; i++) {
+          const a = i * Math.PI * 0.5;
+          const x0 = cx + Math.cos(a) * 16, y0 = cy + Math.sin(a) * 16;
+          const mx = cx + Math.cos(a + 0.6) * 34, my = cy + Math.sin(a + 0.6) * 34;
+          const x1 = cx + Math.cos(a + 1.25) * 48, y1 = cy + Math.sin(a + 1.25) * 48;
+          drawTaperedStroke(g, x0, y0, mx, my, x1, y1, 10.5, i % 2 === 0 ? bodyGrad : c2, 0.94);
+          drawTaperedStroke(g, x0, y0, mx, my, x1, y1, 4.0, "#ffffff", 0.90);
+        }
+        drawPainterlySoftDisc(g, cx, cy, 10, 10, "#09090b", c2, c1, 0.95);
+      } else {
+        // Đạn to pixelPrism: ĐẠI PHÁO ARCADE 3 CHÙM TIA GLITCH
+        drawTaperedStroke(g, 168, cy, 104, cy - 10, 20, cy, 13, bodyGrad, 0.98);
+        drawTaperedStroke(g, 168, cy, 104, cy + 10, 20, cy, 13, bodyGrad, 0.98);
+        drawTaperedStroke(g, 162, cy, 104, cy, 34, cy, 5.5, "#ffffff", 0.98);
+        for (const s of [-1, 1]) {
+          drawTaperedStroke(g, 146, cy + s * 28, 96, cy + s * 30, 32, cy + s * 18, 9.5, c2, 0.92);
+          drawTaperedStroke(g, 140, cy + s * 28, 96, cy + s * 28, 46, cy + s * 18, 3.8, "#ffffff", 0.92);
+        }
+      }
+    }
+
+    function getPainterlyBulletSprite(rawStyle, isHeavy, c1, c2) {
+      const arch = resolveProjectileArchetype(rawStyle);
+      if (!arch) return null;
+      const col1 = c1 || "#ffd700";
+      const col2 = c2 || "#ffffff";
+      const key = `${arch}|${isHeavy ? "H" : "L"}|${col1}|${col2}`;
+      if (PAINTERLY_BULLET_CACHE[key]) return PAINTERLY_BULLET_CACHE[key];
+
+      const w = isHeavy ? 184 : 128;
+      const h = isHeavy ? 112 : 72;
+      const off = createPainterlyOffscreen(w, h);
+      if (!off) return null;
+
+      if (isHeavy) drawPainterlyHeavyBullet(off.ctx, arch, col1, col2);
+      else drawPainterlyLightBullet(off.ctx, arch, col1, col2);
+
+      const spins = arch === "leafShuriken" || (isHeavy && (arch === "reaperCrescent" || arch === "voidVortex" || arch === "frostLance"));
+      const entry = { canvas: off.canvas, w, h, arch, isHeavy: Boolean(isHeavy), spins };
+      PAINTERLY_BULLET_CACHE[key] = entry;
+      return entry;
     }
 
     function drawPipeSprite9Slice(img, px, pw, gapY, bottomY, gY, mapId) {

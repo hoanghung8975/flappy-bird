@@ -268,6 +268,7 @@ function createSymbioteSandbox(opts = {}) {
       skins,
       PAINTERLY_VFX_THEMES,
       resolvePainterlyThemeKey,
+      resolveProjectileArchetype,
       drawBirdAt,
       drawBird,
       drawSkinBackMotif,
@@ -798,5 +799,69 @@ test("test_all_supreme_plus_skins_use_painterly_flipbook_flap_vfx", () => {
         assert.equal(metrics.shadowBlurSets.length, 0, `${id} painterly flap must not set shadowBlur`);
       }
     }
+  }
+});
+
+test("test_all_44_skins_have_distinct_painterly_light_and_heavy_bullets", () => {
+  const { api, metrics, resetMetrics, snapshotCtx } = createSymbioteSandbox();
+  api.loadMockSprites();
+
+  const allIds = Object.keys(api.skins);
+  assert.equal(allIds.length, 44, "Expected all 44 skins");
+
+  const multiFormMap = {
+    immortalPhoenix: ["solar", "azure"],
+    symbioteWeaver: ["spider", "venom"],
+    bladeSovereign: ["divine", "abyssal"],
+    pixelOverlord: ["8bit", "16bit", "neon", "glitch"],
+    cyberPrime: ["prime", "nemesis"],
+    kitsuneSpirit: ["celestial", "crimson"],
+    celestialFallen: ["angel", "demon"],
+    twinDragon: ["jade", "obsidian"],
+    shinobiShogun: ["shinobi", "oni"],
+    anubisHorus: ["horus", "anubis"]
+  };
+
+  const seenArchetypes = new Set();
+  for (const id of allIds) {
+    const forms = multiFormMap[id] || [null];
+    for (const form of forms) {
+      for (const isHeavy of [false, true]) {
+        api.setState({ state: "playing", selectedMode: "bossRaid", equippedSkin: id });
+        if (form) {
+          if (id === "immortalPhoenix") api.setState({ phoenixForm: form });
+          else api.skinForms[id] = form;
+        }
+        api.clearLists();
+        api.spawnPlayerAttack(isHeavy);
+        const projs = api.getState().playerProjectiles;
+        assert.ok(projs.length >= 1, `${id} (${form || "base"}) heavy=${isHeavy} must spawn projectile`);
+        const mainProj = projs.find((p) => !p.isCompanion) || projs[0];
+        const arch = api.resolveProjectileArchetype(mainProj.style);
+        if (id === "symbioteWeaver") {
+          assert.equal(arch, null, "symbioteWeaver must keep using its 4 dedicated PNG weapon sprites");
+        } else {
+          assert.ok(typeof arch === "string" && arch.length > 0, `${id} (${form || "base"}) must map to a painterly weapon archetype`);
+          seenArchetypes.add(arch);
+        }
+
+        const before = snapshotCtx();
+        resetMetrics();
+        assert.doesNotThrow(() => api.drawPlayerProjectiles());
+        assert.equal(metrics.saveCount, metrics.restoreCount, `${id} projectile save/restore mismatch`);
+        assert.deepEqual(snapshotCtx(), before, `${id} projectile must not leak canvas state`);
+        assert.equal(metrics.shadowBlurSets.length, 0, `${id} projectile must not set shadowBlur`);
+      }
+    }
+  }
+
+  const expectedArchetypes = [
+    "featherPlume", "aquaTrident", "leafShuriken", "flameMeteor",
+    "frostLance", "spiritWisp", "plasmaCannon", "cosmicComet",
+    "prismOrb", "royalSpear", "dragonFang", "stormBolt",
+    "reaperCrescent", "katanaSlash", "voidVortex", "pixelPrism"
+  ];
+  for (const arch of expectedArchetypes) {
+    assert.ok(seenArchetypes.has(arch), `Expected painterly bullet archetype '${arch}' to be exercised by at least one skin`);
   }
 });

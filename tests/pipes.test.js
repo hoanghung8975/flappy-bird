@@ -339,3 +339,53 @@ test("test_pipe_batch1_cached_fallback_short_and_sucked", () => {
     }
   }
 });
+
+test("test_pipe_batch2_all_9_maps_cached_fallback_and_grain_safety", () => {
+  const gameJs = fs.readFileSync(path.join(ROOT_DIR, "game.js"), "utf8");
+  const shaftStart = gameJs.indexOf("function paintPipeShaftTile(");
+  const shaftEnd = gameJs.indexOf("function paintPipeCapArt(", shaftStart);
+  const shaftBody = gameJs.slice(shaftStart, shaftEnd);
+  for (const mapId of ["spaceStation", "cyberCity", "mysticForest", "clockworkRealm", "metroStreet"]) {
+    assert.ok(shaftBody.includes(`"${mapId}"`), `paintPipeShaftTile must implement ${mapId}`);
+  }
+  assert.ok(gameJs.includes("function drawMetroSignalBox("), "Must extract shared drawMetroSignalBox helper");
+
+  for (const allowOffscreenCanvas of [false, true]) {
+    const env = createPipesSandbox({ allowOffscreenCanvas });
+    const t = env.api;
+    const gY = t.getGroundY();
+
+    for (const mapId of t.mapOrder) {
+      env.resetMetrics();
+      t.setup("classic", mapId);
+      if (allowOffscreenCanvas) {
+        const entry = t.getPipeArtCache(mapId);
+        assert.ok(entry && entry.shaft && entry.capTop && entry.capBot, `Cache missing for ${mapId}`);
+        assert.equal(entry.shaft.width, 88);
+        assert.equal(entry.shaft.height, 128);
+        assert.equal(entry.capTop.width, 96);
+        assert.equal(entry.capTop.height, 40);
+      }
+
+      env.setActiveLabel(`batch2:${mapId}:cached=${allowOffscreenCanvas}:std`);
+      t.drawPipe(t.getSamplePipe());
+      env.setActiveLabel(`batch2:${mapId}:cached=${allowOffscreenCanvas}:top18`);
+      t.drawPipe(t.getSamplePipe({ gapY: 18, gap: 160 }));
+      env.setActiveLabel(`batch2:${mapId}:cached=${allowOffscreenCanvas}:bot14`);
+      t.drawPipe(t.getSamplePipe({ gapY: Math.max(0, gY - 160 - 14), gap: 160 }));
+
+      if (mapId === "metroStreet") {
+        env.setActiveLabel(`batch2:metroStreet:cached=${allowOffscreenCanvas}:sign90`);
+        t.drawPipe(t.getSamplePipe({ gapY: 90, gap: 160 }));
+        env.setActiveLabel(`batch2:metroStreet:cached=${allowOffscreenCanvas}:sign50`);
+        t.drawPipe(t.getSamplePipe({ gapY: 50, gap: 160 }));
+      }
+
+      assert.deepEqual(env.metrics.badDrawImageArgs, [], `${mapId} bad drawImage args`);
+      assert.deepEqual(env.metrics.shadowBlurSets, [], `${mapId} must not set shadowBlur`);
+      assert.equal(env.metrics.saveCount, env.metrics.restoreCount, `${mapId} save/restore mismatch`);
+      assert.equal(env.metrics.fillStyleUndefinedSets, 0, `${mapId} undefined fillStyle`);
+      assert.deepEqual(env.metrics.badStrokes, [], `${mapId} accidental rect stroke after applySurfaceGrain`);
+    }
+  }
+});

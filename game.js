@@ -2422,14 +2422,14 @@
         const styleIdx = symbioteFlapCycle % 3;
         symbioteFlapCycle++;
 
-        // 1. Flipbook 5 frame nét cọ vuốt nhọn cross-fade 60fps (~450ms, scale gọn ôm sát cánh)
+        // 1. Flipbook 5 frame nét cọ vuốt nhọn cross-fade 60fps (~450ms, kích thước đầy đặn rõ nét)
         particles.push({
-          x: bird.x - 8, y: bird.y + 3,
+          x: bird.x - 10, y: bird.y + 4,
           vx: -1.15, vy: 0.18, drag: 0.96,
-          rot: (Math.random() - 0.5) * 0.20,
+          rot: (Math.random() - 0.5) * 0.22,
           flipY: (symbioteFlapCycle % 2 === 0) ? 1 : -1,
           life: 27, maxLife: 27, form,
-          kind: "symbioteFlapFlipbook", size: 0.56 + Math.random() * 0.08
+          kind: "symbioteFlapFlipbook", size: 0.72 + Math.random() * 0.14
         });
 
         // 2. Lớp hạt phụ họa kiểu Hollow Knight / PvZ (luân phiên 3 sắc thái mềm, 0 vòng tròn/khối nhựa)
@@ -2437,53 +2437,53 @@
           for (let i = 0; i < 2; i++) {
             const dir = i === 0 ? -1 : 1;
             particles.push({
-              x: bird.x - 15, y: bird.y + dir * 8,
+              x: bird.x - 18, y: bird.y + dir * 10,
               vx: -2.4 - Math.random() * 0.8, vy: dir * (0.35 + Math.random() * 0.25),
               drag: 0.93, rot: dir * 0.16, rotSpeed: dir * 0.011,
               life: 27, maxLife: 27, form,
-              kind: "symbioteFeatherWisp", size: 0.44 + Math.random() * 0.10
+              kind: "symbioteFeatherWisp", size: 0.54 + Math.random() * 0.16
             });
           }
           for (let i = 0; i < 2; i++) {
             particles.push({
-              x: bird.x - 14 - Math.random() * 8, y: bird.y + (Math.random() - 0.5) * 18,
+              x: bird.x - 16 - Math.random() * 10, y: bird.y + (Math.random() - 0.5) * 24,
               vx: -1.2 - Math.random() * 0.8, vy: -0.25 - Math.random() * 0.35,
               drag: 0.965, phase: Math.random() * Math.PI * 2,
               life: 34, maxLife: 34, form,
-              kind: "symbioteDreamMote", size: 0.25 + Math.random() * 0.16
+              kind: "symbioteDreamMote", size: 0.32 + Math.random() * 0.22
             });
           }
         } else if (styleIdx === 1) {
           for (let i = 0; i < 2; i++) {
             const dir = i === 0 ? -1 : 1;
             particles.push({
-              x: bird.x - 15 - i * 6, y: bird.y + dir * 7,
+              x: bird.x - 18 - i * 8, y: bird.y + dir * 9,
               vx: -1.5 - Math.random() * 0.7, vy: dir * 0.25 - 0.15,
               drag: 0.93, rot: Math.random() * Math.PI * 2, rotSpeed: dir * 0.018,
               life: 30, maxLife: 30, form,
-              kind: "symbioteSoftPuff", size: 0.34 + Math.random() * 0.10
+              kind: "symbioteSoftPuff", size: 0.42 + Math.random() * 0.16
             });
           }
           particles.push({
-            x: bird.x - 16, y: bird.y + 2,
+            x: bird.x - 20, y: bird.y + 2,
             vx: -2.6, vy: 0.12, drag: 0.93, rot: 0.05, rotSpeed: -0.008,
             life: 26, maxLife: 26, form,
-            kind: "symbioteFeatherWisp", size: 0.48
+            kind: "symbioteFeatherWisp", size: 0.60
           });
         } else {
           particles.push({
-            x: bird.x - 15, y: bird.y + 3,
+            x: bird.x - 18, y: bird.y + 4,
             vx: -1.4, vy: -0.12, drag: 0.93, rot: Math.random() * Math.PI * 2, rotSpeed: 0.015,
             life: 28, maxLife: 28, form,
-            kind: "symbioteSoftPuff", size: 0.40
+            kind: "symbioteSoftPuff", size: 0.50
           });
           for (let i = 0; i < 4; i++) {
             particles.push({
-              x: bird.x - 12 - Math.random() * 12, y: bird.y + (Math.random() - 0.5) * 22,
+              x: bird.x - 14 - Math.random() * 14, y: bird.y + (Math.random() - 0.5) * 28,
               vx: -1.1 - Math.random() * 1.0, vy: (Math.random() - 0.5) * 0.85 - 0.2,
               drag: 0.96, phase: Math.random() * Math.PI * 2,
               life: 32 + Math.floor(Math.random() * 10), maxLife: 40, form,
-              kind: "symbioteDreamMote", size: 0.22 + Math.random() * 0.18
+              kind: "symbioteDreamMote", size: 0.28 + Math.random() * 0.24
             });
           }
         }
@@ -17266,14 +17266,14 @@
       const styleIdx = painterlyFlapCycle % 3;
       painterlyFlapCycle++;
 
-      // 1. Flipbook 5 frame cross-fade mượt 60fps (~450ms, scale gọn ôm sát cánh chim)
+      // 1. Flipbook 5 frame cross-fade mượt 60fps (~450ms, kích thước đầy đặn rõ nét)
       particles.push({
-        x: bx - 8, y: by + 3,
+        x: bx - 10, y: by + 4,
         vx: -1.15, vy: 0.18, drag: 0.96,
-        rot: (Math.random() - 0.5) * 0.20,
+        rot: (Math.random() - 0.5) * 0.22,
         flipY: (painterlyFlapCycle % 2 === 0) ? 1 : -1,
         life: 27, maxLife: 27, themeKey,
-        kind: "painterlyFlipbook", size: (0.56 + Math.random() * 0.08) * scaleMult
+        kind: "painterlyFlipbook", size: (0.72 + Math.random() * 0.14) * scaleMult
       });
 
       // 2. Lớp hạt phụ họa kiểu họa sĩ luân phiên 3 sắc thái mềm (0 vòng tròn/khối nhựa)
@@ -17281,62 +17281,62 @@
         for (let i = 0; i < 2; i++) {
           const dir = i === 0 ? -1 : 1;
           particles.push({
-            x: bx - 15, y: by + dir * 8,
+            x: bx - 18, y: by + dir * 10,
             vx: -2.4 - Math.random() * 0.8, vy: dir * (0.35 + Math.random() * 0.25),
             drag: 0.93, rot: dir * 0.16, rotSpeed: dir * 0.011,
             life: 27, maxLife: 27, themeKey,
-            kind: "painterlyFeatherWisp", size: (0.44 + Math.random() * 0.10) * scaleMult
+            kind: "painterlyFeatherWisp", size: (0.54 + Math.random() * 0.16) * scaleMult
           });
         }
         for (let i = 0; i < 4 + extraMotes; i++) {
           particles.push({
-            x: bx - 14 - Math.random() * 10, y: by + (Math.random() - 0.5) * 20,
+            x: bx - 16 - Math.random() * 10, y: by + (Math.random() - 0.5) * 24,
             vx: -1.2 - Math.random() * 0.9, vy: -0.25 + (Math.random() - 0.5) * 0.7,
             drag: 0.965, phase: Math.random() * Math.PI * 2,
             life: 32 + Math.floor(Math.random() * 6), maxLife: 38, themeKey,
-            kind: "painterlyDreamMote", size: (0.24 + Math.random() * 0.16) * scaleMult
+            kind: "painterlyDreamMote", size: (0.32 + Math.random() * 0.22) * scaleMult
           });
         }
       } else if (styleIdx === 1) {
         for (let i = 0; i < 2; i++) {
           const dir = i === 0 ? -1 : 1;
           particles.push({
-            x: bx - 15 - i * 6, y: by + dir * 7,
+            x: bx - 18 - i * 8, y: by + dir * 9,
             vx: -1.5 - Math.random() * 0.7, vy: dir * 0.25 - 0.15,
             drag: 0.93, rot: Math.random() * Math.PI * 2, rotSpeed: dir * 0.018,
             life: 30, maxLife: 30, themeKey,
-            kind: "painterlySoftPuff", size: (0.34 + Math.random() * 0.10) * scaleMult
+            kind: "painterlySoftPuff", size: (0.42 + Math.random() * 0.16) * scaleMult
           });
         }
         particles.push({
-          x: bx - 16, y: by + 2,
+          x: bx - 20, y: by + 2,
           vx: -2.6, vy: 0.12, drag: 0.93, rot: 0.05, rotSpeed: -0.008,
           life: 26, maxLife: 26, themeKey,
-          kind: "painterlyFeatherWisp", size: 0.48 * scaleMult
+          kind: "painterlyFeatherWisp", size: 0.60 * scaleMult
         });
         for (let i = 0; i < 3 + extraMotes; i++) {
           particles.push({
-            x: bx - 14 - Math.random() * 10, y: by + (Math.random() - 0.5) * 20,
+            x: bx - 16 - Math.random() * 10, y: by + (Math.random() - 0.5) * 24,
             vx: -1.2 - Math.random() * 0.9, vy: (Math.random() - 0.5) * 0.7 - 0.15,
             drag: 0.96, phase: Math.random() * Math.PI * 2,
             life: 32, maxLife: 32, themeKey,
-            kind: "painterlyDreamMote", size: (0.22 + Math.random() * 0.16) * scaleMult
+            kind: "painterlyDreamMote", size: (0.28 + Math.random() * 0.22) * scaleMult
           });
         }
       } else {
         particles.push({
-          x: bx - 15, y: by + 3,
+          x: bx - 18, y: by + 4,
           vx: -1.4, vy: -0.12, drag: 0.93, rot: Math.random() * Math.PI * 2, rotSpeed: 0.015,
           life: 28, maxLife: 28, themeKey,
-          kind: "painterlySoftPuff", size: 0.40 * scaleMult
+          kind: "painterlySoftPuff", size: 0.50 * scaleMult
         });
         for (let i = 0; i < 5 + extraMotes; i++) {
           particles.push({
-            x: bx - 12 - Math.random() * 12, y: by + (Math.random() - 0.5) * 22,
+            x: bx - 14 - Math.random() * 14, y: by + (Math.random() - 0.5) * 28,
             vx: -1.1 - Math.random() * 1.0, vy: (Math.random() - 0.5) * 0.85 - 0.2,
             drag: 0.96, phase: Math.random() * Math.PI * 2,
             life: 32 + Math.floor(Math.random() * 10), maxLife: 40, themeKey,
-            kind: "painterlyDreamMote", size: (0.22 + Math.random() * 0.18) * scaleMult
+            kind: "painterlyDreamMote", size: (0.28 + Math.random() * 0.24) * scaleMult
           });
         }
       }
@@ -25913,7 +25913,7 @@
           const fadeIn = Math.min(1, t / 0.12);
           const fadeOut = alpha < 0.35 ? (alpha / 0.35) : 1;
           const baseAlpha = fadeIn * fadeOut * 0.94;
-          const sc = (particle.size || 0.6) * (0.86 + easeOut * 0.24);
+          const sc = (particle.size || 0.72) * (0.88 + easeOut * 0.34);
           ctx.translate(particle.x, particle.y);
           ctx.rotate(particle.rot || 0);
           ctx.scale(sc, sc * (particle.flipY || 1));
@@ -26013,7 +26013,7 @@
           const fadeIn = Math.min(1, t / 0.12);
           const fadeOut = alpha < 0.35 ? (alpha / 0.35) : 1;
           const baseAlpha = fadeIn * fadeOut * 0.94;
-          const sc = (particle.size || 0.6) * (0.86 + easeOut * 0.24);
+          const sc = (particle.size || 0.72) * (0.88 + easeOut * 0.34);
           ctx.translate(particle.x, particle.y);
           ctx.rotate(particle.rot || 0);
           ctx.scale(sc, sc * (particle.flipY || 1));

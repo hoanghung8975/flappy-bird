@@ -9,8 +9,8 @@ const ROOT_DIR = path.join(__dirname, "..");
 const SPRITE_DIR = path.join(ROOT_DIR, "assets", "sprites", "symbiote");
 
 const EXPECTED_SPRITES = [
-  { key: "spiderSheet", file: "spider_sheet.png", width: 576, height: 192 },
-  { key: "venomSheet", file: "venom_sheet.png", width: 576, height: 192 },
+  { key: "spiderSheet", file: "spider_sheet.png", width: 576, height: 192, frames: 3 },
+  { key: "venomSheet", file: "venom_sheet.png", width: 576, height: 192, frames: 3 },
   { key: "spiderBullet", file: "spider_bullet.png", width: 128, height: 96 },
   { key: "spiderHeavy", file: "spider_heavy.png", width: 160, height: 160 },
   { key: "venomBullet", file: "venom_bullet.png", width: 160, height: 96 },
@@ -47,6 +47,7 @@ function decodePngRgba(filePath) {
   let height = 0;
   let bitDepth = 0;
   let colorType = 0;
+  let interlaceMethod = -1;
   const idatChunks = [];
 
   while (offset < buf.length) {
@@ -58,6 +59,7 @@ function decodePngRgba(filePath) {
       height = data.readUInt32BE(4);
       bitDepth = data[8];
       colorType = data[9];
+      interlaceMethod = data[12];
     } else if (type === "IDAT") {
       idatChunks.push(data);
     } else if (type === "IEND") {
@@ -68,6 +70,7 @@ function decodePngRgba(filePath) {
 
   assert.equal(bitDepth, 8, `${path.basename(filePath)} must be 8-bit PNG`);
   assert.equal(colorType, 6, `${path.basename(filePath)} must be RGBA (colorType=6)`);
+  assert.equal(interlaceMethod, 0, `${path.basename(filePath)} must be non-interlaced PNG`);
 
   const raw = zlib.inflateSync(Buffer.concat(idatChunks));
   const bpp = 4;
@@ -97,8 +100,10 @@ function decodePngRgba(filePath) {
   return { width, height, byteLength: buf.length, pixels };
 }
 
-function createSymbioteSandbox() {
+function createSymbioteSandbox(opts = {}) {
   const noop = () => {};
+  const imageInstances = [];
+  const stateStack = [];
   const metrics = {
     saveCount: 0,
     restoreCount: 0,
@@ -129,6 +134,7 @@ function createSymbioteSandbox() {
     strokeStyle: "#000",
     lineWidth: 1,
     globalAlpha: 1,
+    globalCompositeOperation: "source-over",
     font: "12px Arial",
     textAlign: "left",
     textBaseline: "alphabetic",
@@ -141,25 +147,50 @@ function createSymbioteSandbox() {
     createPattern: () => ({})
   };
 
+  const snapshotCtx = () => ({
+    globalAlpha: ctxTarget.globalAlpha,
+    globalCompositeOperation: ctxTarget.globalCompositeOperation,
+    lineCap: ctxTarget.lineCap,
+    lineJoin: ctxTarget.lineJoin
+  });
+
   const ctx = new Proxy(ctxTarget, {
     get(target, prop) {
       if (prop in target) return target[prop];
       if (typeof prop === "string") {
         return (...args) => {
-          if (prop === "save") metrics.saveCount++;
-          else if (prop === "restore") metrics.restoreCount++;
-          else if (["moveTo", "lineTo", "arc", "ellipse", "quadraticCurveTo", "bezierCurveTo"].includes(prop)) {
+          if (prop === "save") {
+            metrics.saveCount++;
+            stateStack.push(snapshotCtx());
+          } else if (prop === "restore") {
+            metrics.restoreCount++;
+            const prev = stateStack.pop();
+            if (prev) Object.assign(ctxTarget, prev);
+          } else if (["moveTo", "lineTo", "arc", "ellipse", "quadraticCurveTo", "bezierCurveTo"].includes(prop)) {
             metrics.pathOps++;
             if (prop === "quadraticCurveTo" || prop === "bezierCurveTo") metrics.bezierOrQuadOps++;
           } else if (prop === "fillRect") metrics.fillRectOps++;
           else if (prop === "strokeRect") metrics.strokeRectOps++;
           else if (prop === "fillText") metrics.fillTextCalls++;
           else if (prop === "drawImage") {
+            const img = args[0];
             const numericArgs = args.slice(1);
             for (const v of numericArgs) {
               assert.ok(typeof v === "number" && Number.isFinite(v), `drawImage arg must be finite number, got ${v}`);
             }
-            metrics.drawImageCalls.push({ img: args[0], args: numericArgs });
+            if (numericArgs.length === 8) {
+              const [sx, sy, sw, sh, , , dw, dh] = numericArgs;
+              assert.ok(sx >= 0 && sy >= 0, `drawImage source origin must be >= 0 (got ${sx},${sy})`);
+              assert.ok(sw > 0 && sh > 0 && dw > 0 && dh > 0, "drawImage dimensions must be positive");
+              if (img && img.naturalWidth > 0 && img.naturalHeight > 0) {
+                assert.ok(sx + sw <= img.naturalWidth, `drawImage sx+sw (${sx + sw}) exceeds naturalWidth (${img.naturalWidth})`);
+                assert.ok(sy + sh <= img.naturalHeight, `drawImage sy+sh (${sy + sh}) exceeds naturalHeight (${img.naturalHeight})`);
+              }
+            } else if (numericArgs.length === 4) {
+              const [, , dw, dh] = numericArgs;
+              assert.ok(dw > 0 && dh > 0, "drawImage dest dimensions must be positive");
+            }
+            metrics.drawImageCalls.push({ img, args: numericArgs });
           }
         };
       }
@@ -202,6 +233,16 @@ function createSymbioteSandbox() {
       documentElement: { style: {} }
     }
   };
+  if (opts.mockImage) {
+    sandbox.Image = function MockImage() {
+      this.complete = false;
+      this.naturalWidth = 0;
+      this.naturalHeight = 0;
+      this.decoding = "";
+      this.src = "";
+      imageInstances.push(this);
+    };
+  }
   sandbox.window = sandbox;
   sandbox.self = sandbox;
   vm.createContext(sandbox);
@@ -233,6 +274,7 @@ function createSymbioteSandbox() {
         afterimages.length = 0;
       },
       pushParticle: (p) => particles.push(p),
+      pushProjectile: (p) => playerProjectiles.push(p),
       pushAfterimage: (ai) => afterimages.push(ai),
       getState: () => ({ particles, playerProjectiles, afterimages, boss }),
       setState: (opts = {}) => {
@@ -264,32 +306,65 @@ function createSymbioteSandbox() {
   vm.runInContext(coreCode, sandbox, { filename: "roguelike-core.js" });
   vm.runInContext(gameCode, sandbox, { filename: "game.js" });
 
-  return { api: sandbox.window.__symTest, metrics, resetMetrics };
+  return { api: sandbox.window.__symTest, metrics, resetMetrics, snapshotCtx, imageInstances };
 }
 
-test("test_symbiote_png_assets_integrity_transparency_and_sizes", () => {
+test("test_symbiote_png_assets_integrity_margins_and_directory_parity", () => {
+  const { api } = createSymbioteSandbox();
+  const diskFiles = fs.readdirSync(SPRITE_DIR).filter((f) => f.endsWith(".png")).sort();
+  const expectedFiles = EXPECTED_SPRITES.map((s) => s.file).sort();
+  assert.deepEqual(diskFiles, expectedFiles, "assets/sprites/symbiote must match EXPECTED_SPRITES with no orphan PNGs");
+
+  const urlFiles = Object.values(api.SYMBIOTE_SPRITE_URLS).map((u) => path.basename(u)).sort();
+  assert.deepEqual(urlFiles, expectedFiles, "SYMBIOTE_SPRITE_URLS must match EXPECTED_SPRITES exactly");
+
   for (const spec of EXPECTED_SPRITES) {
     const filePath = path.join(SPRITE_DIR, spec.file);
-    assert.ok(fs.existsSync(filePath), `Missing sprite PNG: ${spec.file}`);
     const info = decodePngRgba(filePath);
     assert.equal(info.width, spec.width, `${spec.file} width mismatch`);
     assert.equal(info.height, spec.height, `${spec.file} height mismatch`);
     assert.ok(info.byteLength > 2048 && info.byteLength < 350 * 1024, `${spec.file} size (${info.byteLength}B) out of 2KB..350KB range`);
 
     const px = info.pixels;
-    const cornerAlpha = (x, y) => px[(y * info.width + x) * 4 + 3];
-    assert.equal(cornerAlpha(0, 0), 0, `${spec.file} top-left corner must be transparent`);
-    assert.equal(cornerAlpha(info.width - 1, 0), 0, `${spec.file} top-right corner must be transparent`);
-    assert.equal(cornerAlpha(0, info.height - 1), 0, `${spec.file} bottom-left corner must be transparent`);
-    assert.equal(cornerAlpha(info.width - 1, info.height - 1), 0, `${spec.file} bottom-right corner must be transparent`);
+    const alphaAt = (x, y) => px[(y * info.width + x) * 4 + 3];
+
+    // Entire 1px outer border must be transparent (no edge clipping / zero-margin touches)
+    for (let x = 0; x < info.width; x++) {
+      assert.equal(alphaAt(x, 0), 0, `${spec.file} top edge opaque at x=${x}`);
+      assert.equal(alphaAt(x, info.height - 1), 0, `${spec.file} bottom edge opaque at x=${x}`);
+    }
+    for (let y = 0; y < info.height; y++) {
+      assert.equal(alphaAt(0, y), 0, `${spec.file} left edge opaque at y=${y}`);
+      assert.equal(alphaAt(info.width - 1, y), 0, `${spec.file} right edge opaque at y=${y}`);
+    }
+
+    // Per-cell coverage for 3-frame sprite sheets, plus zero chroma-green leak
+    if (spec.frames) {
+      const fw = Math.floor(info.width / spec.frames);
+      for (let f = 0; f < spec.frames; f++) {
+        let cellOpaque = 0;
+        for (let y = 0; y < info.height; y++) {
+          for (let x = f * fw; x < (f + 1) * fw; x++) {
+            const idx = (y * info.width + x) * 4;
+            if (px[idx + 3] > 20) cellOpaque++;
+          }
+        }
+        const cov = cellOpaque / (fw * info.height);
+        assert.ok(cov > 0.05, `${spec.file} frame ${f} opaque coverage (${(cov * 100).toFixed(1)}%) must exceed 5%`);
+      }
+    }
 
     let opaquePixels = 0;
-    const totalPixels = info.width * info.height;
-    for (let i = 3; i < px.length; i += 4) {
-      if (px[i] > 20) opaquePixels++;
+    let greenLeaks = 0;
+    for (let i = 0; i < px.length; i += 4) {
+      const r = px[i], g = px[i + 1], b = px[i + 2], a = px[i + 3];
+      if (a > 20) {
+        opaquePixels++;
+        if (g >= 150 && g - Math.max(r, b) >= 60) greenLeaks++;
+      }
     }
-    const coverage = opaquePixels / totalPixels;
-    assert.ok(coverage > 0.02, `${spec.file} visible opaque coverage (${(coverage * 100).toFixed(1)}%) must exceed 2%`);
+    assert.ok(opaquePixels / (info.width * info.height) > 0.02, `${spec.file} opaque coverage must exceed 2%`);
+    assert.equal(greenLeaks, 0, `${spec.file} must have zero chroma-green leak pixels (found ${greenLeaks})`);
   }
 });
 
@@ -303,21 +378,51 @@ test("test_symbiote_sw_precaches_all_12_sprites_v8", () => {
   }
 });
 
-test("test_symbiote_sprite_loader_and_bird_sheets_loaded_and_fallback", () => {
-  const { api, metrics, resetMetrics } = createSymbioteSandbox();
+test("test_symbiote_lazy_image_loader_and_invalid_dimensions_fallback", () => {
+  const { api, metrics, resetMetrics, imageInstances } = createSymbioteSandbox({ mockImage: true });
   assert.equal(Object.keys(api.SYMBIOTE_SPRITE_URLS).length, 12);
-  assert.equal(api.getReadySymbioteSprite("missingKey"), null);
   assert.equal(api.getSymbioteSprite("missingKey"), null);
+  assert.equal(api.getReadySymbioteSprite("missingKey"), null);
+
+  // Lazy Image creation + cache reuse
+  const img1 = api.getSymbioteSprite("spiderSheet");
+  const img2 = api.getSymbioteSprite("spiderSheet");
+  assert.equal(img1, img2, "getSymbioteSprite must cache and reuse Image instance");
+  assert.equal(imageInstances.length, 1);
+  assert.equal(img1.decoding, "async");
+  assert.equal(img1.src, api.SYMBIOTE_SPRITE_URLS.spiderSheet);
+  assert.equal(api.getReadySymbioteSprite("spiderSheet"), null, "incomplete Image must not be ready");
+
+  // complete=true with naturalWidth=0 must fall back cleanly
+  img1.complete = true;
+  img1.naturalWidth = 0;
+  img1.naturalHeight = 192;
+  assert.equal(api.getReadySymbioteSprite("spiderSheet"), null);
+
+  // naturalWidth=2 (< 3) must fall back to procedural curves instead of slicing out of bounds
+  img1.naturalWidth = 2;
+  api.setState({ state: "playing", selectedMode: "classic", equippedSkin: "symbioteWeaver", form: "spider", worldTime: 18, flapPulse: 0.4 });
+  resetMetrics();
+  api.drawBirdAt(150, 260, 1.0, 0, "symbioteWeaver");
+  assert.equal(metrics.drawImageCalls.filter((c) => c.img === img1).length, 0, "naturalWidth < 3 must not drawImage slice");
+  assert.ok(metrics.bezierOrQuadOps >= 10, "naturalWidth < 3 must fall back to procedural curves");
+  assert.equal(metrics.saveCount, metrics.restoreCount);
+});
+
+test("test_symbiote_bird_sheets_loaded_and_fallback_with_state_isolation", () => {
+  const { api, metrics, resetMetrics, snapshotCtx } = createSymbioteSandbox();
 
   // Unloaded fallback path preserves procedural curves and zero fillRect
   api.clearMockSprites();
   for (const form of ["spider", "venom"]) {
     api.setState({ state: "playing", selectedMode: "classic", equippedSkin: "symbioteWeaver", form, worldTime: 24, flapPulse: 0.4 });
+    const before = snapshotCtx();
     resetMetrics();
     api.drawBirdAt(150, 260, 1.0, 0, "symbioteWeaver");
     assert.ok(metrics.bezierOrQuadOps >= 10, `Unloaded fallback for '${form}' must draw sculpted curves`);
     assert.equal(metrics.fillRectOps, 0);
     assert.equal(metrics.saveCount, metrics.restoreCount);
+    assert.deepEqual(snapshotCtx(), before, `drawBirdAt('${form}') fallback must not leak canvas state`);
     assert.equal(metrics.shadowBlurSets.length, 0);
   }
 
@@ -327,6 +432,7 @@ test("test_symbiote_sprite_loader_and_bird_sheets_loaded_and_fallback", () => {
     const seenFrames = new Set();
     for (const [wt, fp] of [[0, 0.0], [10, 0.0], [14, 0.25], [16, 0.65]]) {
       api.setState({ state: "playing", selectedMode: "classic", equippedSkin: "symbioteWeaver", form, worldTime: wt, flapPulse: fp });
+      const before = snapshotCtx();
       resetMetrics();
       api.drawBirdAt(150, 260, 1.0, 0, "symbioteWeaver");
       const sheetKey = form === "venom" ? "venomSheet" : "spiderSheet";
@@ -340,6 +446,7 @@ test("test_symbiote_sprite_loader_and_bird_sheets_loaded_and_fallback", () => {
       seenFrames.add(sx);
       assert.equal(metrics.fillRectOps, 0);
       assert.equal(metrics.saveCount, metrics.restoreCount);
+      assert.deepEqual(snapshotCtx(), before, `drawBirdAt('${form}') sprite must not leak canvas state`);
       assert.equal(metrics.shadowBlurSets.length, 0);
     }
     assert.ok(seenFrames.size >= 2, `Loaded '${form}' sheet must animate across multiple frames (saw ${[...seenFrames]})`);
@@ -347,7 +454,7 @@ test("test_symbiote_sprite_loader_and_bird_sheets_loaded_and_fallback", () => {
 });
 
 test("test_symbiote_back_motif_lod_and_showcase_card", () => {
-  const { api, metrics, resetMetrics } = createSymbioteSandbox();
+  const { api, metrics, resetMetrics, snapshotCtx } = createSymbioteSandbox();
 
   for (const loaded of [false, true]) {
     if (loaded) api.loadMockSprites();
@@ -363,6 +470,7 @@ test("test_symbiote_back_motif_lod_and_showcase_card", () => {
       assert.equal(metrics.drawImageCalls.length, 0, "Back motif sprite must cull at bScale=0.68");
 
       // Normal scale render
+      const before = snapshotCtx();
       resetMetrics();
       api.drawSkinBackMotif("symbioteWeaver", 1.0);
       if (loaded) {
@@ -373,11 +481,18 @@ test("test_symbiote_back_motif_lod_and_showcase_card", () => {
       }
       assert.equal(metrics.fillRectOps, 0);
       assert.equal(metrics.saveCount, metrics.restoreCount);
+      assert.deepEqual(snapshotCtx(), before, "drawSkinBackMotif must not leak canvas state");
       assert.equal(metrics.shadowBlurSets.length, 0);
 
-      // Showcase card
+      // Showcase card emits both aura and sheet sprites when loaded
       resetMetrics();
       assert.doesNotThrow(() => api.drawShowcaseCard("symbioteWeaver", false));
+      if (loaded) {
+        const expectedAura = form === "venom" ? "venomAura" : "spiderAura";
+        const expectedSheet = form === "venom" ? "venomSheet" : "spiderSheet";
+        assert.ok(metrics.drawImageCalls.some((c) => c.img.__key === expectedAura), `Showcase card must draw ${expectedAura}`);
+        assert.ok(metrics.drawImageCalls.some((c) => c.img.__key === expectedSheet), `Showcase card must draw ${expectedSheet}`);
+      }
       assert.equal(metrics.saveCount, metrics.restoreCount);
       assert.equal(metrics.shadowBlurSets.length, 0);
     }
@@ -385,7 +500,7 @@ test("test_symbiote_back_motif_lod_and_showcase_card", () => {
 });
 
 test("test_symbiote_projectiles_bursts_and_death_props_loaded_and_fallback", () => {
-  const { api, metrics, resetMetrics } = createSymbioteSandbox();
+  const { api, metrics, resetMetrics, snapshotCtx } = createSymbioteSandbox();
 
   for (const loaded of [false, true]) {
     if (loaded) api.loadMockSprites();
@@ -399,20 +514,42 @@ test("test_symbiote_projectiles_bursts_and_death_props_loaded_and_fallback", () 
         api.spawnPlayerAttack(isHeavy);
         const projs = api.getState().playerProjectiles;
         assert.ok(projs.length >= 1);
+        const before = snapshotCtx();
         resetMetrics();
         api.drawPlayerProjectiles();
         if (loaded) {
           const expectedKey = form === "venom"
             ? (isHeavy ? "venomHeavy" : "venomBullet")
             : (isHeavy ? "spiderHeavy" : "spiderBullet");
-          assert.ok(metrics.drawImageCalls.some((c) => c.img.__key === expectedKey), `Expected ${expectedKey} sprite call`);
+          const matchingCalls = metrics.drawImageCalls.filter((c) => c.img.__key === expectedKey);
+          assert.ok(matchingCalls.length >= 1, `Expected ${expectedKey} sprite call`);
+          if (form === "venom" && !isHeavy) {
+            assert.equal(
+              matchingCalls.length,
+              projs.length,
+              `Every Venom light/companion projectile (${projs.length}) must render venomBullet sprite`
+            );
+          }
         }
         assert.equal(metrics.fillRectOps, 0);
         assert.equal(metrics.strokeRectOps, 0);
         assert.equal(metrics.fillTextCalls, 0);
         assert.equal(metrics.saveCount, metrics.restoreCount);
+        assert.deepEqual(snapshotCtx(), before, "drawPlayerProjectiles must not leak canvas state");
         assert.equal(metrics.shadowBlurSets.length, 0);
       }
+    }
+
+    // Diagonal / vertical projectile rotation safety (vy !== 0 and vx === 0)
+    if (loaded) {
+      api.clearLists();
+      api.pushProjectile({ x: 200, y: 200, vx: 0, vy: -8, size: 12, style: "spiderWeb", isHeavy: false, age: 3 });
+      api.pushProjectile({ x: 240, y: 200, vx: 6, vy: 5, size: 24, style: "heavyVenomTendril", isHeavy: true, age: 4 });
+      resetMetrics();
+      assert.doesNotThrow(() => api.drawPlayerProjectiles());
+      assert.ok(metrics.drawImageCalls.some((c) => c.img.__key === "spiderBullet"));
+      assert.ok(metrics.drawImageCalls.some((c) => c.img.__key === "venomHeavy"));
+      assert.equal(metrics.saveCount, metrics.restoreCount);
     }
 
     // Burst particles & death props
@@ -425,6 +562,7 @@ test("test_symbiote_projectiles_bursts_and_death_props_loaded_and_fallback", () 
     for (const tc of particleCases) {
       api.clearLists();
       api.pushParticle(tc.p);
+      const before = snapshotCtx();
       resetMetrics();
       api.drawParticles();
       if (loaded) {
@@ -435,13 +573,14 @@ test("test_symbiote_projectiles_bursts_and_death_props_loaded_and_fallback", () 
       assert.equal(metrics.fillRectOps, 0);
       assert.equal(metrics.strokeRectOps, 0);
       assert.equal(metrics.saveCount, metrics.restoreCount);
+      assert.deepEqual(snapshotCtx(), before, `drawParticles(${tc.key}) must not leak canvas state`);
       assert.equal(metrics.shadowBlurSets.length, 0);
     }
   }
 });
 
 test("test_symbiote_vfx_triggers_and_afterimages_all_causes", () => {
-  const { api, metrics, resetMetrics } = createSymbioteSandbox();
+  const { api, metrics, resetMetrics, snapshotCtx } = createSymbioteSandbox();
   api.loadMockSprites();
 
   for (const form of ["spider", "venom"]) {
@@ -462,26 +601,56 @@ test("test_symbiote_vfx_triggers_and_afterimages_all_causes", () => {
       assert.equal(metrics.shadowBlurSets.length, 0);
     }
 
-    // Flap skill & transform toggle & hit impact
+    // Flap skill VFX (assert emitted kind & Spider-Verse accent colors)
     api.setState({ state: "playing", selectedMode: "bossRaid", equippedSkin: "symbioteWeaver", form });
     api.clearLists();
     api.triggerSkinFlapSkill();
+    const flapPts = api.getState().particles;
+    if (form === "venom") {
+      assert.ok(flapPts.some((p) => p.kind === "symbioteLash"), "Venom flap must emit symbioteLash");
+      assert.ok(flapPts.some((p) => p.color === "#e879f9"), "Venom flap must include magenta accent");
+    } else {
+      assert.ok(flapPts.some((p) => p.kind === "webBurst"), "Spider flap must emit webBurst");
+      assert.ok(flapPts.some((p) => p.color === "#22d3ee"), "Spider flap must include cyan accent");
+    }
+
+    // Transform toggle flips form and emits target-form burst
+    api.clearLists();
     api.toggleDualForm("symbioteWeaver");
+    const flipped = api.skinForms.symbioteWeaver;
+    assert.equal(flipped, form === "venom" ? "spider" : "venom");
+    const tfPts = api.getState().particles;
+    assert.ok(
+      tfPts.some((p) => p.kind === (flipped === "venom" ? "symbioteLash" : "webBurst")),
+      `toggleDualForm to '${flipped}' must emit matching burst`
+    );
+
+    // Explicitly restore form before verifying spawnPlayerAttack + spawnHitImpact for `form`
+    api.setState({ form });
+    api.clearLists();
     api.spawnPlayerAttack(true);
     const heavy = api.getState().playerProjectiles.find((p) => p.isHeavy);
     const targetBoss = api.getState().boss || { x: 360, y: 260, radius: 40 };
     api.spawnHitImpact(heavy, targetBoss);
+    const hitPts = api.getState().particles;
+    assert.ok(
+      hitPts.some((p) => p.kind === (form === "venom" ? "symbioteLash" : "webBurst")),
+      `Heavy hit impact for '${form}' must emit matching burst`
+    );
     resetMetrics();
     assert.doesNotThrow(() => api.drawParticles());
     assert.equal(metrics.saveCount, metrics.restoreCount);
     assert.equal(metrics.shadowBlurSets.length, 0);
 
-    // 2-tone Spider-Verse comic afterimages
+    // 2-tone Spider-Verse comic afterimages (zero fillRect, balanced state)
     api.clearLists();
     api.pushAfterimage({ x: 140, y: 240, rotation: 0.1, life: 12, maxLife: 16, color: "#ef4444", skinId: "symbioteWeaver", formKey: form });
+    const before = snapshotCtx();
     resetMetrics();
     assert.doesNotThrow(() => api.drawAfterimages());
+    assert.equal(metrics.fillRectOps, 0, "drawAfterimages must emit zero fillRectOps");
     assert.equal(metrics.saveCount, metrics.restoreCount);
+    assert.deepEqual(snapshotCtx(), before, "drawAfterimages must not leak canvas state");
     assert.ok(metrics.pathOps + metrics.drawImageCalls.length >= 2);
     assert.equal(metrics.shadowBlurSets.length, 0);
   }

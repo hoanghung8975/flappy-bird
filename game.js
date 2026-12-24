@@ -11374,7 +11374,7 @@
               ctx.drawImage(webSprite, -d * 0.5, -d * 0.5, d, d);
               ctx.restore();
             } else {
-              const ang = Math.atan2(p.vy || 0, p.vx || 1);
+              const ang = (p.vx || p.vy) ? Math.atan2(p.vy || 0, p.vx || 0) : 0;
               ctx.save();
               ctx.rotate(ang);
               const vib = Math.sin((worldTime + age) * 0.6) * 2;
@@ -11475,22 +11475,22 @@
         } else if (style.includes("venomtendril")) {
           const venSprite = getReadySymbioteSprite(isH ? "venomHeavy" : "venomBullet");
           if (venSprite && typeof ctx.drawImage === "function") {
-            const ang = Math.atan2(p.vy || 0, p.vx || 1);
+            const ang = (p.vx || p.vy) ? Math.atan2(p.vy || 0, p.vx || 0) : 0;
             if (isH) {
               drawGlowSprite("#a855f7", 0, 0, size * 2.0, 0.44);
-              const wTime = worldTime + age;
-              ctx.strokeStyle = "#9333ea";
-              ctx.lineWidth = 2.0;
-              ctx.lineCap = "round";
-              for (let k = -1; k <= 1; k++) {
-                const tw = Math.sin(wTime * 0.3 + k * 1.8) * (size * 0.4);
-                ctx.beginPath();
-                ctx.moveTo(-size * 0.85, k * size * 0.22);
-                ctx.quadraticCurveTo(-size * 1.5, k * size * 0.48 + tw, -size * 2.4, k * size * 0.32 - tw);
-                ctx.stroke();
-              }
               ctx.save();
               ctx.rotate(ang);
+              const wTime = worldTime + age;
+              ctx.strokeStyle = "#9333ea";
+              ctx.lineWidth = 1.8;
+              ctx.lineCap = "round";
+              for (let k = -1; k <= 1; k++) {
+                const tw = Math.sin(wTime * 0.3 + k * 1.8) * (size * 0.34);
+                ctx.beginPath();
+                ctx.moveTo(-size * 1.0, k * size * 0.24);
+                ctx.quadraticCurveTo(-size * 1.65, k * size * 0.46 + tw, -size * 2.45, k * size * 0.3 - tw);
+                ctx.stroke();
+              }
               const chomp = 1 + Math.sin((worldTime + age) * 0.45) * 0.08;
               ctx.scale(1, chomp);
               const w = size * 3.3;
@@ -20858,24 +20858,24 @@
       if (rigPose) ctx.scale(rigPose.squashX, rigPose.squashY);
 
       const sheet = getReadySymbioteSprite(isVenom ? "venomSheet" : "spiderSheet");
-      if (sheet && typeof ctx.drawImage === "function") {
+      if (sheet && sheet.naturalWidth >= 3 && typeof ctx.drawImage === "function") {
         const fw = Math.max(1, Math.floor(sheet.naturalWidth / 3));
         const fh = sheet.naturalHeight;
         let frameIdx = 1;
         if (isVenom) {
           const snapWave = Math.sin(worldTime * 0.24);
           frameIdx = flapPulse > 0.38 ? 2 : (flapPulse > 0.12 || snapWave > 0.45 ? 1 : 0);
-          // 3 xúc tu cộng sinh uốn lượn vật lý phía sau thân sprite 60fps
-          for (let t = 0; t < 3; t++) {
-            const offY = (t - 1) * 7.2;
+          // 4 xúc tu cộng sinh uốn lượn vật lý phía sau thân sprite 60fps
+          for (let t = 0; t < 4; t++) {
+            const offY = (t - 1.5) * 6.2;
             const tLen = 36 + (t % 2) * 8;
-            const w1 = Math.sin(worldTime * 0.24 + t * 1.5) * 7.5 - (bird.velocity || 0) * 0.55;
+            const w1 = Math.sin(worldTime * 0.24 + t * 1.4) * 7.5 - (bird.velocity || 0) * 0.55;
             const w2 = Math.cos(worldTime * 0.3 + t * 1.4) * 9.5;
             drawFlowingAppendage(ctx, [
               { x: -10, y: offY },
               { x: -10 - tLen * 0.48, y: offY + w1 },
               { x: -10 - tLen, y: offY + w2 * 0.85 }
-            ], 5.0, 0.7, "#3b0764", t === 1 ? "#e879f9" : "#a855f7", 0.9);
+            ], 4.8, 0.7, "#3b0764", t % 2 === 1 ? "#e879f9" : "#a855f7", 0.9);
           }
         } else {
           frameIdx = flapPulse > 0.42 ? 2 : (flapPulse > 0.16 ? 0 : (Math.sin(worldTime * 0.34) > 0.2 ? 0 : 1));
@@ -25293,7 +25293,7 @@
             const expand = 0.78 + (1 - alpha) * 0.48;
             ctx.scale(particle.size * expand, particle.size * expand);
             ctx.globalAlpha = alpha * 0.92;
-            ctx.drawImage(burstImg, -64, -38, 76, 76);
+            ctx.drawImage(burstImg, -58, -38, 76, 76);
           } else {
             ctx.scale(particle.size, particle.size);
             ctx.globalAlpha = alpha * 0.85;
@@ -25322,7 +25322,7 @@
             const expand = 0.8 + (1 - alpha) * 0.45;
             ctx.scale(particle.size * expand, particle.size * expand);
             ctx.globalAlpha = alpha * 0.94;
-            ctx.drawImage(lashImg, -68, -38, 78, 76);
+            ctx.drawImage(lashImg, -62, -38, 76, 76);
           } else {
             ctx.scale(particle.size, particle.size);
             ctx.globalAlpha = alpha * 0.88;

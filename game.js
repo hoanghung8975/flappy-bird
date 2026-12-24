@@ -18436,17 +18436,21 @@
       const shaftStart = Math.min(groundY, bottomY + PIPE_CAP_BODY_H);
       const yPhase = Math.floor(Math.abs(pSeed) * 19) % PIPE_SHAFT_H;
 
-      // Ống trên: lát dọc liền mạch rồi neo mũ sát mép gapY
-      if (shaftEnd > 0) {
-        let dy = 0;
-        while (dy < shaftEnd) {
-          const sy = ((dy + yPhase) % PIPE_SHAFT_H + PIPE_SHAFT_H) % PIPE_SHAFT_H;
-          const sh = Math.min(PIPE_SHAFT_H - sy, shaftEnd - dy);
+      const blitShaftSpan = (yStart, span) => {
+        if (span <= 0) return;
+        let drawn = 0;
+        while (drawn < span) {
+          const sy = (drawn + yPhase) % PIPE_SHAFT_H;
+          const sh = Math.min(PIPE_SHAFT_H - sy, span - drawn);
           if (sh <= 0) break;
-          ctx.drawImage(art.shaft, 0, sy, PIPE_SHAFT_W, sh, px - PIPE_SHAFT_BLEED, dy, PIPE_SHAFT_W, sh);
-          dy += sh;
+          ctx.drawImage(art.shaft, 0, sy, PIPE_SHAFT_W, sh, px - PIPE_SHAFT_BLEED, yStart + drawn, PIPE_SHAFT_W, sh);
+          if (sh >= span - drawn) break;
+          drawn += sh;
         }
-      }
+      };
+
+      // Ống trên: lát dọc liền mạch rồi neo mũ sát mép gapY
+      blitShaftSpan(0, shaftEnd);
       if (topAvail > 0) {
         const capDrawH = Math.min(PIPE_CAP_H, topAvail);
         if (capDrawH > 0) {
@@ -18456,16 +18460,7 @@
       }
 
       // Ống dưới: lát dọc liền mạch rồi neo mũ sát mép bottomY
-      if (groundY > shaftStart) {
-        let dy = shaftStart;
-        while (dy < groundY) {
-          const sy = (((dy - shaftStart) + yPhase) % PIPE_SHAFT_H + PIPE_SHAFT_H) % PIPE_SHAFT_H;
-          const sh = Math.min(PIPE_SHAFT_H - sy, groundY - dy);
-          if (sh <= 0) break;
-          ctx.drawImage(art.shaft, 0, sy, PIPE_SHAFT_W, sh, px - PIPE_SHAFT_BLEED, dy, PIPE_SHAFT_W, sh);
-          dy += sh;
-        }
-      }
+      blitShaftSpan(shaftStart, groundY - shaftStart);
       if (botAvail > 0) {
         const capDrawH = Math.min(PIPE_CAP_H, botAvail);
         if (capDrawH > 0) {
@@ -19560,6 +19555,9 @@
         const drawLiveCoral = (yEdge, dir) => {
           if ((dir > 0 && topAvail < 16) || (dir < 0 && botAvail < 16)) return;
           ctx.save();
+          ctx.beginPath();
+          ctx.rect(px - 16, dir > 0 ? 0 : bottomY, pw + 32, dir > 0 ? topAvail : botAvail);
+          ctx.clip();
           ctx.lineCap = "round";
           const sway = Math.sin(t * 0.045 + pSeed) * 3.0 + tilt * (dir > 0 ? 1 : -0.7);
           for (let b = 0; b < 3; b++) {
@@ -19675,14 +19673,19 @@
         }
         ctx.restore();
 
-        // Scanline holo mềm & glow miệng mũ
+        // Scanline holo mềm & glow miệng mũ (clip chặt trong [0..gapY] / [bottomY..groundY])
         for (const [cy, isTop] of [[pipe.gapY, true], [bottomY, false]]) {
           if ((isTop && topAvail < 18) || (!isTop && botAvail < 18)) continue;
           const top = isTop ? cy - 22 : cy + 4;
           const scanY = top + ((t * 1.4 + pSeed * 9) % 16);
           drawGlowSprite(isTop ? "#22d3ee" : "#ec4899", cx, cy, pw * 0.72, 0.24 + passPulse * 0.34);
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(px, isTop ? 0 : bottomY, pw, isTop ? topAvail : botAvail);
+          ctx.clip();
           ctx.fillStyle = isTop ? "rgba(34, 211, 238, 0.68)" : "rgba(244, 114, 182, 0.68)";
           ctx.fillRect(px + 2, scanY, pw - 4, 2.2);
+          ctx.restore();
         }
       } else if (mapId === "mysticForest") {
         // Vẽ sống cánh hoa ăn thịt nhiều lớp đỏ thẫm vân tím + gai nanh ngà cong (tách khỏi cache tĩnh!)
@@ -19692,6 +19695,9 @@
           const dir = isTop ? 1 : -1;
           if ((isTop && topAvail < 14) || (!isTop && botAvail < 14)) return;
           ctx.save();
+          ctx.beginPath();
+          ctx.rect(px - 24, isTop ? 0 : bottomY - 4, pw + 48, isTop ? topAvail + 4 : botAvail + 4);
+          ctx.clip();
           ctx.translate(shake, 0);
           if (isWarn) {
             drawGlowSprite("#f59e0b", cx, edgeY, pw * 0.72, 0.38 + 0.14 * Math.sin(t * 0.25));
@@ -19757,7 +19763,8 @@
         ctx.restore();
       } else if (mapId === "clockworkRealm") {
         // 2 bánh răng ăn khớp có nan hoa xoay ngược chiều trong hốc mũ + làn hơi nước từ van xả
-        const spin = t * (0.048 + passPulse * 0.14);
+        // Cộng bù góc quay tiến liên tục khi vượt ống để không bị giật ngược khi passPulse giảm
+        const spin = t * 0.048 + (pipe.scored ? (1 - passPulse) * 1.8 : 0);
         const drawSpokedGear = (gx, gy, rOuter, teeth, ang) => {
           ctx.save();
           ctx.translate(gx, gy);
@@ -19900,22 +19907,22 @@
         ctx.closePath();
       };
 
-      const drawCollarBands = (onDraw) => {
-        // Cổ ống trên: gapY - 38 .. gapY - 24; cổ ống dưới: bottomY + 24 .. bottomY + 38
-        if (pipe.gapY > 24) {
+      const drawCollarBands = (onDraw, shift = 0) => {
+        // Cổ ống trên: gapY - 38 - shift .. gapY - 24 - shift; cổ ống dưới: bottomY + 24 + shift .. bottomY + 38 + shift
+        if (pipe.gapY > 24 + shift) {
           ctx.save();
           ctx.beginPath();
           ctx.rect(px - 14, 0, pw + 28, pipe.gapY);
           ctx.clip();
-          onDraw(pipe.gapY - 38, 14, true);
+          onDraw(pipe.gapY - 38 - shift, 14, true);
           ctx.restore();
         }
-        if (groundY - bottomY > 24) {
+        if (groundY - bottomY > 24 + shift) {
           ctx.save();
           ctx.beginPath();
           ctx.rect(px - 14, bottomY, pw + 28, groundY - bottomY);
           ctx.clip();
-          onDraw(bottomY + 24, 14, false);
+          onDraw(bottomY + 24 + shift, 14, false);
           ctx.restore();
         }
       };
@@ -20034,7 +20041,7 @@
           ctx.lineTo(cx - 5, y0 + bh * 0.5);
           ctx.closePath();
           ctx.fill();
-        });
+        }, pipe.isArmored ? 14 : 0);
         // 3 tia sáng thoi vàng bay nhẹ quanh miệng khe
         ctx.save();
         for (let i = 0; i < 3; i++) {
@@ -20054,18 +20061,27 @@
         ctx.restore();
       }
 
-      // 3. Nhiễu Cyberpunk Data Warp (glitchTimer > 0): 3 lát cắt hologram lệch X + tia nhiễu
+      // 3. Nhiễu Cyberpunk Data Warp (glitchTimer > 0): 3 lát cắt hologram lệch X + tia nhiễu (clip trong thân ống)
       if (pipe.glitchTimer > 0) {
         pipe.glitchTimer -= 1;
         const gAmt = Math.min(1, pipe.glitchTimer / 12);
+        const botH = groundY - bottomY;
         ctx.save();
         for (let s = 0; s < 3; s++) {
+          const useTop = s === 0 && pipe.gapY > 10;
+          if (!useTop && botH <= 6) continue;
+          const clipY = useTop ? 0 : bottomY;
+          const clipH = useTop ? pipe.gapY : botH;
           const col = s % 2 === 0 ? "#06b6d4" : "#ec4899";
           const offX = Math.sin(t * 1.3 + s * 2.3 + pSeed) * (5 + gAmt * 5);
-          const sy = (s === 0 && pipe.gapY > 24)
-            ? pipe.gapY * (0.28 + 0.35 * ((s + 1) % 2))
-            : bottomY + Math.min(Math.max(6, groundY - bottomY - 14), 18 + s * 24);
           const sh = 6 + (s % 2) * 3;
+          const sy = useTop
+            ? Math.min(Math.max(0, pipe.gapY - sh), pipe.gapY * (0.28 + 0.35 * ((s + 1) % 2)))
+            : bottomY + Math.min(Math.max(0, botH - sh), 10 + s * 22);
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(px - 20, clipY, pw + 40, clipH);
+          ctx.clip();
           ctx.globalAlpha = 0.52 * (0.5 + gAmt * 0.5);
           ctx.fillStyle = col;
           traceRoundedRect(ctx, px - 6 + offX, sy, pw + 12, sh, 2);
@@ -20073,6 +20089,7 @@
           ctx.fillStyle = "#ffffff";
           ctx.globalAlpha = 0.72 * gAmt;
           ctx.fillRect(px - 10 + offX * 1.2, sy + sh * 0.45, pw + 20, 1.4);
+          ctx.restore();
         }
         ctx.restore();
       }

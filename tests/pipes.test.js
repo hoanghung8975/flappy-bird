@@ -26,7 +26,11 @@ function createPipesSandbox(options = {}) {
     bezierOrQuadOps: 0,
     beginPathCount: 0,
     strokeCount: 0,
-    badStrokes: []
+    badStrokes: [],
+    rotateCalls: [],
+    linearGradients: [],
+    clipCount: 0,
+    fillRectCalls: []
   };
 
   const resetMetrics = () => {
@@ -43,6 +47,10 @@ function createPipesSandbox(options = {}) {
     metrics.beginPathCount = 0;
     metrics.strokeCount = 0;
     metrics.badStrokes = [];
+    metrics.rotateCalls = [];
+    metrics.linearGradients = [];
+    metrics.clipCount = 0;
+    metrics.fillRectCalls = [];
   };
 
   const PATH_METHODS = new Set([
@@ -59,25 +67,46 @@ function createPipesSandbox(options = {}) {
 
   const makeCtxProxy = (isMain) => {
     let saveDepth = 0;
+    let clipDepth = 0;
+    const clipStack = [];
     let currentPathKind = "none";
     const state = {};
     return new Proxy(state, {
       get(target, p) {
         if (p === "measureText") return () => ({ width: 40 });
-        if (p === "createLinearGradient" || p === "createRadialGradient") {
+        if (p === "createLinearGradient") {
+          return (x0, y0, x1, y1) => {
+            if (isMain) metrics.linearGradients.push({ x0, y0, x1, y1, clipDepth });
+            return { addColorStop: noop };
+          };
+        }
+        if (p === "createRadialGradient") {
           return () => ({ addColorStop: noop });
         }
         if (p === "canvas") return { width, height };
         if (p === "save") {
           return () => {
             saveDepth++;
+            clipStack.push(clipDepth);
             if (isMain) metrics.saveCount++;
           };
         }
         if (p === "restore") {
           return () => {
             saveDepth = Math.max(0, saveDepth - 1);
+            if (clipStack.length > 0) clipDepth = clipStack.pop();
             if (isMain) metrics.restoreCount++;
+          };
+        }
+        if (p === "clip") {
+          return () => {
+            clipDepth++;
+            if (isMain) metrics.clipCount++;
+          };
+        }
+        if (p === "rotate") {
+          return (ang) => {
+            if (isMain) metrics.rotateCalls.push(ang);
           };
         }
         if (p === "beginPath") {
@@ -102,7 +131,12 @@ function createPipesSandbox(options = {}) {
         }
         if (p === "drawImage") {
           return (...args) => {
-            if (isMain) metrics.drawImageCalls++;
+            if (isMain) {
+              metrics.drawImageCalls++;
+              if (metrics.drawImageCalls > 1000) {
+                throw new Error(`Runaway drawImage loop detected at ${activeLabel}`);
+              }
+            }
             let bad = false;
             if (args.length === 9) {
               const [, sx, sy, sw, sh, dx, dy, dw, dh] = args;
@@ -127,14 +161,17 @@ function createPipesSandbox(options = {}) {
           };
         }
         if (PATH_METHODS.has(p)) {
-          return () => {
+          return (...args) => {
             if (p === "moveTo" || p === "quadraticCurveTo" || p === "bezierCurveTo" || p === "arc" || p === "ellipse") {
               currentPathKind = "custom";
             }
             if (isMain) {
               if (p === "bezierCurveTo" || p === "quadraticCurveTo") metrics.bezierOrQuadOps++;
               if (p === "strokeRect") metrics.strokeRectOps++;
-              if (p === "fillRect") metrics.fillRectOps++;
+              if (p === "fillRect") {
+                metrics.fillRectOps++;
+                metrics.fillRectCalls.push({ x: args[0], y: args[1], w: args[2], h: args[3], clipDepth });
+              }
             }
           };
         }
@@ -643,6 +680,106 @@ test("test_tunnels_all_9_maps_edge_walls_and_rings", () => {
         assert.equal(env.metrics.fillStyleUndefinedSets, 0, `${mapId} tunnel undefined fillStyle`);
         assert.deepEqual(env.metrics.badStrokes, [], `${mapId} tunnel accidental rect stroke`);
         assert.equal(env.metrics.rectOutsideSave, 0, `${mapId} tunnel rect() outside save/restore`);
+      }
+    }
+  }
+});
+
+test("test_regression_fractional_pipe_cached_blit_no_infinite_loop", () => {
+  const env = createPipesSandbox({ allowOffscreenCanvas: true });
+  const t = env.api;
+  t.setup("classic", "hell");
+
+  // Exact fractional gapY/seed combinations reported by reviewer
+  const cases = [
+    { gapY: 257.9284784039933, gap: 150, seed: 0.05 },
+    { gapY: 262.80202185482773, gap: 150, seed: 1.5 }
+  ];
+  for (const c of cases) {
+    env.resetMetrics();
+    env.setActiveLabel(`frac:${c.gapY}:${c.seed}`);
+    t.drawPipe(t.getSamplePipe(c));
+    assert.deepEqual(env.metrics.badDrawImageArgs, []);
+  }
+
+  // Sweep 30 frames of update() -> drawPipe() on moving & breathing pipes
+  for (const [mapId, override] of [
+    ["hell", { isMoving: true, baseGapY: 220, moveAmp: 28, moveSpeed: 0.041, movePhase: 0.3, gap: 150, seed: 1.5 }],
+    ["mysticForest", { isBreathing: true, baseGap: 160, centerY: 295, breathPhase: 0.7, gap: 160, seed: 0.05 }]
+  ]) {
+    t.setup("classic", mapId);
+    const p = t.getSamplePipe(override);
+    t.setPipes([p]);
+    for (let f = 0; f < 30; f++) {
+      env.resetMetrics();
+      env.setActiveLabel(`fracLoop:${mapId}:f=${f}`);
+      t.setBird({ y: 295, velocity: 0 });
+      t.update(1);
+      t.drawPipe(p);
+      assert.deepEqual(env.metrics.badDrawImageArgs, []);
+    }
+  }
+});
+
+test("test_regression_clockwork_gears_do_not_reverse_during_passPulse", () => {
+  const env = createPipesSandbox({ allowOffscreenCanvas: true });
+  const t = env.api;
+  t.setup("classic", "clockworkRealm");
+
+  const angles = [];
+  for (const [wt, pulse] of [[3000, 1.0], [3012, 0.5], [3024, 0.0]]) {
+    t.setWorldTime(wt);
+    env.resetMetrics();
+    env.setActiveLabel(`gear:wt=${wt}:p=${pulse}`);
+    t.drawPipe(t.getSamplePipe({ scored: true, passPulse: pulse }));
+    assert.ok(env.metrics.rotateCalls.length >= 1, "clockworkRealm must rotate gears");
+    angles.push(env.metrics.rotateCalls[0]);
+  }
+  assert.ok(angles[1] > angles[0], `Gear reversed between pulse 1.0 and 0.5: ${angles[0]} -> ${angles[1]}`);
+  assert.ok(angles[2] > angles[1], `Gear reversed between pulse 0.5 and 0.0: ${angles[1]} -> ${angles[2]}`);
+});
+
+test("test_regression_stacked_armored_gold_collars_do_not_overlap", () => {
+  const env = createPipesSandbox({ allowOffscreenCanvas: true });
+  const t = env.api;
+  t.setup("roguelike", "default");
+  env.resetMetrics();
+  env.setActiveLabel("stacked:armor+gold");
+  t.drawPipe(t.getSamplePipe({ gapY: 180, gap: 160, isArmored: true, isGold: true }));
+
+  // Vertical gradient for armor top band (gapY - 38 .. gapY - 24 => 142..156)
+  // Stacked gold top band must shift to a distinct non-overlapping Y interval (e.g. 128..142)
+  const collarGrads = env.metrics.linearGradients.filter((g) => g.y1 - g.y0 === 14 && g.y0 < 180);
+  assert.equal(collarGrads.length, 2, `Expected 2 distinct top collar bands, got ${JSON.stringify(collarGrads)}`);
+  assert.notEqual(collarGrads[0].y0, collarGrads[1].y0, "Stacked gold collar must not completely cover armor clamp");
+});
+
+test("test_regression_short_pipe_glitch_and_dynamic_caps_clipped", () => {
+  const env = createPipesSandbox({ allowOffscreenCanvas: true });
+  const t = env.api;
+  const gY = t.getGroundY();
+
+  // glitchTimer at bottomY === groundY must not emit unclipped fillRects below groundY
+  t.setup("classic", "cyberCity");
+  env.resetMetrics();
+  env.setActiveLabel("clip:glitch:bot0");
+  t.drawPipe(t.getSamplePipe({ gapY: gY - 160, gap: 160, glitchTimer: 6 }));
+  for (const fr of env.metrics.fillRectCalls) {
+    if (fr.clipDepth === 0) {
+      assert.ok(fr.y >= 0 && fr.y + fr.h <= gY, `Unclipped fillRect leaked outside [0, ${gY}]: ${JSON.stringify(fr)}`);
+    }
+  }
+
+  // Short pipes with gapY = 18 / groundY - bottomY = 14 on mysticForest, abyssalSea, cyberCity
+  for (const mapId of ["mysticForest", "abyssalSea", "cyberCity"]) {
+    t.setup("classic", mapId);
+    env.resetMetrics();
+    env.setActiveLabel(`clip:${mapId}:short18`);
+    t.drawPipe(t.getSamplePipe({ gapY: 18, gap: gY - 32, glitchTimer: 6, isBreathing: true, isClosingNearMin: true }));
+    assert.ok(env.metrics.clipCount >= 2, `${mapId} short pipe dynamic cap/glitch must clip cleanly`);
+    for (const fr of env.metrics.fillRectCalls) {
+      if (fr.clipDepth === 0) {
+        assert.ok(fr.y >= 0 && fr.y + fr.h <= gY, `${mapId} unclipped fillRect leaked outside [0, ${gY}]: ${JSON.stringify(fr)}`);
       }
     }
   }

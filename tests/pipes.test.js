@@ -517,3 +517,92 @@ test("test_pipe_special_states_sculpted_no_strokeRect_and_stacked", () => {
   assert.equal(env.metrics.fillStyleUndefinedSets, 0);
   assert.equal(env.metrics.saveCount, env.metrics.restoreCount);
 });
+
+test("test_pipe_pass_pulse_decay_and_9_map_pass_vfx", () => {
+  const validKinds = new Set(["leaf", "windStreak", "ember", "feather", "wisp", "bubble", "bolt", "spark", "pixel", "smoke", "debris", "shockwave"]);
+  const env = createPipesSandbox({ allowOffscreenCanvas: false });
+  const t = env.api;
+
+  t.setup("classic", "default");
+  t.addPipe(500);
+  const spawned = t.getPipes()[t.getPipes().length - 1];
+  assert.equal(spawned.passPulse, 0, "addPipe must initialize passPulse to 0");
+
+  for (const mapId of t.mapOrder) {
+    t.setup("classic", mapId);
+    const bird = t.getBird();
+    const pipe = t.getSamplePipe({
+      x: bird.x - t.pipeWidth - 2,
+      gapY: 160,
+      gap: 240,
+      scored: false,
+      passPulse: 0
+    });
+    t.setPipes([pipe]);
+    t.setParticles([]);
+    t.setBird({ y: 280, velocity: 0 });
+    t.update(1);
+
+    assert.equal(pipe.scored, true, `${mapId} pipe must be marked scored`);
+    assert.ok(pipe.passPulse > 0.9, `${mapId} passPulse must trigger near 1.0 (got ${pipe.passPulse})`);
+    const emitted = t.getParticles();
+    assert.ok(emitted.length >= 5 && emitted.length <= 7, `${mapId} spawnPipePassVfx must emit 5..7 particles (got ${emitted.length})`);
+    for (const p of emitted) {
+      assert.ok(validKinds.has(p.kind), `${mapId} unexpected pass particle kind: ${p.kind}`);
+    }
+
+    for (let f = 0; f < 26; f++) {
+      t.setBird({ y: 280, velocity: 0 });
+      t.update(1);
+    }
+    assert.equal(pipe.passPulse, 0, `${mapId} passPulse must decay to 0 after ~26 frames`);
+  }
+});
+
+test("test_pipe_break_vfx_9_maps_and_armored_deflection", () => {
+  const env = createPipesSandbox({ allowOffscreenCanvas: false });
+  const t = env.api;
+
+  // Armored deflection branch
+  t.setup("roguelike", "default");
+  t.setParticles([]);
+  const armoredPipe = t.getSamplePipe({ isArmored: true, gapY: 180, gap: 160 });
+  const deflected = t.onRoguePipeDestroyed(armoredPipe, false);
+  assert.equal(deflected, false);
+  assert.equal(armoredPipe.broken, false);
+  const defParticles = t.getParticles();
+  assert.ok(defParticles.some((p) => p.kind === "shockwave" && p.color === "#cbd5e1" && p.size >= 16), "Armored deflection must emit #cbd5e1 shockwave");
+
+  // Full destruction across all 9 maps
+  for (const mapId of t.mapOrder) {
+    t.setup("roguelike", mapId);
+    t.setParticles([]);
+    const p = t.getSamplePipe({ isArmored: mapId === "spaceStation", gapY: 180, gap: 160, scored: true });
+    const ok = t.onRoguePipeDestroyed(p, true);
+    assert.equal(ok, true);
+    assert.equal(p.broken, true);
+    const emitted = t.getParticles();
+    assert.ok(emitted.length >= 12 && emitted.length <= 16, `${mapId} spawnPipeBreakVfx must emit 12..16 particles (got ${emitted.length})`);
+    const debris = emitted.filter((pt) => pt.kind === "debris");
+    assert.ok(debris.length >= 6, `${mapId} must emit >= 6 debris particles (got ${debris.length})`);
+    for (const d of debris) {
+      assert.equal(d.gravity, 0.16, `${mapId} debris must have gravity 0.16`);
+      assert.ok(d.rotSpeed !== undefined, `${mapId} debris must define rotSpeed`);
+    }
+    const shockwaves = emitted.filter((pt) => pt.kind === "shockwave");
+    assert.equal(shockwaves.length, 1, `${mapId} break VFX must emit 1 shockwave`);
+    if (mapId === "spaceStation") {
+      assert.ok(debris.some((d) => d.color === "#94a3b8"), "Broken armored pipe must mix titan #94a3b8 debris");
+    }
+  }
+
+  // Particle cap verification after breaking 15 pipes in a row (Review Focus #5)
+  t.setup("roguelike", "hell");
+  t.setParticles([]);
+  for (let i = 0; i < 15; i++) {
+    t.onRoguePipeDestroyed(t.getSamplePipe({ x: 200 + i * 20, gapY: 180, gap: 160, scored: true }), true);
+  }
+  t.setBird({ y: 260, velocity: 0 });
+  t.update(1);
+  assert.ok(t.getParticles().length <= 160, `Particles must remain capped <= 160 (got ${t.getParticles().length})`);
+});

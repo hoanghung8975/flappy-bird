@@ -4255,7 +4255,8 @@
         isMidasPipe: false,
         goldAwarded: false,
         shaved: false,
-        rogueGrazed: false
+        rogueGrazed: false,
+        passPulse: 0
       };
 
       pipes.push(pipe);
@@ -15309,6 +15310,9 @@
 
         for (const pipe of pipes) {
           pipe.x -= speed * simDt;
+          if (pipe.passPulse > 0) {
+            pipe.passPulse = Math.max(0, pipe.passPulse - simDt / 24);
+          }
 
           if (pipe.isMoving) {
             if (rogueFreezeHazardTimer <= 0) {
@@ -15405,6 +15409,8 @@
 
           if (!pipe.scored && pipe.x + pipeWidth < bird.x) {
             pipe.scored = true;
+            pipe.passPulse = 1;
+            spawnPipePassVfx(pipe, selectedMap);
             const prevScore = score;
             let ptsEarned = 1;
             if (selectedMode === "roguelike" && getRogueLv("doubleScore") > 0) {
@@ -19839,6 +19845,102 @@
         }
         ctx.restore();
       }
+    }
+
+    const PIPE_VFX_THEMES = {
+      default: { passKind: "leaf", passColor: "#4ade80", altKind: "windStreak", altColor: "#dcfce7", debrisColors: ["#2ea85a", "#1a743f", "#84cc16"], breakKind: "leaf", breakColor: "#4ade80", shockColor: "#86efac" },
+      hell: { passKind: "ember", passColor: "#fb923c", altKind: "spark", altColor: "#fde047", debrisColors: ["#4a151c", "#2a090e", "#ea580c"], breakKind: "ember", breakColor: "#fb923c", shockColor: "#f97316" },
+      heaven: { passKind: "feather", passColor: "#fef3c7", altKind: "wisp", altColor: "#fde68a", debrisColors: ["#f5f0e6", "#d7dbe8", "#fbbf24"], breakKind: "feather", breakColor: "#fef3c7", shockColor: "#fde047" },
+      abyssalSea: { passKind: "bubble", passColor: "#67e8f9", altKind: "wisp", altColor: "#2dd4bf", debrisColors: ["#6a4a2f", "#0f766e", "#fb7185"], breakKind: "bubble", breakColor: "#67e8f9", shockColor: "#5eead4" },
+      spaceStation: { passKind: "bolt", passColor: "#38bdf8", altKind: "spark", altColor: "#e0f2fe", debrisColors: ["#6d84a8", "#334d78", "#94a3b8"], breakKind: "bolt", breakColor: "#7dd3fc", shockColor: "#38bdf8" },
+      cyberCity: { passKind: "pixel", passColor: "#22d3ee", altKind: "pixel", altColor: "#f472b6", debrisColors: ["#322563", "#1c1340", "#ec4899"], breakKind: "pixel", breakColor: "#22d3ee", shockColor: "#e879f9" },
+      mysticForest: { passKind: "wisp", passColor: "#a7f3d0", altKind: "leaf", altColor: "#be123c", debrisColors: ["#613a20", "#3f2412", "#be123c"], breakKind: "leaf", breakColor: "#fb7185", shockColor: "#34d399" },
+      clockworkRealm: { passKind: "smoke", passColor: "#f8fafc", altKind: "spark", altColor: "#fde047", debrisColors: ["#f59e0b", "#b45309", "#78350f"], breakKind: "smoke", breakColor: "#e2e8f0", shockColor: "#fbbf24" },
+      metroStreet: { passKind: "leaf", passColor: "#dc2626", altKind: "leaf", altColor: "#ea580c", debrisColors: ["#d1c9c2", "#b9382c", "#6c5f5a"], breakKind: "leaf", breakColor: "#ea580c", shockColor: "#fdba74" }
+    };
+
+    function spawnPipePassVfx(pipe, mapId) {
+      const theme = PIPE_VFX_THEMES[mapId] || PIPE_VFX_THEMES.default;
+      const cx = pipe.x + pipeWidth * 0.5;
+      const bottomY = pipe.gapY + pipe.gap;
+      // 6 hạt gọn (trong giới hạn 5..7) tái sử dụng kind sẵn có trong drawParticles
+      for (let i = 0; i < 6; i++) {
+        const useAlt = i >= 4;
+        const fromTop = i % 2 === 0;
+        const edgeY = fromTop ? pipe.gapY + 4 : bottomY - 4;
+        particles.push({
+          x: cx + (Math.random() - 0.5) * (pipeWidth * 0.7),
+          y: edgeY,
+          vx: -1.6 - Math.random() * 1.4,
+          vy: (fromTop ? 1 : -1) * (0.4 + Math.random() * 0.9),
+          life: 20 + Math.random() * 12,
+          maxLife: 32,
+          color: useAlt ? theme.altColor : theme.passColor,
+          kind: useAlt ? theme.altKind : theme.passKind,
+          size: useAlt ? 2.4 + Math.random() * 1.8 : 3.0 + Math.random() * 2.2
+        });
+      }
+    }
+
+    function spawnPipeBreakVfx(pipe, mapId, isArmored) {
+      const theme = PIPE_VFX_THEMES[mapId] || PIPE_VFX_THEMES.default;
+      const cx = pipe.x + pipeWidth * 0.5;
+      const bottomY = pipe.gapY + pipe.gap;
+      const midY = pipe.gapY + pipe.gap * 0.5;
+
+      // 7 mảnh debris có trọng lực & tự xoay
+      for (let i = 0; i < 7; i++) {
+        const topHalf = i % 2 === 0;
+        const py = topHalf ? Math.max(20, pipe.gapY - 14) : Math.min(groundY - 20, bottomY + 14);
+        const angle = (Math.random() - 0.5) * Math.PI * 2;
+        const spd = 1.8 + Math.random() * 3.0;
+        const col = (isArmored && i < 3) ? "#94a3b8" : theme.debrisColors[i % theme.debrisColors.length];
+        particles.push({
+          x: cx + (Math.random() - 0.5) * (pipeWidth * 0.65),
+          y: py,
+          vx: Math.cos(angle) * spd,
+          vy: Math.sin(angle) * spd - 1.2,
+          gravity: 0.16,
+          rot: Math.random() * Math.PI * 2,
+          rotSpeed: (Math.random() - 0.5) * 0.28,
+          life: 32 + Math.random() * 16,
+          maxLife: 48,
+          color: col,
+          kind: "debris",
+          size: 4 + Math.random() * 3.2
+        });
+      }
+
+      // 6 hạt đặc trưng map (trộn thêm spark bạc khi phá trụ bọc thép)
+      for (let i = 0; i < 6; i++) {
+        const armorSpark = isArmored && i < 2;
+        const angle = Math.random() * Math.PI * 2;
+        const spd = 1.2 + Math.random() * 2.6;
+        particles.push({
+          x: cx + (Math.random() - 0.5) * 28,
+          y: midY + (Math.random() - 0.5) * Math.min(80, pipe.gap),
+          vx: Math.cos(angle) * spd,
+          vy: Math.sin(angle) * spd,
+          life: 24 + Math.random() * 14,
+          maxLife: 38,
+          color: armorSpark ? "#cbd5e1" : (i % 3 === 0 ? theme.altColor : theme.breakColor),
+          kind: armorSpark ? "spark" : theme.breakKind,
+          size: 2.8 + Math.random() * 2.4
+        });
+      }
+
+      // 1 shockwave màu chủ đạo map (tổng = 14 hạt, trong khoảng 12..16)
+      particles.push({
+        x: cx,
+        y: midY,
+        vx: 0,
+        vy: 0,
+        life: 22,
+        maxLife: 22,
+        color: theme.shockColor,
+        kind: "shockwave",
+        size: 20
+      });
     }
 
     // ---- Object Chướng Ngại Vật Hội Họa Riêng Biệt Cho 9 Map (Giữ nguyên hitbox + khung 9-slice sprite) ----
@@ -25709,6 +25811,17 @@
       if (!pipe || pipe.broken) return false;
       if (pipe.isArmored && !forceArmored) {
         makeParticles(pipe.x + pipeWidth / 2, pipe.gapY + pipe.gap / 2, "#94a3b8", "spark", 14);
+        particles.push({
+          x: pipe.x + pipeWidth / 2,
+          y: pipe.gapY + pipe.gap / 2,
+          vx: 0,
+          vy: 0,
+          life: 18,
+          maxLife: 18,
+          color: "#cbd5e1",
+          kind: "shockwave",
+          size: 16
+        });
         floatingTexts.push({
           x: pipe.x + pipeWidth / 2,
           y: pipe.gapY + pipe.gap / 2,
@@ -25722,6 +25835,7 @@
       }
 
       pipe.broken = true;
+      spawnPipeBreakVfx(pipe, selectedMap, !!pipe.isArmored);
 
       // Thưởng Trụ Vàng
       if (pipe.isGold && !pipe.goldAwarded) {

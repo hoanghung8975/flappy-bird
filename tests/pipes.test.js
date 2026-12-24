@@ -606,3 +606,44 @@ test("test_pipe_break_vfx_9_maps_and_armored_deflection", () => {
   t.update(1);
   assert.ok(t.getParticles().length <= 160, `Particles must remain capped <= 160 (got ${t.getParticles().length})`);
 });
+
+test("test_tunnels_all_9_maps_edge_walls_and_rings", () => {
+  const gameJs = fs.readFileSync(path.join(ROOT_DIR, "game.js"), "utf8");
+  assert.ok(gameJs.includes("function drawTunnelMapArchitecture("), "Must define drawTunnelMapArchitecture helper");
+
+  for (const allowOffscreenCanvas of [false, true]) {
+    const env = createPipesSandbox({ allowOffscreenCanvas });
+    const t = env.api;
+    const gY = t.getGroundY();
+
+    for (const mapId of t.mapOrder) {
+      t.setup("tapGlide", mapId);
+      const phases = mapId === "metroStreet" ? ["red", "yellow", "green"] : ["red"];
+      for (const phase of phases) {
+        t.setStreetLightPhase(phase);
+        t.setWorldTime(24);
+        t.setTunnelState({
+          list: [
+            { x: 80, length: 300, gapY: 160, gap: 150, isMoving: mapId === "hell", isBreathing: mapId === "mysticForest", isClosingNearMin: mapId === "mysticForest" },
+            { x: 420, length: 240, gapY: 8, gap: Math.max(80, gY - 16), isMoving: false, isBreathing: false, isClosingNearMin: false }
+          ],
+          rings: [
+            { x: 180, y: 235, radius: 12, isBoost: false, collected: false },
+            { x: 260, y: 235, radius: 12, isBoost: true, collected: false }
+          ],
+          glitchTimer: mapId === "cyberCity" ? 20 : 0
+        });
+        env.resetMetrics();
+        env.setActiveLabel(`tunnels:${mapId}:cached=${allowOffscreenCanvas}:${phase}`);
+        t.drawTunnels();
+
+        assert.deepEqual(env.metrics.badDrawImageArgs, [], `${mapId} tunnel bad drawImage args`);
+        assert.deepEqual(env.metrics.shadowBlurSets, [], `${mapId} tunnel must not set shadowBlur`);
+        assert.equal(env.metrics.saveCount, env.metrics.restoreCount, `${mapId} tunnel save/restore mismatch`);
+        assert.equal(env.metrics.fillStyleUndefinedSets, 0, `${mapId} tunnel undefined fillStyle`);
+        assert.deepEqual(env.metrics.badStrokes, [], `${mapId} tunnel accidental rect stroke`);
+        assert.equal(env.metrics.rectOutsideSave, 0, `${mapId} tunnel rect() outside save/restore`);
+      }
+    }
+  }
+});

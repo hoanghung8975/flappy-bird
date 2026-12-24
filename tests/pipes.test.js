@@ -389,3 +389,131 @@ test("test_pipe_batch2_all_9_maps_cached_fallback_and_grain_safety", () => {
     }
   }
 });
+
+test("test_pipe_dynamic_layer_9_maps_and_external_sprite_gating", () => {
+  const env = createPipesSandbox({ allowOffscreenCanvas: true });
+  const t = env.api;
+
+  for (const mapId of t.mapOrder) {
+    t.setup("classic", mapId);
+    for (const wt of [0, 17, 45]) {
+      t.setWorldTime(wt);
+      if (mapId === "metroStreet") {
+        for (const phase of ["red", "yellow", "green"]) {
+          t.setStreetLightPhase(phase);
+          env.resetMetrics();
+          env.setActiveLabel(`dyn:${mapId}:wt=${wt}:${phase}`);
+          t.drawPipe(t.getSamplePipe({ passPulse: 0.7 }));
+          assert.deepEqual(env.metrics.badDrawImageArgs, []);
+          assert.deepEqual(env.metrics.shadowBlurSets, []);
+          assert.equal(env.metrics.saveCount, env.metrics.restoreCount);
+          assert.equal(env.metrics.fillStyleUndefinedSets, 0);
+          assert.deepEqual(env.metrics.badStrokes, []);
+        }
+      } else {
+        env.resetMetrics();
+        env.setActiveLabel(`dyn:${mapId}:wt=${wt}`);
+        t.drawPipe(t.getSamplePipe({
+          passPulse: 0.7,
+          isBreathing: mapId === "mysticForest",
+          isClosingNearMin: mapId === "mysticForest" && wt === 17
+        }));
+        assert.deepEqual(env.metrics.badDrawImageArgs, []);
+        assert.deepEqual(env.metrics.shadowBlurSets, []);
+        assert.equal(env.metrics.saveCount, env.metrics.restoreCount);
+        assert.equal(env.metrics.fillStyleUndefinedSets, 0);
+        assert.deepEqual(env.metrics.badStrokes, []);
+      }
+    }
+
+    // External 9-slice sprite gating: suppress procedural geometry-coupled overlays on 8 non-metro maps
+    t.MAP_PIPE_SPRITES[mapId] = { complete: true, naturalWidth: 128, naturalHeight: 320 };
+    env.resetMetrics();
+    env.setActiveLabel(`dyn:${mapId}:extSprite:idle`);
+    t.drawPipe(t.getSamplePipe({ passPulse: 0, isClosingNearMin: false }));
+    if (mapId === "metroStreet") {
+      assert.ok(env.metrics.strokeCount > 1, "metroStreet must still draw signal box over external sprite");
+    } else {
+      assert.equal(env.metrics.bezierOrQuadOps, 0, `${mapId} must suppress procedural bezier/quad overlays on external sprite`);
+      assert.equal(env.metrics.strokeCount, 1, `${mapId} external sprite must only stroke rim-light from drawPipeSprite9Slice`);
+    }
+
+    if (mapId === "mysticForest") {
+      const idleDraws = env.metrics.drawImageCalls;
+      env.resetMetrics();
+      env.setActiveLabel("dyn:mysticForest:extSprite:warn");
+      t.drawPipe(t.getSamplePipe({ passPulse: 0, isClosingNearMin: true }));
+      assert.ok(env.metrics.drawImageCalls > idleDraws || env.metrics.strokeCount > 1, "mysticForest warning glow must remain visible on external sprite");
+    }
+    delete t.MAP_PIPE_SPRITES[mapId];
+  }
+});
+
+test("test_pipe_special_states_sculpted_no_strokeRect_and_stacked", () => {
+  const env = createPipesSandbox({ allowOffscreenCanvas: true });
+  const t = env.api;
+  const gY = t.getGroundY();
+
+  t.setup("roguelike", "default");
+  t.setWorldTime(22);
+
+  // Individual states
+  for (const stateOverride of [
+    { isArmored: true },
+    { isGold: true },
+    { isMidasPipe: true },
+    { glitchTimer: 6 },
+    { isMoving: true, moveSpeed: 0.03, movePhase: 0 }
+  ]) {
+    env.resetMetrics();
+    env.setActiveLabel(`special:${Object.keys(stateOverride)[0]}`);
+    const p = t.getSamplePipe(stateOverride);
+    t.drawPipe(p);
+    if (stateOverride.glitchTimer) {
+      assert.equal(p.glitchTimer, 5, "glitchTimer must decrement by 1");
+    }
+    assert.equal(env.metrics.strokeRectOps, 0, `drawPipe must not use raw strokeRect for ${Object.keys(stateOverride)[0]}`);
+    assert.deepEqual(env.metrics.shadowBlurSets, []);
+    assert.equal(env.metrics.saveCount, env.metrics.restoreCount);
+    assert.equal(env.metrics.fillStyleUndefinedSets, 0);
+  }
+
+  // Stacked states on normal & ultra-short pipe + frozen moving check (Review Focus #3)
+  t.setRogueFreezeHazardTimer(0);
+  env.resetMetrics();
+  env.setActiveLabel("special:stacked:normal");
+  const stackedMoving = t.getSamplePipe({
+    isArmored: true, isGold: true, isMidasPipe: true, isMoving: true, moveSpeed: 0.04, movePhase: 0, glitchTimer: 6, passPulse: 0.9
+  });
+  t.drawPipe(stackedMoving);
+  assert.equal(stackedMoving.glitchTimer, 5);
+  assert.equal(env.metrics.strokeRectOps, 0);
+  const movingStrokes = env.metrics.strokeCount;
+
+  t.setRogueFreezeHazardTimer(30);
+  env.resetMetrics();
+  env.setActiveLabel("special:stacked:frozen");
+  t.drawPipe(t.getSamplePipe({
+    isArmored: true, isGold: true, isMidasPipe: true, isMoving: true, moveSpeed: 0.04, movePhase: 0, glitchTimer: 6, passPulse: 0.9
+  }));
+  assert.ok(env.metrics.strokeCount < movingStrokes, "Frozen moving pipe must suppress directional chevron arrows");
+  t.setRogueFreezeHazardTimer(0);
+
+  env.resetMetrics();
+  env.setActiveLabel("special:stacked:short");
+  t.drawPipe(t.getSamplePipe({
+    gapY: 20, gap: Math.max(120, gY - 34), isArmored: true, isGold: true, isMidasPipe: true, isMoving: true, glitchTimer: 4, passPulse: 0.8
+  }));
+  assert.equal(env.metrics.strokeRectOps, 0);
+  assert.equal(env.metrics.saveCount, env.metrics.restoreCount);
+  assert.deepEqual(env.metrics.badStrokes, []);
+
+  // Minimal sucked pipe safety with special state renderer
+  env.resetMetrics();
+  env.setActiveLabel("special:sucked");
+  t.setSuckedObjects([{ type: "pipe", x: 120, y: 200, rot: 0.1, scale: 0.7, gapY: 160, gap: 150, seed: 3.1 }]);
+  t.drawSuckedObjects();
+  t.setSuckedObjects([]);
+  assert.equal(env.metrics.fillStyleUndefinedSets, 0);
+  assert.equal(env.metrics.saveCount, env.metrics.restoreCount);
+});

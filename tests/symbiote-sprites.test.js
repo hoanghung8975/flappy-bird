@@ -9,8 +9,8 @@ const ROOT_DIR = path.join(__dirname, "..");
 const SPRITE_DIR = path.join(ROOT_DIR, "assets", "sprites", "symbiote");
 
 const EXPECTED_SPRITES = [
-  { key: "spiderSheet", file: "spider_sheet.png", width: 576, height: 192, frames: 3 },
-  { key: "venomSheet", file: "venom_sheet.png", width: 576, height: 192, frames: 3 },
+  { key: "spiderSheet", file: "spider_sheet.png", width: 1152, height: 192, frames: 6 },
+  { key: "venomSheet", file: "venom_sheet.png", width: 1152, height: 192, frames: 6 },
   { key: "spiderBullet", file: "spider_bullet.png", width: 128, height: 96 },
   { key: "spiderHeavy", file: "spider_heavy.png", width: 160, height: 160 },
   { key: "venomBullet", file: "venom_bullet.png", width: 160, height: 96 },
@@ -20,7 +20,15 @@ const EXPECTED_SPRITES = [
   { key: "spiderAura", file: "spider_aura.png", width: 192, height: 192 },
   { key: "venomAura", file: "venom_aura.png", width: 192, height: 192 },
   { key: "spiderDeathMask", file: "spider_death_mask.png", width: 160, height: 160 },
-  { key: "venomDeathSplat", file: "venom_death_splat.png", width: 160, height: 160 }
+  { key: "venomDeathSplat", file: "venom_death_splat.png", width: 160, height: 160 },
+  { key: "spiderFlapSheet", file: "spider_flap_sheet.png", width: 960, height: 160, frames: 5, minCellCov: 0.01 },
+  { key: "venomFlapSheet", file: "venom_flap_sheet.png", width: 960, height: 160, frames: 5, minCellCov: 0.01 },
+  { key: "spiderSoftPuff", file: "spider_soft_puff.png", width: 96, height: 96 },
+  { key: "venomSoftPuff", file: "venom_soft_puff.png", width: 96, height: 96 },
+  { key: "spiderWisp", file: "spider_wisp.png", width: 96, height: 48 },
+  { key: "venomWisp", file: "venom_wisp.png", width: 96, height: 48 },
+  { key: "spiderMote", file: "spider_mote.png", width: 36, height: 36 },
+  { key: "venomMote", file: "venom_mote.png", width: 36, height: 36 }
 ];
 
 function paethPredictor(a, b, c) {
@@ -258,7 +266,9 @@ function createSymbioteSandbox(opts = {}) {
       getReadySymbioteSprite,
       skinForms,
       drawBirdAt,
+      drawBird,
       drawSkinBackMotif,
+      getBirdBackMotifAlpha,
       drawShowcaseCard,
       spawnPlayerAttack,
       drawPlayerProjectiles,
@@ -276,7 +286,7 @@ function createSymbioteSandbox(opts = {}) {
       pushParticle: (p) => particles.push(p),
       pushProjectile: (p) => playerProjectiles.push(p),
       pushAfterimage: (ai) => afterimages.push(ai),
-      getState: () => ({ particles, playerProjectiles, afterimages, boss }),
+      getState: () => ({ particles, playerProjectiles, afterimages, boss, dualAuraTimer, birdBuffAuraAlpha }),
       setState: (opts = {}) => {
         if (opts.state !== undefined) state = opts.state;
         if (opts.selectedMode !== undefined) selectedMode = opts.selectedMode;
@@ -286,6 +296,10 @@ function createSymbioteSandbox(opts = {}) {
         if (opts.worldTime !== undefined) worldTime = opts.worldTime;
         if (opts.flapPulse !== undefined) flapPulse = opts.flapPulse;
         if (opts.transformFlash !== undefined) transformFlash = opts.transformFlash;
+        if (opts.dualAuraTimer !== undefined) dualAuraTimer = opts.dualAuraTimer;
+        if (opts.birdBuffAuraAlpha !== undefined) birdBuffAuraAlpha = opts.birdBuffAuraAlpha;
+        if (opts.bossShield !== undefined) bossShield = opts.bossShield;
+        if (opts.heavenShield !== undefined) heavenShield = opts.heavenShield;
       },
       loadMockSprites: () => {
         for (const spec of ${JSON.stringify(EXPECTED_SPRITES)}) {
@@ -338,9 +352,10 @@ test("test_symbiote_png_assets_integrity_margins_and_directory_parity", () => {
       assert.equal(alphaAt(info.width - 1, y), 0, `${spec.file} right edge opaque at y=${y}`);
     }
 
-    // Per-cell coverage for 3-frame sprite sheets, plus zero chroma-green leak
+    // Per-cell coverage for multi-frame sprite sheets, plus zero chroma-green leak
     if (spec.frames) {
       const fw = Math.floor(info.width / spec.frames);
+      const minCov = spec.minCellCov || 0.05;
       for (let f = 0; f < spec.frames; f++) {
         let cellOpaque = 0;
         for (let y = 0; y < info.height; y++) {
@@ -350,7 +365,7 @@ test("test_symbiote_png_assets_integrity_margins_and_directory_parity", () => {
           }
         }
         const cov = cellOpaque / (fw * info.height);
-        assert.ok(cov > 0.05, `${spec.file} frame ${f} opaque coverage (${(cov * 100).toFixed(1)}%) must exceed 5%`);
+        assert.ok(cov > minCov, `${spec.file} frame ${f} opaque coverage (${(cov * 100).toFixed(1)}%) must exceed ${(minCov * 100).toFixed(1)}%`);
       }
     }
 
@@ -368,10 +383,10 @@ test("test_symbiote_png_assets_integrity_margins_and_directory_parity", () => {
   }
 });
 
-test("test_symbiote_sw_precaches_all_12_sprites_v8", () => {
+test("test_symbiote_sw_precaches_all_20_sprites_v9", () => {
   const sw = fs.readFileSync(path.join(ROOT_DIR, "sw.js"), "utf8");
   const match = sw.match(/CACHE_NAME\s*=\s*"flappy-bird-pwa-v(\d+)"/);
-  assert.ok(match && Number(match[1]) >= 8, "sw.js CACHE_NAME must be v8 or newer");
+  assert.ok(match && Number(match[1]) >= 9, "sw.js CACHE_NAME must be v9 or newer");
   for (const spec of EXPECTED_SPRITES) {
     const url = `./assets/sprites/symbiote/${spec.file}`;
     assert.ok(sw.includes(`"${url}"`), `sw.js CORE_ASSETS must include ${url}`);
@@ -380,7 +395,7 @@ test("test_symbiote_sw_precaches_all_12_sprites_v8", () => {
 
 test("test_symbiote_lazy_image_loader_and_invalid_dimensions_fallback", () => {
   const { api, metrics, resetMetrics, imageInstances } = createSymbioteSandbox({ mockImage: true });
-  assert.equal(Object.keys(api.SYMBIOTE_SPRITE_URLS).length, 12);
+  assert.equal(Object.keys(api.SYMBIOTE_SPRITE_URLS).length, 20);
   assert.equal(api.getSymbioteSprite("missingKey"), null);
   assert.equal(api.getReadySymbioteSprite("missingKey"), null);
 
@@ -426,11 +441,11 @@ test("test_symbiote_bird_sheets_loaded_and_fallback_with_state_isolation", () =>
     assert.equal(metrics.shadowBlurSets.length, 0);
   }
 
-  // Loaded sprite sheet path slices exact 192x192 cells and animates frames
+  // Loaded sprite sheet path slices exact 192x192 cells across 6-frame sheet
   api.loadMockSprites();
   for (const form of ["spider", "venom"]) {
     const seenFrames = new Set();
-    for (const [wt, fp] of [[0, 0.0], [10, 0.0], [14, 0.25], [16, 0.65]]) {
+    for (const [wt, fp] of [[0, 0.0], [10, 0.0], [14, 0.25], [16, 0.65], [18, 0.90]]) {
       api.setState({ state: "playing", selectedMode: "classic", equippedSkin: "symbioteWeaver", form, worldTime: wt, flapPulse: fp });
       const before = snapshotCtx();
       resetMetrics();
@@ -439,7 +454,7 @@ test("test_symbiote_bird_sheets_loaded_and_fallback_with_state_isolation", () =>
       const sheetCalls = metrics.drawImageCalls.filter((c) => c.img && c.img.__key === sheetKey);
       assert.equal(sheetCalls.length, 1, `Loaded '${form}' must blit 1 frame from ${sheetKey}`);
       const [sx, sy, sw, sh] = sheetCalls[0].args;
-      assert.ok([0, 192, 384].includes(sx), `Unexpected sheet sx=${sx}`);
+      assert.ok([0, 192, 384, 576, 768, 960].includes(sx), `Unexpected sheet sx=${sx}`);
       assert.equal(sy, 0);
       assert.equal(sw, 192);
       assert.equal(sh, 192);
@@ -601,29 +616,34 @@ test("test_symbiote_vfx_triggers_and_afterimages_all_causes", () => {
       assert.equal(metrics.shadowBlurSets.length, 0);
     }
 
-    // Flap skill VFX (assert emitted kind & Spider-Verse accent colors)
+    // Flap skill VFX (5-frame painterly cross-fade flipbook + soft micro-particles, ZERO shockwave circles)
     api.setState({ state: "playing", selectedMode: "bossRaid", equippedSkin: "symbioteWeaver", form });
     api.clearLists();
     api.triggerSkinFlapSkill();
     const flapPts = api.getState().particles;
-    if (form === "venom") {
-      assert.ok(flapPts.some((p) => p.kind === "symbioteLash"), "Venom flap must emit symbioteLash");
-      assert.ok(flapPts.some((p) => p.color === "#e879f9"), "Venom flap must include magenta accent");
-    } else {
-      assert.ok(flapPts.some((p) => p.kind === "webBurst"), "Spider flap must emit webBurst");
-      assert.ok(flapPts.some((p) => p.color === "#22d3ee"), "Spider flap must include cyan accent");
-    }
+    assert.ok(flapPts.some((p) => p.kind === "symbioteFlapFlipbook" && p.form === form), `${form} flap must emit symbioteFlapFlipbook`);
+    assert.ok(!flapPts.some((p) => p.kind === "shockwave"), `${form} flap must NOT emit generic shockwave circles`);
+    resetMetrics();
+    assert.doesNotThrow(() => api.drawParticles());
+    assert.ok(
+      metrics.drawImageCalls.some((c) => c.img.__key === (form === "venom" ? "venomFlapSheet" : "spiderFlapSheet")),
+      `drawParticles must render ${form} 5-frame flap flipbook sprite`
+    );
+    assert.equal(metrics.saveCount, metrics.restoreCount);
+    assert.equal(metrics.shadowBlurSets.length, 0);
 
-    // Transform toggle flips form and emits target-form burst
+    // Transform toggle flips form, triggers 1.2s dualAuraTimer, and emits painterly flipbook burst (zero shockwaves)
     api.clearLists();
     api.toggleDualForm("symbioteWeaver");
     const flipped = api.skinForms.symbioteWeaver;
     assert.equal(flipped, form === "venom" ? "spider" : "venom");
+    assert.equal(api.getState().dualAuraTimer, 72, "toggleDualForm must activate ~1.2s (72 frame) aura timer");
     const tfPts = api.getState().particles;
     assert.ok(
-      tfPts.some((p) => p.kind === (flipped === "venom" ? "symbioteLash" : "webBurst")),
-      `toggleDualForm to '${flipped}' must emit matching burst`
+      tfPts.some((p) => p.kind === "symbioteFlapFlipbook" && p.form === flipped),
+      `toggleDualForm to '${flipped}' must emit matching painterly flipbook burst`
     );
+    assert.ok(!tfPts.some((p) => p.kind === "shockwave"), "symbioteWeaver transform must NOT emit generic shockwave circles");
 
     // Explicitly restore form before verifying spawnPlayerAttack + spawnHitImpact for `form`
     api.setState({ form });
@@ -653,5 +673,55 @@ test("test_symbiote_vfx_triggers_and_afterimages_all_causes", () => {
     assert.deepEqual(snapshotCtx(), before, "drawAfterimages must not leak canvas state");
     assert.ok(metrics.pathOps + metrics.drawImageCalls.length >= 2);
     assert.equal(metrics.shadowBlurSets.length, 0);
+  }
+});
+
+test("test_conditional_back_aura_all_dual_form_skins", () => {
+  const { api, metrics, resetMetrics } = createSymbioteSandbox();
+  api.loadMockSprites();
+
+  const dualSkins = [
+    "symbioteWeaver", "cyberPrime", "kitsuneSpirit", "celestialFallen",
+    "twinDragon", "shinobiShogun", "anubisHorus"
+  ];
+
+  for (const skinId of dualSkins) {
+    // 1. Normal flight: back aura MUST be OFF (0)
+    api.setState({
+      state: "playing",
+      selectedMode: "classic",
+      selectedMap: "default",
+      equippedSkin: skinId,
+      dualAuraTimer: 0,
+      birdBuffAuraAlpha: 0,
+      bossShield: false,
+      heavenShield: false
+    });
+    assert.equal(api.getBirdBackMotifAlpha(skinId), 0, `${skinId} aura must be OFF during normal flight`);
+    if (skinId === "symbioteWeaver") {
+      resetMetrics();
+      api.drawBird();
+      assert.ok(
+        !metrics.drawImageCalls.some((c) => c.img.__key === "spiderAura" || c.img.__key === "venomAura"),
+        "symbioteWeaver must NOT draw aura sprite during normal flight"
+      );
+    }
+
+    // 2. After dual-form switch: aura turns ON for ~1.2s
+    api.toggleDualForm(skinId);
+    assert.ok(api.getBirdBackMotifAlpha(skinId) > 0.7, `${skinId} aura must flare ON after toggleDualForm`);
+    if (skinId === "symbioteWeaver") {
+      resetMetrics();
+      api.drawBird();
+      assert.ok(
+        metrics.drawImageCalls.some((c) => c.img.__key === "spiderAura" || c.img.__key === "venomAura"),
+        "symbioteWeaver must draw aura sprite during 1.2s transform window"
+      );
+    }
+
+    // 3. Shield/buff active (after transform timer ends): soft translucent aura
+    api.setState({ dualAuraTimer: 0, birdBuffAuraAlpha: 0, bossShield: true });
+    const buffAlpha = api.getBirdBackMotifAlpha(skinId);
+    assert.ok(buffAlpha >= 0.35 && buffAlpha <= 0.50, `${skinId} shield/buff aura must be soft translucent (got ${buffAlpha})`);
   }
 });

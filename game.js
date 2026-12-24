@@ -1656,6 +1656,36 @@
     let transformFlashColor = "#f97316";
     let postFxPulse = 0;
     let postFxColor = "#38bdf8";
+    const DUAL_AURA_TRANSFORM_MAX = 72; // ~1.2 giây ở 60fps
+    let dualAuraTimer = 0;
+    let birdBuffAuraAlpha = 0;
+    let symbioteFlapCycle = 0;
+
+    function hasActiveBirdBuffOrShield() {
+      if (state !== "playing") return false;
+      const mapMech = window.RogueCore && typeof window.RogueCore.isMapMechanicActive === "function"
+        ? window.RogueCore.isMapMechanicActive(selectedMode)
+        : false;
+      return Boolean(
+        (mapMech && heavenShield) ||
+        (selectedMode === "tapGlide" && tunnelShield) ||
+        bossShield ||
+        shieldInvuln > 0 ||
+        magnetTimer > 0 ||
+        hyperTimer > 0 ||
+        shrinkTimer > 0 ||
+        (mapMech && selectedMap === "clockworkRealm" && slowMoTimer > 0) ||
+        (selectedMode === "tapGlide" && selectedMap === "clockworkRealm" && tunnelSlowTimer > 0)
+      );
+    }
+
+    function getBirdBackMotifAlpha(skinId = equippedSkin) {
+      if (!skins[skinId]?.dualForm) return 0;
+      const tfRatio = dualAuraTimer > 0 ? Math.min(1, dualAuraTimer / DUAL_AURA_TRANSFORM_MAX) : 0;
+      const tfAlpha = tfRatio > 0 ? Math.min(0.88, Math.pow(tfRatio, 0.7) * 0.92) : 0;
+      const liveBuffAlpha = hasActiveBirdBuffOrShield() ? Math.max(birdBuffAuraAlpha, 0.42) : birdBuffAuraAlpha;
+      return Math.max(tfAlpha, liveBuffAlpha);
+    }
 
     function triggerPostFxPulse(color, strength = 0.85) {
       postFxColor = color || "#38bdf8";
@@ -1900,6 +1930,7 @@
       }
 
       if (!targetSkin || !skins[targetSkin]?.dualForm) return;
+      dualAuraTimer = DUAL_AURA_TRANSFORM_MAX;
 
       const panelX = Math.round(W / 2 - 210);
       const fx = state === "menu" ? panelX + 210 : state === "shop" ? W / 2 : bird.x;
@@ -1951,53 +1982,35 @@
         saveSkinForms();
         screenShake = 8;
         const isVenom = skinForms.symbioteWeaver === "venom";
+        const form = isVenom ? "venom" : "spider";
         const c1 = isVenom ? "#7e22ce" : "#dc2626";
-        const c2 = isVenom ? "#0f172a" : "#ffffff";
         transformFlash = 1.0;
         transformFlashColor = c1;
 
         particles.push({
-          x: fx, y: fy, vx: 0, vy: 0,
-          life: 22, maxLife: 22, color: c1, kind: "shockwave", size: 16
+          x: fx - 4, y: fy, vx: -0.75, vy: 0, drag: 0.96,
+          life: 30, maxLife: 30, form, rot: 0, flipY: 1,
+          kind: "symbioteFlapFlipbook", size: 0.88
         });
-        particles.push({
-          x: fx, y: fy, vx: 0, vy: 0,
-          life: 28, maxLife: 28, color: c2, kind: "shockwave", size: 26
-        });
-        if (isVenom) {
+        for (let i = 0; i < 4; i++) {
+          const a = (i / 4) * Math.PI * 2 + 0.4;
           particles.push({
-            x: fx - 6, y: fy, vx: -1.5, vy: 0,
-            life: 28, maxLife: 28, color: "#7e22ce", subColor: "#0f172a",
-            kind: "symbioteLash", size: 1.4
+            x: fx + Math.cos(a) * 12, y: fy + Math.sin(a) * 12,
+            vx: Math.cos(a) * 1.8 - 0.7, vy: Math.sin(a) * 1.6,
+            drag: 0.91, rot: a, rotSpeed: 0.03,
+            life: 28, maxLife: 28, form,
+            kind: "symbioteSoftPuff", size: 0.56
           });
-          for (let i = 0; i < 18; i++) {
-            const a = (i / 18) * Math.PI * 2;
-            const spd = 2.5 + Math.random() * 2.5;
-            particles.push({
-              x: fx, y: fy,
-              vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
-              life: 26 + Math.random() * 12, maxLife: 38,
-              color: i % 3 === 0 ? "#a855f7" : (i % 3 === 1 ? "#3b0764" : "#e879f9"),
-              kind: "wisp", size: 5.5
-            });
-          }
-        } else {
+        }
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2;
           particles.push({
-            x: fx - 4, y: fy, vx: -1.2, vy: 0,
-            life: 28, maxLife: 28, color: "#ffffff", subColor: "#dc2626",
-            kind: "webBurst", size: 1.3
+            x: fx + Math.cos(a) * 14, y: fy + Math.sin(a) * 14,
+            vx: Math.cos(a) * 2.2, vy: Math.sin(a) * 2.2,
+            drag: 0.94, phase: i,
+            life: 32, maxLife: 32, form,
+            kind: "symbioteDreamMote", size: 0.38
           });
-          for (let i = 0; i < 18; i++) {
-            const a = (i / 18) * Math.PI * 2;
-            const spd = 2.5 + Math.random() * 2.2;
-            particles.push({
-              x: fx, y: fy,
-              vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
-              life: 26 + Math.random() * 10, maxLife: 36,
-              color: i % 3 === 0 ? "#ffffff" : (i % 3 === 1 ? "#dc2626" : "#22d3ee"),
-              kind: "star", size: 4.5
-            });
-          }
         }
       } else if (targetSkin === "bladeSovereign") {
         skinForms.bladeSovereign = skinForms.bladeSovereign === "divine" ? "abyssal" : "divine";
@@ -2502,50 +2515,72 @@
         }
       } else if (id === "symbioteWeaver") {
         const isVenom = skinForms.symbioteWeaver === "venom";
-        if (isVenom) {
-          particles.push({
-            x: bird.x - 10, y: bird.y,
-            vx: -2.2, vy: 0,
-            life: 24, maxLife: 24,
-            color: "#7e22ce", subColor: "#0f172a",
-            kind: "symbioteLash", size: 1.15
-          });
-          particles.push({
-            x: bird.x - 4, y: bird.y, vx: 0, vy: 0,
-            life: 18, maxLife: 18, color: "#581c87", kind: "shockwave", size: 14
-          });
-          for (let i = 0; i < 8; i++) {
-            const spd = 2.4 + Math.random() * 2.2;
-            const a = Math.PI - 0.7 + (i / 7) * 1.4;
+        const form = isVenom ? "venom" : "spider";
+        const styleIdx = symbioteFlapCycle % 3;
+        symbioteFlapCycle++;
+
+        // 1. Flipbook 5 frame nét cọ vuốt nhọn cross-fade 60fps (~450ms, scale gọn ôm sát cánh)
+        particles.push({
+          x: bird.x - 8, y: bird.y + 3,
+          vx: -1.15, vy: 0.18, drag: 0.96,
+          rot: (Math.random() - 0.5) * 0.20,
+          flipY: (symbioteFlapCycle % 2 === 0) ? 1 : -1,
+          life: 27, maxLife: 27, form,
+          kind: "symbioteFlapFlipbook", size: 0.56 + Math.random() * 0.08
+        });
+
+        // 2. Lớp hạt phụ họa kiểu Hollow Knight / PvZ (luân phiên 3 sắc thái mềm, 0 vòng tròn/khối nhựa)
+        if (styleIdx === 0) {
+          for (let i = 0; i < 2; i++) {
+            const dir = i === 0 ? -1 : 1;
             particles.push({
-              x: bird.x - 10, y: bird.y,
-              vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
-              life: 22 + Math.random() * 10, maxLife: 32,
-              color: i % 3 === 0 ? "#e879f9" : (i % 3 === 1 ? "#9333ea" : "#18181b"),
-              kind: "wisp", size: 5.2
+              x: bird.x - 15, y: bird.y + dir * 8,
+              vx: -2.4 - Math.random() * 0.8, vy: dir * (0.35 + Math.random() * 0.25),
+              drag: 0.93, rot: dir * 0.16, rotSpeed: dir * 0.011,
+              life: 27, maxLife: 27, form,
+              kind: "symbioteFeatherWisp", size: 0.44 + Math.random() * 0.10
             });
           }
+          for (let i = 0; i < 2; i++) {
+            particles.push({
+              x: bird.x - 14 - Math.random() * 8, y: bird.y + (Math.random() - 0.5) * 18,
+              vx: -1.2 - Math.random() * 0.8, vy: -0.25 - Math.random() * 0.35,
+              drag: 0.965, phase: Math.random() * Math.PI * 2,
+              life: 34, maxLife: 34, form,
+              kind: "symbioteDreamMote", size: 0.25 + Math.random() * 0.16
+            });
+          }
+        } else if (styleIdx === 1) {
+          for (let i = 0; i < 2; i++) {
+            const dir = i === 0 ? -1 : 1;
+            particles.push({
+              x: bird.x - 15 - i * 6, y: bird.y + dir * 7,
+              vx: -1.5 - Math.random() * 0.7, vy: dir * 0.25 - 0.15,
+              drag: 0.93, rot: Math.random() * Math.PI * 2, rotSpeed: dir * 0.018,
+              life: 30, maxLife: 30, form,
+              kind: "symbioteSoftPuff", size: 0.34 + Math.random() * 0.10
+            });
+          }
+          particles.push({
+            x: bird.x - 16, y: bird.y + 2,
+            vx: -2.6, vy: 0.12, drag: 0.93, rot: 0.05, rotSpeed: -0.008,
+            life: 26, maxLife: 26, form,
+            kind: "symbioteFeatherWisp", size: 0.48
+          });
         } else {
           particles.push({
-            x: bird.x - 8, y: bird.y,
-            vx: -1.6, vy: 0,
-            life: 24, maxLife: 24,
-            color: "#ffffff", subColor: "#dc2626",
-            kind: "webBurst", size: 1.1
+            x: bird.x - 15, y: bird.y + 3,
+            vx: -1.4, vy: -0.12, drag: 0.93, rot: Math.random() * Math.PI * 2, rotSpeed: 0.015,
+            life: 28, maxLife: 28, form,
+            kind: "symbioteSoftPuff", size: 0.40
           });
-          particles.push({
-            x: bird.x - 4, y: bird.y, vx: 0, vy: 0,
-            life: 18, maxLife: 18, color: "#22d3ee", kind: "shockwave", size: 14
-          });
-          for (let i = 0; i < 8; i++) {
-            const spd = 2.2 + Math.random() * 2.0;
-            const a = Math.PI - 0.65 + (i / 7) * 1.3;
+          for (let i = 0; i < 4; i++) {
             particles.push({
-              x: bird.x - 10, y: bird.y,
-              vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
-              life: 22 + Math.random() * 10, maxLife: 32,
-              color: i % 3 === 0 ? "#ffffff" : (i % 3 === 1 ? "#dc2626" : "#22d3ee"),
-              kind: "star", size: 4.2
+              x: bird.x - 12 - Math.random() * 12, y: bird.y + (Math.random() - 0.5) * 22,
+              vx: -1.1 - Math.random() * 1.0, vy: (Math.random() - 0.5) * 0.85 - 0.2,
+              drag: 0.96, phase: Math.random() * Math.PI * 2,
+              life: 32 + Math.floor(Math.random() * 10), maxLife: 40, form,
+              kind: "symbioteDreamMote", size: 0.22 + Math.random() * 0.18
             });
           }
         }
@@ -3141,6 +3176,8 @@
       screenShake = 0;
       portalFlash = 0;
       transformFlash = 0;
+      dualAuraTimer = 0;
+      birdBuffAuraAlpha = 0;
       postFxPulse = 0;
       fireworkTimer = 0;
     }
@@ -5475,42 +5512,25 @@
           break;
         }
         case "symbiote": {
-          const isVenom = skinForms.symbioteWeaver === "venom";
-          if (isVenom) {
+          const form = skinForms.symbioteWeaver === "venom" ? "venom" : "spider";
+          if (Math.random() < 0.55) {
             particles.push({
-              x: baseX - 8, y: baseY,
-              vx: -2.2 - Math.random() * 1.5,
-              vy: (Math.random() - 0.5) * 1.8,
-              life: 28, maxLife: 28,
-              color: Math.random() < 0.6 ? "#7e22ce" : "#18181b",
-              kind: "wisp", size: 4.8
-            });
-            particles.push({
-              x: baseX - 12, y: baseY + (Math.random() - 0.5) * 8,
-              vx: -2.0 - Math.random() * 1.2,
-              vy: -0.4 + (Math.random() - 0.5) * 1.2,
-              life: 22, maxLife: 22,
-              color: "#a855f7",
-              kind: "pixel", size: 3.5
-            });
-          } else {
-            particles.push({
-              x: baseX - 8, y: baseY,
-              vx: -2.0 - Math.random() * 1.2,
-              vy: (Math.random() - 0.5) * 1.2,
-              life: 26, maxLife: 26,
-              color: Math.random() < 0.6 ? "rgba(255,255,255,0.85)" : "#dc2626",
-              kind: "star", size: 3.5
-            });
-            particles.push({
-              x: baseX - 12, y: baseY + (Math.random() - 0.5) * 8,
-              vx: -1.8 - Math.random() * 1.0,
-              vy: Math.sin(worldTime * 0.2) * 1.0,
-              life: 24, maxLife: 24,
-              color: "#38bdf8",
-              kind: "spark", size: 3.0
+              x: baseX - 10, y: baseY + (Math.random() - 0.5) * 8,
+              vx: -1.4 - Math.random() * 0.8,
+              vy: (Math.random() - 0.5) * 0.6 - 0.1,
+              drag: 0.94, rot: Math.random() * Math.PI * 2, rotSpeed: (Math.random() - 0.5) * 0.03,
+              life: 24, maxLife: 24, form,
+              kind: "symbioteSoftPuff", size: 0.24 + Math.random() * 0.10
             });
           }
+          particles.push({
+            x: baseX - 12, y: baseY + (Math.random() - 0.5) * 12,
+            vx: -1.3 - Math.random() * 0.8,
+            vy: (Math.random() - 0.5) * 0.7 - 0.15,
+            drag: 0.96, phase: Math.random() * Math.PI * 2,
+            life: 26, maxLife: 26, form,
+            kind: "symbioteDreamMote", size: 0.20 + Math.random() * 0.14
+          });
           break;
         }
         case "tide":
@@ -14906,6 +14926,10 @@
       if (screenShake > 0) screenShake = Math.max(0, screenShake - 0.8 * dt);
       if (portalFlash > 0) portalFlash = Math.max(0, portalFlash - 0.045 * dt);
       if (transformFlash > 0) transformFlash = Math.max(0, transformFlash - (1 / 15) * dt);
+      if (dualAuraTimer > 0) dualAuraTimer = Math.max(0, dualAuraTimer - dt);
+      const targetBuffAura = hasActiveBirdBuffOrShield() ? 0.42 : 0;
+      birdBuffAuraAlpha += (targetBuffAura - birdBuffAuraAlpha) * Math.min(1, 0.14 * dt);
+      if (Math.abs(birdBuffAuraAlpha - targetBuffAura) < 0.005) birdBuffAuraAlpha = targetBuffAura;
       if (postFxPulse > 0) postFxPulse = Math.max(0, postFxPulse - 0.065 * dt);
       if (flapPulse > 0) flapPulse = Math.max(0, flapPulse - 0.06 * dt);
       if (unlockBanner) {
@@ -15080,6 +15104,14 @@
           particle.rot = (particle.rot || 0) + particle.rotSpeed * dt;
         }
 
+        if (particle.drag) {
+          const d = Math.pow(particle.drag, dt);
+          particle.vx = (particle.vx || 0) * d;
+          particle.vy = (particle.vy || 0) * d;
+        }
+        if (particle.kind === "symbioteDreamMote") {
+          particle.y += Math.sin(worldTime * 0.14 + (particle.phase || 0)) * 0.35 * dt;
+        }
         if (particle.kind === "shockwave" || particle.kind === "timeRing" || particle.kind === "pixelShockwave") {
           particle.size += 3.5 * dt;
         } else if (particle.kind === "implosion") {
@@ -17154,7 +17186,15 @@
       spiderAura: "./assets/sprites/symbiote/spider_aura.png",
       venomAura: "./assets/sprites/symbiote/venom_aura.png",
       spiderDeathMask: "./assets/sprites/symbiote/spider_death_mask.png",
-      venomDeathSplat: "./assets/sprites/symbiote/venom_death_splat.png"
+      venomDeathSplat: "./assets/sprites/symbiote/venom_death_splat.png",
+      spiderFlapSheet: "./assets/sprites/symbiote/spider_flap_sheet.png",
+      venomFlapSheet: "./assets/sprites/symbiote/venom_flap_sheet.png",
+      spiderSoftPuff: "./assets/sprites/symbiote/spider_soft_puff.png",
+      venomSoftPuff: "./assets/sprites/symbiote/venom_soft_puff.png",
+      spiderWisp: "./assets/sprites/symbiote/spider_wisp.png",
+      venomWisp: "./assets/sprites/symbiote/venom_wisp.png",
+      spiderMote: "./assets/sprites/symbiote/spider_mote.png",
+      venomMote: "./assets/sprites/symbiote/venom_mote.png"
     };
     const SYMBIOTE_SPRITES = {};
 
@@ -20858,13 +20898,29 @@
       if (rigPose) ctx.scale(rigPose.squashX, rigPose.squashY);
 
       const sheet = getReadySymbioteSprite(isVenom ? "venomSheet" : "spiderSheet");
-      if (sheet && sheet.naturalWidth >= 3 && typeof ctx.drawImage === "function") {
-        const fw = Math.max(1, Math.floor(sheet.naturalWidth / 3));
+      if (sheet && sheet.naturalWidth >= 3 && sheet.naturalHeight > 0 && typeof ctx.drawImage === "function") {
+        const frameCount = Math.max(1, Math.round(sheet.naturalWidth / sheet.naturalHeight));
+        const fw = Math.max(1, Math.floor(sheet.naturalWidth / frameCount));
         const fh = sheet.naturalHeight;
-        let frameIdx = 1;
-        if (isVenom) {
+        let frameIdx = frameCount >= 6 ? 2 : 1;
+        if (frameCount >= 6) {
+          // Chu kỳ 6 frame chuẩn Flappy Bird: 0 Peak Up, 1 Catch, 2 Glide, 3 Down/Roar, 4 Thrust, 5 Recovery
+          if (flapPulse > 0.06) {
+            const seq = [3, 4, 5, 0, 1, 2];
+            const progress = Math.max(0, Math.min(0.999, 1 - flapPulse));
+            frameIdx = seq[Math.floor(progress * seq.length)];
+          } else {
+            const vy = bird.velocity || 0;
+            frameIdx = vy > 3.2 ? 0 : (Math.sin(worldTime * 0.16) > 0.35 ? 1 : 2);
+          }
+        } else if (isVenom) {
           const snapWave = Math.sin(worldTime * 0.24);
           frameIdx = flapPulse > 0.38 ? 2 : (flapPulse > 0.12 || snapWave > 0.45 ? 1 : 0);
+        } else {
+          frameIdx = flapPulse > 0.42 ? 2 : (flapPulse > 0.16 ? 0 : (Math.sin(worldTime * 0.34) > 0.2 ? 0 : 1));
+        }
+
+        if (isVenom) {
           // 4 xúc tu cộng sinh uốn lượn vật lý phía sau thân sprite 60fps
           for (let t = 0; t < 4; t++) {
             const offY = (t - 1.5) * 6.2;
@@ -20877,8 +20933,6 @@
               { x: -10 - tLen, y: offY + w2 * 0.85 }
             ], 4.8, 0.7, "#3b0764", t % 2 === 1 ? "#e879f9" : "#a855f7", 0.9);
           }
-        } else {
-          frameIdx = flapPulse > 0.42 ? 2 : (flapPulse > 0.16 ? 0 : (Math.sin(worldTime * 0.34) > 0.2 ? 0 : 1));
         }
 
         if (flapPulse > 0.25 || transformFlash > 0.15) {
@@ -24455,10 +24509,12 @@
       ctx.restore();
     }
 
-    function drawSkinBackMotif(skinId = equippedSkin, bScale = 1, centerX = bird.x - 4, centerY = bird.y) {
+    function drawSkinBackMotif(skinId = equippedSkin, bScale = 1, centerX = bird.x - 4, centerY = bird.y, alphaMult = 1) {
       if (!skins[skinId]?.dualForm) return;
       if (bScale < 0.78) return;
+      if (alphaMult <= 0.01) return;
       ctx.save();
+      ctx.globalAlpha = (ctx.globalAlpha || 1) * alphaMult;
       ctx.translate(centerX, centerY);
       ctx.scale(bScale, bScale);
       const ink = "#09090b";
@@ -24694,7 +24750,7 @@
         ctx.rotate(worldTime * (isVenom ? -0.045 : 0.032));
         ctx.scale(pulse, pulse);
         if (auraImg && typeof ctx.drawImage === "function") {
-          ctx.globalAlpha = isVenom ? 0.86 : 0.82;
+          ctx.globalAlpha = (isVenom ? 0.86 : 0.82) * alphaMult;
           ctx.drawImage(auraImg, -36, -36, 72, 72);
         } else if (isVenom) {
           // Dự phòng xoáy mực cộng sinh đen-tím điêu khắc (zero fillRect, zero shadowBlur)
@@ -24769,7 +24825,10 @@
       }
       drawBirdRibbonTrail();
       drawAfterimages();
-      drawSkinBackMotif(equippedSkin, getEffectiveBirdRadius() / bird.radius);
+      const backMotifAlpha = getBirdBackMotifAlpha(equippedSkin);
+      if (backMotifAlpha > 0.01) {
+        drawSkinBackMotif(equippedSkin, getEffectiveBirdRadius() / bird.radius, bird.x - 4, bird.y, backMotifAlpha);
+      }
 
       const mapMech = window.RogueCore.isMapMechanicActive(selectedMode);
 
@@ -25345,6 +25404,106 @@
               ctx.quadraticCurveTo(-20, lOff + wSpd, -45, lOff - wSpd * 0.8);
               ctx.stroke();
             }
+          }
+        } else if (particle.kind === "symbioteFlapFlipbook") {
+          // Flipbook 5 frame nét cọ vuốt nhọn kiểu Hollow Knight / PvZ với nội suy cross-fade smoothstep 60fps
+          const isV = particle.form === "venom";
+          const sheet = getReadySymbioteSprite(isV ? "venomFlapSheet" : "spiderFlapSheet");
+          const t = Math.max(0, Math.min(1, 1 - alpha));
+          const easeOut = 1 - Math.pow(1 - t, 3);
+          const fadeIn = Math.min(1, t / 0.12);
+          const fadeOut = alpha < 0.35 ? (alpha / 0.35) : 1;
+          const baseAlpha = fadeIn * fadeOut * 0.94;
+          const sc = (particle.size || 0.6) * (0.86 + easeOut * 0.24);
+          ctx.translate(particle.x, particle.y);
+          ctx.rotate(particle.rot || 0);
+          ctx.scale(sc, sc * (particle.flipY || 1));
+          if (sheet && sheet.naturalWidth >= 5 && sheet.naturalHeight > 0 && typeof ctx.drawImage === "function") {
+            const frames = 5;
+            const fw = Math.floor(sheet.naturalWidth / frames);
+            const fh = sheet.naturalHeight;
+            const fFloat = Math.min(frames - 1.0001, Math.max(0, t * (frames - 1)));
+            const f0 = Math.floor(fFloat);
+            const f1 = Math.min(frames - 1, f0 + 1);
+            const rawBlend = fFloat - f0;
+            const blend = rawBlend * rawBlend * (3 - 2 * rawBlend);
+            if (1 - blend > 0.01) {
+              ctx.globalAlpha = baseAlpha * (1 - blend);
+              ctx.drawImage(sheet, f0 * fw, 0, fw, fh, -124, -80, 192, 160);
+            }
+            if (blend > 0.01) {
+              ctx.globalAlpha = baseAlpha * blend;
+              ctx.drawImage(sheet, f1 * fw, 0, fw, fh, -124, -80, 192, 160);
+            }
+          } else {
+            // Dự phòng nét cọ vuốt nhọn mềm khi sprite chưa tải xong
+            ctx.globalAlpha = baseAlpha * 0.78;
+            ctx.fillStyle = isV ? "#a855f7" : "#bae6fd";
+            ctx.beginPath();
+            ctx.moveTo(20, -48);
+            ctx.bezierCurveTo(-18, -32, -32, 0, -24, 34);
+            ctx.bezierCurveTo(-16, 48, 0, 56, 20, 60);
+            ctx.bezierCurveTo(-4, 46, -12, 24, -10, 0);
+            ctx.bezierCurveTo(-8, -22, 4, -36, 20, -48);
+            ctx.closePath();
+            ctx.fill();
+          }
+        } else if (particle.kind === "symbioteSoftPuff") {
+          const isV = particle.form === "venom";
+          const puffImg = getReadySymbioteSprite(isV ? "venomSoftPuff" : "spiderSoftPuff");
+          const t = Math.max(0, Math.min(1, 1 - alpha));
+          const easeOut = 1 - Math.pow(1 - t, 3);
+          const sc = (particle.size || 0.36) * (0.68 + easeOut * 0.72);
+          ctx.translate(particle.x, particle.y);
+          ctx.rotate(particle.rot || 0);
+          ctx.scale(sc, sc);
+          ctx.globalAlpha = Math.pow(alpha, 1.25) * 0.78;
+          if (puffImg && typeof ctx.drawImage === "function") {
+            ctx.drawImage(puffImg, -48, -48, 96, 96);
+          } else {
+            ctx.fillStyle = isV ? "rgba(126,34,206,0.45)" : "rgba(186,230,253,0.45)";
+            ctx.beginPath();
+            ctx.arc(0, 0, 26, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (particle.kind === "symbioteFeatherWisp") {
+          const isV = particle.form === "venom";
+          const wispImg = getReadySymbioteSprite(isV ? "venomWisp" : "spiderWisp");
+          const t = Math.max(0, Math.min(1, 1 - alpha));
+          const easeOut = 1 - Math.pow(1 - t, 3);
+          const sz = particle.size || 0.46;
+          const scX = sz * (0.85 + easeOut * 0.45);
+          const scY = sz * (0.95 - easeOut * 0.35);
+          ctx.translate(particle.x, particle.y);
+          ctx.rotate(particle.rot || 0);
+          ctx.scale(scX, scY);
+          ctx.globalAlpha = Math.pow(alpha, 1.15) * 0.92;
+          if (wispImg && typeof ctx.drawImage === "function") {
+            ctx.drawImage(wispImg, -74, -24, 96, 48);
+          } else {
+            ctx.fillStyle = isV ? "#c084fc" : "#e0f2fe";
+            ctx.beginPath();
+            ctx.moveTo(14, -2);
+            ctx.quadraticCurveTo(-24, -10, -64, 4);
+            ctx.quadraticCurveTo(-24, 2, 14, 2);
+            ctx.closePath();
+            ctx.fill();
+          }
+        } else if (particle.kind === "symbioteDreamMote") {
+          const isV = particle.form === "venom";
+          const moteImg = getReadySymbioteSprite(isV ? "venomMote" : "spiderMote");
+          const pulse = 0.8 + Math.sin(worldTime * 0.25 + (particle.phase || 0)) * 0.2;
+          const sc = (particle.size || 0.3) * pulse * (0.55 + alpha * 0.55);
+          ctx.translate(particle.x, particle.y);
+          ctx.scale(sc, sc);
+          ctx.globalAlpha = Math.sin(Math.min(1, alpha * 1.4) * Math.PI * 0.5) * 0.9;
+          if (moteImg && typeof ctx.drawImage === "function") {
+            ctx.drawImage(moteImg, -18, -18, 36, 36);
+          } else {
+            ctx.fillStyle = isV ? "#f0abfc" : "#ffffff";
+            ctx.beginPath();
+            ctx.arc(0, 0, 8, 0, Math.PI * 2);
+            ctx.fill();
           }
         } else if (particle.kind === "bladeCross") {
           // Vệt chém chữ X thánh kiếm hoàng kim phóng tới trước

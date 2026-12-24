@@ -1,4 +1,4 @@
-const CACHE_NAME = "flappy-bird-pwa-v8";
+const CACHE_NAME = "flappy-bird-pwa-v9";
 const CORE_ASSETS = [
   "./",
   "./index.html",
@@ -28,7 +28,15 @@ const CORE_ASSETS = [
   "./assets/sprites/symbiote/spider_aura.png",
   "./assets/sprites/symbiote/venom_aura.png",
   "./assets/sprites/symbiote/spider_death_mask.png",
-  "./assets/sprites/symbiote/venom_death_splat.png"
+  "./assets/sprites/symbiote/venom_death_splat.png",
+  "./assets/sprites/symbiote/spider_flap_sheet.png",
+  "./assets/sprites/symbiote/venom_flap_sheet.png",
+  "./assets/sprites/symbiote/spider_soft_puff.png",
+  "./assets/sprites/symbiote/venom_soft_puff.png",
+  "./assets/sprites/symbiote/spider_wisp.png",
+  "./assets/sprites/symbiote/venom_wisp.png",
+  "./assets/sprites/symbiote/spider_mote.png",
+  "./assets/sprites/symbiote/venom_mote.png"
 ];
 
 self.addEventListener("install", (event) => {

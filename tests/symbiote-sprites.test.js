@@ -737,6 +737,11 @@ test("test_all_supreme_plus_skins_use_painterly_flipbook_flap_vfx", () => {
   const supremePlusIds = Object.keys(api.skins).filter((id) => (api.skins[id]?.tier || 0) >= 7);
   assert.ok(supremePlusIds.length >= 28, `Expected >= 28 Tier 7-9 skins, got ${supremePlusIds.length}`);
 
+  const distinctStyles = new Set(Object.values(api.PAINTERLY_VFX_THEMES).map((t) => t.style));
+  for (const expectedStyle of ["wingPlume", "voidTendril", "solarFlare", "katanaCross", "tidalSpiral", "frostBloom", "stormArc", "cosmicRibbon"]) {
+    assert.ok(distinctStyles.has(expectedStyle), `PAINTERLY_VFX_THEMES must include distinct silhouette style '${expectedStyle}'`);
+  }
+
   const bannedGeometricFlapKinds = new Set(["shockwave", "pixelShockwave", "timeRing", "implosion"]);
   const multiFormMap = {
     immortalPhoenix: ["solar", "azure"],

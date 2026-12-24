@@ -16865,49 +16865,49 @@
       return isSymbioteSpriteReady(img) ? img : null;
     }
 
-    // ---- Hệ thống Hiệu ứng Vẽ Tay Mượt kiểu Hollow Knight / PvZ 1–2 cho toàn bộ Skin Tối Thượng đổ lên (Tier 7–9) ----
+    // ---- Hệ thống Hiệu ứng Vẽ Tay Mượt kiểu Hollow Knight / PvZ 1–2 (8 hình thù riêng biệt cho toàn bộ Skin Tối Thượng đổ lên) ----
     const PAINTERLY_VFX_THEMES = {
       // Tier 7 — Tối Thượng (11 skin)
-      cosmicSovereign:   { style: "astralRipple", core: "#ffffff", mid: "#38bdf8", outer: "#7c3aed", accent: "#fde047", darkCore: false },
-      voidSingularity:   { style: "voidSmoke",    core: "#f0abfc", mid: "#9333ea", outer: "#1e1b4b", accent: "#fb923c", darkCore: true  },
-      celestialDragon:   { style: "aquaFrost",    core: "#fefce8", mid: "#34d399", outer: "#0f766e", accent: "#fde047", darkCore: false },
-      archangelSeraph:   { style: "windArc",      core: "#ffffff", mid: "#fef08a", outer: "#f59e0b", accent: "#bae6fd", darkCore: false },
-      abyssalOverlord:   { style: "voidSmoke",    core: "#fed7aa", mid: "#dc2626", outer: "#2a0606", accent: "#f97316", darkCore: true  },
-      quantumGlitch:     { style: "astralRipple", core: "#ffffff", mid: "#22d3ee", outer: "#e879f9", accent: "#67e8f9", darkCore: false },
-      oceanEmperor:      { style: "aquaFrost",    core: "#f0f9ff", mid: "#38bdf8", outer: "#0369a1", accent: "#5eead4", darkCore: false },
-      frostMonarch:      { style: "aquaFrost",    core: "#ffffff", mid: "#bae6fd", outer: "#0284c7", accent: "#e0f2fe", darkCore: false },
-      cyberSamurai:      { style: "bladeWave",    core: "#ffffff", mid: "#f472b6", outer: "#06b6d4", accent: "#fda4af", darkCore: false },
-      pharaohRa:         { style: "flamePlume",   core: "#fefce8", mid: "#fbbf24", outer: "#d97706", accent: "#fde047", darkCore: false },
-      sylvanQueen:       { style: "windArc",      core: "#ecfdf5", mid: "#34d399", outer: "#059669", accent: "#f472b6", darkCore: false },
+      cosmicSovereign:   { style: "cosmicRibbon", core: "#ffffff", mid: "#38bdf8", outer: "#7c3aed", accent: "#fde047", darkCore: false },
+      voidSingularity:   { style: "voidTendril",  core: "#f0abfc", mid: "#9333ea", outer: "#1e1b4b", accent: "#fb923c", darkCore: true  },
+      celestialDragon:   { style: "tidalSpiral",  core: "#fefce8", mid: "#34d399", outer: "#0f766e", accent: "#fde047", darkCore: false },
+      archangelSeraph:   { style: "wingPlume",    core: "#ffffff", mid: "#fef08a", outer: "#f59e0b", accent: "#bae6fd", darkCore: false },
+      abyssalOverlord:   { style: "voidTendril",  core: "#fed7aa", mid: "#dc2626", outer: "#2a0606", accent: "#f97316", darkCore: true  },
+      quantumGlitch:     { style: "stormArc",     core: "#ffffff", mid: "#22d3ee", outer: "#e879f9", accent: "#67e8f9", darkCore: false },
+      oceanEmperor:      { style: "tidalSpiral",  core: "#f0f9ff", mid: "#38bdf8", outer: "#0369a1", accent: "#5eead4", darkCore: false },
+      frostMonarch:      { style: "frostBloom",   core: "#ffffff", mid: "#bae6fd", outer: "#0284c7", accent: "#e0f2fe", darkCore: false },
+      cyberSamurai:      { style: "katanaCross",  core: "#ffffff", mid: "#f472b6", outer: "#06b6d4", accent: "#fda4af", darkCore: false },
+      pharaohRa:         { style: "solarFlare",   core: "#fefce8", mid: "#fbbf24", outer: "#d97706", accent: "#fde047", darkCore: false },
+      sylvanQueen:       { style: "wingPlume",    core: "#ecfdf5", mid: "#34d399", outer: "#059669", accent: "#f472b6", darkCore: false },
       // Tier 8 — Vĩnh Cửu (7 skin)
-      chronosEternal:    { style: "astralRipple", core: "#fefce8", mid: "#fbbf24", outer: "#0284c7", accent: "#38bdf8", darkCore: false },
-      genesisPrimordial: { style: "flamePlume",   core: "#ffffff", mid: "#fde047", outer: "#34d399", accent: "#a855f7", darkCore: false },
-      stormLeviathan:    { style: "aquaFrost",    core: "#ffffff", mid: "#2dd4bf", outer: "#1d4ed8", accent: "#7dd3fc", darkCore: false },
-      eclipseReaper:     { style: "voidSmoke",    core: "#e0f2fe", mid: "#38bdf8", outer: "#0f172a", accent: "#fb923c", darkCore: true  },
-      astralMecha:       { style: "bladeWave",    core: "#ffffff", mid: "#38bdf8", outer: "#1e3a8a", accent: "#fbbf24", darkCore: false },
-      sacredQilin:       { style: "windArc",      core: "#ffffff", mid: "#34d399", outer: "#047857", accent: "#fde047", darkCore: false },
-      celestialMaestro:  { style: "windArc",      core: "#fefce8", mid: "#c084fc", outer: "#6b21a8", accent: "#fde047", darkCore: false },
+      chronosEternal:    { style: "cosmicRibbon", core: "#fefce8", mid: "#fbbf24", outer: "#0284c7", accent: "#38bdf8", darkCore: false },
+      genesisPrimordial: { style: "solarFlare",   core: "#ffffff", mid: "#fde047", outer: "#34d399", accent: "#a855f7", darkCore: false },
+      stormLeviathan:    { style: "stormArc",     core: "#ffffff", mid: "#2dd4bf", outer: "#1d4ed8", accent: "#7dd3fc", darkCore: false },
+      eclipseReaper:     { style: "voidTendril",  core: "#e0f2fe", mid: "#38bdf8", outer: "#0f172a", accent: "#fb923c", darkCore: true  },
+      astralMecha:       { style: "katanaCross",  core: "#ffffff", mid: "#38bdf8", outer: "#1e3a8a", accent: "#fbbf24", darkCore: false },
+      sacredQilin:       { style: "wingPlume",    core: "#ffffff", mid: "#34d399", outer: "#047857", accent: "#fde047", darkCore: false },
+      celestialMaestro:  { style: "cosmicRibbon", core: "#fefce8", mid: "#c084fc", outer: "#6b21a8", accent: "#fde047", darkCore: false },
       // Tier 9 — Đặc Biệt / 2 Dạng (9 skin còn lại, đủ mọi dạng)
-      "immortalPhoenix:solar":    { style: "flamePlume",   core: "#fef9c3", mid: "#f97316", outer: "#b91c1c", accent: "#fde047", darkCore: false },
-      "immortalPhoenix:azure":    { style: "windArc",      core: "#ffffff", mid: "#38bdf8", outer: "#0369a1", accent: "#e0f2fe", darkCore: false },
-      "bladeSovereign:divine":    { style: "bladeWave",    core: "#ffffff", mid: "#fde047", outer: "#ca8a04", accent: "#fef08a", darkCore: false },
-      "bladeSovereign:abyssal":   { style: "voidSmoke",    core: "#fecaca", mid: "#dc2626", outer: "#1e0514", accent: "#9333ea", darkCore: true  },
-      "pixelOverlord:8bit":       { style: "astralRipple", core: "#e0f8d0", mid: "#88c070", outer: "#306230", accent: "#9bbc0f", darkCore: false },
-      "pixelOverlord:16bit":      { style: "astralRipple", core: "#fef9c3", mid: "#fde047", outer: "#dc2626", accent: "#fb923c", darkCore: false },
-      "pixelOverlord:neon":       { style: "astralRipple", core: "#ffffff", mid: "#00f5d4", outer: "#ff2a85", accent: "#38bdf8", darkCore: false },
-      "pixelOverlord:glitch":     { style: "astralRipple", core: "#ffffff", mid: "#00ffcc", outer: "#ff0055", accent: "#e879f9", darkCore: false },
-      "cyberPrime:prime":         { style: "bladeWave",    core: "#ffffff", mid: "#38bdf8", outer: "#1d4ed8", accent: "#f59e0b", darkCore: false },
-      "cyberPrime:nemesis":       { style: "voidSmoke",    core: "#f5d0fe", mid: "#a855f7", outer: "#1f0828", accent: "#ef4444", darkCore: true  },
-      "kitsuneSpirit:celestial":  { style: "windArc",      core: "#ffffff", mid: "#7dd3fc", outer: "#ec4899", accent: "#fef08a", darkCore: false },
-      "kitsuneSpirit:crimson":    { style: "voidSmoke",    core: "#fed7aa", mid: "#ef4444", outer: "#290707", accent: "#f97316", darkCore: true  },
-      "celestialFallen:angel":    { style: "windArc",      core: "#ffffff", mid: "#fde047", outer: "#f59e0b", accent: "#e0f2fe", darkCore: false },
-      "celestialFallen:demon":    { style: "voidSmoke",    core: "#fed7aa", mid: "#dc2626", outer: "#1c0505", accent: "#f97316", darkCore: true  },
-      "twinDragon:jade":          { style: "aquaFrost",    core: "#ecfdf5", mid: "#10b981", outer: "#065f46", accent: "#fde047", darkCore: false },
-      "twinDragon:obsidian":      { style: "voidSmoke",    core: "#fbcfe8", mid: "#a855f7", outer: "#1a0826", accent: "#f43f5e", darkCore: true  },
-      "shinobiShogun:shinobi":    { style: "bladeWave",    core: "#f8fafc", mid: "#38bdf8", outer: "#0f766e", accent: "#a7f3d0", darkCore: false },
-      "shinobiShogun:oni":        { style: "voidSmoke",    core: "#fef08a", mid: "#ef4444", outer: "#18060a", accent: "#fbbf24", darkCore: true  },
-      "anubisHorus:horus":        { style: "flamePlume",   core: "#ffffff", mid: "#fbbf24", outer: "#0284c7", accent: "#fde047", darkCore: false },
-      "anubisHorus:anubis":       { style: "voidSmoke",    core: "#ccfbf1", mid: "#8b5cf6", outer: "#1e1b4b", accent: "#2dd4bf", darkCore: true  }
+      "immortalPhoenix:solar":    { style: "solarFlare",   core: "#fef9c3", mid: "#f97316", outer: "#b91c1c", accent: "#fde047", darkCore: false },
+      "immortalPhoenix:azure":    { style: "wingPlume",    core: "#ffffff", mid: "#38bdf8", outer: "#0369a1", accent: "#e0f2fe", darkCore: false },
+      "bladeSovereign:divine":    { style: "katanaCross",  core: "#ffffff", mid: "#fde047", outer: "#ca8a04", accent: "#fef08a", darkCore: false },
+      "bladeSovereign:abyssal":   { style: "voidTendril",  core: "#fecaca", mid: "#dc2626", outer: "#1e0514", accent: "#9333ea", darkCore: true  },
+      "pixelOverlord:8bit":       { style: "cosmicRibbon", core: "#e0f8d0", mid: "#88c070", outer: "#306230", accent: "#9bbc0f", darkCore: false },
+      "pixelOverlord:16bit":      { style: "cosmicRibbon", core: "#fef9c3", mid: "#fde047", outer: "#dc2626", accent: "#fb923c", darkCore: false },
+      "pixelOverlord:neon":       { style: "cosmicRibbon", core: "#ffffff", mid: "#00f5d4", outer: "#ff2a85", accent: "#38bdf8", darkCore: false },
+      "pixelOverlord:glitch":     { style: "stormArc",     core: "#ffffff", mid: "#00ffcc", outer: "#ff0055", accent: "#e879f9", darkCore: false },
+      "cyberPrime:prime":         { style: "katanaCross",  core: "#ffffff", mid: "#38bdf8", outer: "#1d4ed8", accent: "#f59e0b", darkCore: false },
+      "cyberPrime:nemesis":       { style: "voidTendril",  core: "#f5d0fe", mid: "#a855f7", outer: "#1f0828", accent: "#ef4444", darkCore: true  },
+      "kitsuneSpirit:celestial":  { style: "wingPlume",    core: "#ffffff", mid: "#f9a8d4", outer: "#38bdf8", accent: "#fef08a", darkCore: false },
+      "kitsuneSpirit:crimson":    { style: "voidTendril",  core: "#fed7aa", mid: "#ef4444", outer: "#290707", accent: "#f97316", darkCore: true  },
+      "celestialFallen:angel":    { style: "wingPlume",    core: "#ffffff", mid: "#fde047", outer: "#f59e0b", accent: "#e0f2fe", darkCore: false },
+      "celestialFallen:demon":    { style: "voidTendril",  core: "#fed7aa", mid: "#dc2626", outer: "#1c0505", accent: "#f97316", darkCore: true  },
+      "twinDragon:jade":          { style: "tidalSpiral",  core: "#ecfdf5", mid: "#10b981", outer: "#065f46", accent: "#fde047", darkCore: false },
+      "twinDragon:obsidian":      { style: "voidTendril",  core: "#fbcfe8", mid: "#a855f7", outer: "#1a0826", accent: "#f43f5e", darkCore: true  },
+      "shinobiShogun:shinobi":    { style: "katanaCross",  core: "#f8fafc", mid: "#38bdf8", outer: "#0f766e", accent: "#a7f3d0", darkCore: false },
+      "shinobiShogun:oni":        { style: "katanaCross",  core: "#fef08a", mid: "#ef4444", outer: "#2a060a", accent: "#fbbf24", darkCore: true  },
+      "anubisHorus:horus":        { style: "solarFlare",   core: "#ffffff", mid: "#fbbf24", outer: "#0284c7", accent: "#fde047", darkCore: false },
+      "anubisHorus:anubis":       { style: "voidTendril",  core: "#ccfbf1", mid: "#8b5cf6", outer: "#1e1b4b", accent: "#2dd4bf", darkCore: true  }
     };
 
     const PAINTERLY_VFX_CACHE = {};
@@ -16949,193 +16949,236 @@
       g.restore();
     }
 
+    // Vẽ 1 nét cọ vuốt nhọn 2 đầu dọc theo cung cong (mẫu cơ sở không cạnh cứng)
+    function drawTaperedStroke(g, x0, y0, cx, cy, x1, y1, thickness, fillStyle, alpha) {
+      const dx = x1 - x0, dy = y1 - y0;
+      const len = Math.hypot(dx, dy) || 1;
+      const nx = -dy / len * thickness;
+      const ny = dx / len * thickness;
+      g.save();
+      g.globalAlpha = alpha;
+      g.fillStyle = fillStyle;
+      g.beginPath();
+      g.moveTo(x0, y0);
+      g.quadraticCurveTo(cx + nx, cy + ny, x1, y1);
+      g.quadraticCurveTo(cx - nx * 0.65, cy - ny * 0.65, x0, y0);
+      g.closePath();
+      g.fill();
+      g.restore();
+    }
+
+    // Vẽ 1 chiếc lông vũ / cánh hoa mềm vuốt nhọn 2 đầu
+    function drawPaintedFeather(g, x, y, len, wid, ang, colOuter, colCore, alpha) {
+      g.save();
+      g.translate(x, y);
+      g.rotate(ang);
+      g.globalAlpha = alpha;
+      const lg = g.createLinearGradient(len * 0.5, 0, -len * 0.5, 0);
+      lg.addColorStop(0, colCore);
+      lg.addColorStop(0.55, colOuter);
+      lg.addColorStop(1, "rgba(0,0,0,0)");
+      g.fillStyle = lg;
+      g.beginPath();
+      g.moveTo(len * 0.5, 0);
+      g.bezierCurveTo(len * 0.15, -wid, -len * 0.25, -wid * 0.75, -len * 0.5, 0);
+      g.bezierCurveTo(-len * 0.25, wid * 0.75, len * 0.15, wid, len * 0.5, 0);
+      g.closePath();
+      g.fill();
+      g.fillStyle = colCore;
+      g.globalAlpha = alpha * 0.75;
+      g.beginPath();
+      g.moveTo(len * 0.42, 0);
+      g.quadraticCurveTo(0, -wid * 0.18, -len * 0.35, 0);
+      g.quadraticCurveTo(0, wid * 0.18, len * 0.42, 0);
+      g.closePath();
+      g.fill();
+      g.restore();
+    }
+
     function drawPainterlyFlipbookFrame(g, ox, f, theme) {
       g.save();
       g.translate(ox, 0);
-      const arcGrad = g.createLinearGradient(152, 20, 18, 145);
-      arcGrad.addColorStop(0, theme.core);
-      arcGrad.addColorStop(0.42, theme.mid);
-      arcGrad.addColorStop(0.82, theme.outer);
-      arcGrad.addColorStop(1, "rgba(0,0,0,0)");
+      const t = f / 4; // 0, 0.25, 0.5, 0.75, 1.0
+      const mainGrad = g.createLinearGradient(156, 20, 14, 145);
+      mainGrad.addColorStop(0, theme.core);
+      mainGrad.addColorStop(0.45, theme.mid);
+      mainGrad.addColorStop(0.85, theme.outer);
+      mainGrad.addColorStop(1, "rgba(0,0,0,0)");
 
-      const rimGrad = g.createLinearGradient(150, 26, 26, 134);
+      const rimGrad = g.createLinearGradient(152, 28, 22, 132);
       rimGrad.addColorStop(0, theme.core);
       rimGrad.addColorStop(0.55, theme.accent);
       rimGrad.addColorStop(1, "rgba(0,0,0,0)");
 
-      const isBlade = theme.style === "bladeWave";
-      const isFlame = theme.style === "flamePlume";
-      const isAqua = theme.style === "aquaFrost";
-      const isAstral = theme.style === "astralRipple";
+      const st = theme.style;
 
-      if (f === 0) {
-        drawPainterlySoftDisc(g, 130, 80, 38, 46, theme.darkCore ? theme.outer : theme.core, theme.mid, theme.outer, theme.darkCore ? 0.62 : 0.42);
-        // Nét cọ bùng khí ôm sát cánh chim (vuốt nhọn 2 đầu)
-        g.fillStyle = arcGrad;
-        g.globalAlpha = 0.94;
-        g.beginPath();
-        g.moveTo(152, isBlade ? 22 : 30);
-        g.bezierCurveTo(isBlade ? 124 : 116, 42, isBlade ? 106 : 98, 66, 104, 94);
-        g.bezierCurveTo(108, 114, 124, 128, 148, isBlade ? 142 : 136);
-        g.bezierCurveTo(126, 121, 118, 102, 121, 82);
-        g.bezierCurveTo(124, 60, 134, 44, 152, isBlade ? 22 : 30);
-        g.closePath();
-        g.fill();
-
-        // Lõi sáng bên trong
-        g.fillStyle = rimGrad;
-        g.globalAlpha = 0.88;
-        g.beginPath();
-        g.moveTo(145, 44);
-        g.bezierCurveTo(126, 58, 119, 74, 122, 92);
-        g.bezierCurveTo(124, 104, 132, 114, 142, 120);
-        g.bezierCurveTo(132, 109, 128, 97, 129, 84);
-        g.bezierCurveTo(130, 68, 136, 55, 145, 44);
-        g.closePath();
-        g.fill();
-      } else if (f === 1) {
-        drawPainterlySoftDisc(g, 90, 82, 36, 28, theme.darkCore ? theme.outer : theme.mid, theme.outer, theme.outer, theme.darkCore ? 0.56 : 0.34);
-        // Cánh cung nét cọ rộng vuốt mềm + 2 lọn gió/lửa/khói cuộn ra 2 đầu
-        g.fillStyle = arcGrad;
-        g.globalAlpha = 0.94;
-        g.beginPath();
-        g.moveTo(150, 18);
-        g.bezierCurveTo(100, 30, 70, 58, 74, 94);
-        g.bezierCurveTo(78, 120, 104, 140, 142, 146);
-        g.bezierCurveTo(112, 130, 99, 110, 101, 86);
-        g.bezierCurveTo(103, 58, 120, 36, 150, 18);
-        g.closePath();
-        g.fill();
-
-        g.fillStyle = rimGrad;
-        g.globalAlpha = 0.86;
-        g.beginPath();
-        g.moveTo(138, 36);
-        g.bezierCurveTo(108, 52, 95, 72, 98, 95);
-        g.bezierCurveTo(100, 110, 110, 122, 126, 130);
-        g.bezierCurveTo(111, 117, 106, 102, 108, 85);
-        g.bezierCurveTo(110, 66, 120, 48, 138, 36);
-        g.closePath();
-        g.fill();
-
-        // 2 lọn cọ tách ra trên/dưới (tuỳ biến độ uốn theo từng họ hiệu ứng)
-        const lift = isFlame ? -10 : (isAqua ? 6 : 0);
-        g.fillStyle = arcGrad;
-        g.globalAlpha = 0.82;
-        g.beginPath();
-        g.moveTo(98, 42);
-        g.bezierCurveTo(74, 32 + lift, 50, 40, 28, 58);
-        g.bezierCurveTo(50, 48, 72, 46, 98, 42);
-        g.closePath();
-        g.fill();
-        g.beginPath();
-        g.moveTo(98, 122);
-        g.bezierCurveTo(74, 136 - lift, 48, 132, 24, 116);
-        g.bezierCurveTo(48, 122, 72, 120, 98, 122);
-        g.closePath();
-        g.fill();
-
-        if (isBlade || isAstral) {
-          // Đường cọ chéo thứ cấp thanh mảnh
-          g.fillStyle = rimGrad;
-          g.globalAlpha = 0.72;
-          g.beginPath();
-          g.moveTo(128, 66);
-          g.bezierCurveTo(94, 72, 62, 82, 34, 96);
-          g.bezierCurveTo(66, 86, 98, 78, 128, 66);
-          g.closePath();
-          g.fill();
+      if (st === "wingPlume") {
+        // 1. ĐÔI CÁNH LÔNG VŨ / HOA ANH ĐÀO XÒE MỀM (Hollow Knight Monarch Wings)
+        const spread = 0.55 + t * 0.65;
+        const fade = f <= 1 ? 0.94 : (f === 2 ? 0.80 : (f === 3 ? 0.54 : 0.28));
+        drawPainterlySoftDisc(g, 118 - t * 48, 80, 34 + t * 14, 42, theme.core, theme.mid, theme.outer, fade * 0.38);
+        for (const side of [-1, 1]) {
+          // 3 lớp lông cánh xòe đối xứng trên/dưới, tách rời thành từng chiếc lông bay nhẹ ở F2-F4
+          const driftX = f >= 2 ? (f - 1) * 20 : 0;
+          const driftY = side * (f >= 2 ? (f - 1) * 10 : 0);
+          drawPaintedFeather(g, 126 - driftX, 80 + side * 24 * spread + driftY, 64 - t * 16, 13 - t * 5, side * (-0.42 - t * 0.22), theme.mid, theme.core, fade);
+          drawPaintedFeather(g, 112 - driftX * 1.15, 80 + side * 38 * spread + driftY, 56 - t * 14, 10 - t * 4, side * (-0.72 - t * 0.18), theme.accent, theme.core, fade * 0.88);
+          if (f <= 3) {
+            drawPaintedFeather(g, 96 - driftX * 1.25, 80 + side * 14 * spread + driftY * 0.5, 46 - t * 12, 8 - t * 3, side * (-0.18 - t * 0.15), theme.outer, theme.mid, fade * 0.78);
+          }
+          drawPainterlySoftDisc(g, 76 - t * 36, 80 + side * (22 + t * 24), 5, 5, theme.core, theme.accent, theme.outer, fade * 0.75);
         }
-      } else if (f === 2) {
-        drawPainterlySoftDisc(g, 74, 80, 38, 26, theme.darkCore ? theme.outer : theme.mid, theme.outer, theme.outer, theme.darkCore ? 0.52 : 0.34);
-        // 3 dải cọ chữ S vuốt nhọn cả 2 đầu (0 cạnh cắt cụt!)
-        g.fillStyle = arcGrad;
-        g.globalAlpha = 0.88;
-        g.beginPath();
-        g.moveTo(122, 24);
-        g.bezierCurveTo(94, 18, 64, 28, 36, 48);
-        g.bezierCurveTo(26, 56, 22, 62, 18, 68);
-        g.bezierCurveTo(32, 60, 48, 49, 70, 41);
-        g.bezierCurveTo(92, 33, 108, 30, 122, 24);
-        g.closePath();
-        g.fill();
-
-        g.fillStyle = rimGrad;
-        g.globalAlpha = 0.80;
-        g.beginPath();
-        g.moveTo(104, 72);
-        g.bezierCurveTo(82, 68, 56, 74, 32, 90);
-        g.bezierCurveTo(24, 96, 20, 100, 18, 103);
-        g.bezierCurveTo(34, 96, 56, 86, 78, 81);
-        g.bezierCurveTo(90, 78, 98, 76, 104, 72);
-        g.closePath();
-        g.fill();
-
-        g.fillStyle = arcGrad;
-        g.globalAlpha = 0.86;
-        g.beginPath();
-        g.moveTo(120, 134);
-        g.bezierCurveTo(90, 142, 58, 134, 30, 114);
-        g.bezierCurveTo(22, 108, 18, 104, 16, 100);
-        g.bezierCurveTo(34, 112, 58, 122, 82, 125);
-        g.bezierCurveTo(100, 127, 110, 130, 120, 134);
-        g.closePath();
-        g.fill();
-
-        drawPainterlySoftDisc(g, 50, 38, 6, 6, theme.core, theme.accent, theme.outer, 0.85);
-        drawPainterlySoftDisc(g, 36, 112, 5.5, 5.5, theme.core, theme.mid, theme.outer, 0.80);
-      } else if (f === 3) {
-        drawPainterlySoftDisc(g, 54, 78, 32, 20, theme.darkCore ? theme.outer : theme.mid, theme.outer, theme.outer, 0.32);
-        g.fillStyle = arcGrad;
-        g.globalAlpha = 0.62;
-        g.beginPath();
-        g.moveTo(96, 28);
-        g.bezierCurveTo(72, 24, 46, 32, 18, 50);
-        g.bezierCurveTo(44, 39, 68, 34, 96, 28);
-        g.closePath();
-        g.fill();
-
-        g.fillStyle = rimGrad;
-        g.globalAlpha = 0.52;
-        g.beginPath();
-        g.moveTo(80, 74);
-        g.bezierCurveTo(58, 72, 38, 78, 16, 92);
-        g.bezierCurveTo(38, 84, 58, 80, 80, 74);
-        g.closePath();
-        g.fill();
-
-        g.fillStyle = arcGrad;
-        g.globalAlpha = 0.58;
-        g.beginPath();
-        g.moveTo(94, 128);
-        g.bezierCurveTo(68, 134, 42, 128, 18, 112);
-        g.bezierCurveTo(44, 122, 68, 125, 94, 128);
-        g.closePath();
-        g.fill();
-
-        drawPainterlySoftDisc(g, 60, 46, 6, 6, theme.core, theme.accent, theme.outer, 0.82);
-        drawPainterlySoftDisc(g, 34, 70, 5, 5, theme.core, theme.mid, theme.outer, 0.72);
-        drawPainterlySoftDisc(g, 48, 108, 5.5, 5.5, theme.core, theme.accent, theme.outer, 0.70);
+      } else if (st === "voidTendril") {
+        // 2. XÚC TU MỰC HẮC ÁM UỐN LƯỢN XOẮN (Hollow Knight Shade Cloak / Void Tendrils)
+        const fade = f <= 1 ? 0.94 : (f === 2 ? 0.84 : (f === 3 ? 0.56 : 0.28));
+        drawPainterlySoftDisc(g, 112 - t * 46, 80, 38 + t * 12, 34, theme.outer, theme.mid, theme.outer, fade * 0.72);
+        const lanes = [-36, -12, 14, 38];
+        for (let i = 0; i < lanes.length; i++) {
+          const ly = 80 + lanes[i] * (0.72 + t * 0.42);
+          const xStart = 148 - t * 54 - (i % 2) * 10;
+          const len = (72 + (i % 2) * 18) * (1 - t * 0.35);
+          const wave = Math.sin(t * 4.5 + i * 1.7) * (18 + t * 8);
+          const thick = (9.5 - t * 5.2) * (i === 1 || i === 2 ? 1.15 : 0.88);
+          // Thân xúc tu mực tối uốn sóng S
+          drawTaperedStroke(g, xStart, ly, xStart - len * 0.45, ly + wave, xStart - len, ly - wave * 0.55, thick, theme.outer, fade * 0.95);
+          // Viền năng lượng neon rực chạy dọc sống xúc tu
+          drawTaperedStroke(g, xStart - 2, ly - 1, xStart - len * 0.45, ly + wave - 2, xStart - len * 0.92, ly - wave * 0.5, thick * 0.52, i % 2 === 0 ? rimGrad : mainGrad, fade * 0.9);
+          if (f >= 2) {
+            drawPainterlySoftDisc(g, xStart - len * 0.8, ly - wave * 0.4, 5.5, 5.5, theme.core, theme.accent, theme.outer, fade * 0.85);
+          }
+        }
+      } else if (st === "solarFlare") {
+        // 3. NGỌN LỬA UỐN LƯỢN & TIA NẮNG RẼ QUẠT (PvZ Solar / Flame Tongues)
+        const fade = f <= 1 ? 0.96 : (f === 2 ? 0.84 : (f === 3 ? 0.56 : 0.28));
+        drawPainterlySoftDisc(g, 122 - t * 44, 82 - t * 10, 36 + t * 14, 32, theme.core, theme.mid, theme.outer, fade * 0.52);
+        const flames = [
+          { dy: -26, len: 82, lift: -24, w: 14 },
+          { dy: 0,   len: 98, lift: -12, w: 16 },
+          { dy: 24,  len: 76, lift: -18, w: 13 }
+        ];
+        for (let i = 0; i < flames.length; i++) {
+          const fl = flames[i];
+          const x0 = 148 - t * 52;
+          const y0 = 82 + fl.dy * (0.75 + t * 0.45) - t * 14;
+          const l = fl.len * (0.78 + Math.sin(t * Math.PI) * 0.35);
+          const x1 = x0 - l;
+          const y1 = y0 + fl.lift * (0.6 + t * 0.7);
+          const cx = x0 - l * 0.48;
+          const cy = y0 + Math.sin(t * 5 + i * 2) * 16 - 10;
+          drawTaperedStroke(g, x0, y0, cx, cy, x1, y1, fl.w * (1 - t * 0.52), mainGrad, fade);
+          drawTaperedStroke(g, x0 - 4, y0, cx + 4, cy, x1 + l * 0.26, y1 + 4, fl.w * 0.48 * (1 - t * 0.5), theme.core, fade * 0.9);
+          drawPainterlySoftDisc(g, x1 + 8, y1, 5.5, 5.5, theme.core, theme.accent, theme.outer, fade * 0.85);
+        }
+      } else if (st === "katanaCross") {
+        // 4. VỆT CHÉM CHÉO CHỮ X & KIẾM KHÍ SẮC LẸM (Hollow Knight Nail Arts / Great Slash)
+        const fade = f <= 1 ? 0.96 : (f === 2 ? 0.82 : (f === 3 ? 0.52 : 0.24));
+        const shift = t * 44;
+        drawPainterlySoftDisc(g, 114 - shift * 0.8, 80, 32, 30, theme.core, theme.mid, theme.outer, fade * 0.42);
+        // 2 nhát chém cong cắt chéo tạo chữ X sắc lẹm, sau đó trượt tách nhẹ theo đà gió
+        const sep = t * 18;
+        drawTaperedStroke(g, 152 - shift, 24 - sep * 0.4, 102 - shift, 74, 42 - shift * 1.2, 134 + sep * 0.4, 11 * (1 - t * 0.58), mainGrad, fade);
+        drawTaperedStroke(g, 148 - shift, 28 - sep * 0.4, 102 - shift, 74, 48 - shift * 1.2, 130 + sep * 0.4, 4.5 * (1 - t * 0.5), theme.core, fade * 0.95);
+        drawTaperedStroke(g, 152 - shift, 136 + sep * 0.4, 104 - shift, 86, 42 - shift * 1.2, 26 - sep * 0.4, 10 * (1 - t * 0.58), rimGrad, fade * 0.92);
+        drawTaperedStroke(g, 148 - shift, 132 + sep * 0.4, 104 - shift, 86, 48 - shift * 1.2, 30 - sep * 0.4, 4.2 * (1 - t * 0.5), theme.core, fade * 0.92);
+        if (f >= 1) {
+          // Tia kiếm khí ngang thứ cấp ở tâm giao điểm
+          drawTaperedStroke(g, 132 - shift * 1.1, 80, 82 - shift * 1.1, 76, 18 - shift * 0.4, 80, 6.5 * (1 - t * 0.55), theme.core, fade * 0.85);
+        }
+      } else if (st === "tidalSpiral") {
+        // 5. SÓNG CUỘN XOÁY ỐC & BỌT NƯỚC (Hokusai / PvZ Big Wave)
+        const fade = f <= 1 ? 0.95 : (f === 2 ? 0.82 : (f === 3 ? 0.54 : 0.28));
+        const cx = 112 - t * 46, cy = 80;
+        drawPainterlySoftDisc(g, cx, cy, 38 + t * 10, 32, theme.core, theme.mid, theme.outer, fade * 0.42);
+        // 3 nhánh sóng xoáy tròn bung ra theo vòng cung mềm mại
+        for (let k = 0; k < 3; k++) {
+          const baseA = k * (Math.PI * 2 / 3) - t * 1.85;
+          const rIn = 14 + t * 24;
+          const rOut = 48 + t * 16;
+          const x0 = cx + Math.cos(baseA) * rIn;
+          const y0 = cy + Math.sin(baseA) * rIn * 0.82;
+          const mx = cx + Math.cos(baseA + 0.65) * (rIn + rOut) * 0.52;
+          const my = cy + Math.sin(baseA + 0.65) * (rIn + rOut) * 0.46;
+          const x1 = cx + Math.cos(baseA + 1.35) * rOut;
+          const y1 = cy + Math.sin(baseA + 1.35) * rOut * 0.84;
+          drawTaperedStroke(g, x0, y0, mx, my, x1, y1, 10.5 * (1 - t * 0.52), mainGrad, fade);
+          drawTaperedStroke(g, x0, y0, mx, my, x1, y1, 4.2 * (1 - t * 0.45), theme.core, fade * 0.85);
+          drawPainterlySoftDisc(g, x1, y1, 5.2, 5.2, theme.core, theme.accent, theme.outer, fade * 0.85);
+        }
+      } else if (st === "frostBloom") {
+        // 6. BÔNG TINH THỂ BĂNG 6 NHÁNH & SƯƠNG TUYẾT (PvZ Frost Bloom)
+        const fade = f <= 1 ? 0.95 : (f === 2 ? 0.82 : (f === 3 ? 0.54 : 0.28));
+        const cx = 116 - t * 44, cy = 80;
+        drawPainterlySoftDisc(g, cx, cy, 42 + t * 12, 42 + t * 12, theme.core, theme.mid, theme.outer, fade * 0.52);
+        for (let i = 0; i < 6; i++) {
+          const a = (i * Math.PI) / 3 + t * 0.45;
+          const rStart = 6 + t * 22;
+          const rEnd = 46 + t * 18;
+          const x0 = cx + Math.cos(a) * rStart;
+          const y0 = cy + Math.sin(a) * rStart;
+          const x1 = cx + Math.cos(a) * rEnd;
+          const y1 = cy + Math.sin(a) * rEnd;
+          const mx = cx + Math.cos(a + 0.08) * (rStart + rEnd) * 0.5;
+          const my = cy + Math.sin(a + 0.08) * (rStart + rEnd) * 0.5;
+          drawTaperedStroke(g, x0, y0, mx, my, x1, y1, 6.2 * (1 - t * 0.48), i % 2 === 0 ? mainGrad : rimGrad, fade);
+          drawTaperedStroke(g, x0, y0, mx, my, x1, y1, 2.4 * (1 - t * 0.45), theme.core, fade * 0.92);
+          // 2 nhánh lá dương xỉ băng mảnh ở gần đầu tinh thể
+          if (f <= 2) {
+            const bx = cx + Math.cos(a) * (rEnd * 0.65);
+            const by = cy + Math.sin(a) * (rEnd * 0.65);
+            for (const s of [-1, 1]) {
+              const ba = a + s * 0.62;
+              drawTaperedStroke(g, bx, by, bx + Math.cos(ba) * 8, by + Math.sin(ba) * 8, bx + Math.cos(ba) * 16, by + Math.sin(ba) * 16, 3.2 * (1 - t * 0.4), theme.core, fade * 0.8);
+            }
+          }
+          drawPainterlySoftDisc(g, x1, y1, 4.8, 4.8, theme.core, theme.mid, theme.outer, fade * 0.8);
+        }
+      } else if (st === "stormArc") {
+        // 7. TIA SÉT NHÁNH UỐN LƯỢN & KHÍ BÃO (Hollow Knight Soul Twister / Plasma)
+        const fade = f <= 1 ? 0.96 : (f === 2 ? 0.82 : (f === 3 ? 0.54 : 0.26));
+        const shift = t * 38;
+        drawPainterlySoftDisc(g, 114 - shift, 80, 38, 34, theme.core, theme.mid, theme.outer, fade * 0.48);
+        const bolts = [
+          [[150, 74], [122, 46], [88, 62], [52, 34], [22, 48]],
+          [[150, 86], [116, 112], [82, 92], [46, 124], [18, 110]],
+          [[142, 80], [104, 74], [74, 88], [34, 78]]
+        ];
+        for (let b = 0; b < bolts.length; b++) {
+          const pts = bolts[b];
+          const startSeg = f >= 3 ? 1 : 0;
+          for (let s = startSeg; s < pts.length - 1; s++) {
+            const [ax, ay] = pts[s];
+            const [bx, by] = pts[s + 1];
+            const jx = Math.sin(f * 3.1 + b * 2 + s) * 6;
+            const jy = Math.cos(f * 2.7 + b + s * 2) * 6;
+            const x0 = ax - shift, y0 = ay + (s > 0 ? jy : 0);
+            const x1 = bx - shift - t * 14, y1 = by + jx;
+            const w = (7.2 - s * 1.1) * (1 - t * 0.45);
+            drawTaperedStroke(g, x0, y0, (x0 + x1) * 0.5, (y0 + y1) * 0.5 - 3, x1, y1, w, b % 2 === 0 ? mainGrad : rimGrad, fade);
+            drawTaperedStroke(g, x0, y0, (x0 + x1) * 0.5, (y0 + y1) * 0.5, x1, y1, w * 0.45, theme.core, fade * 0.95);
+          }
+        }
+        drawPainterlySoftDisc(g, 58 - shift, 44, 6, 6, theme.core, theme.accent, theme.outer, fade * 0.85);
+        drawPainterlySoftDisc(g, 48 - shift, 116, 5.5, 5.5, theme.core, theme.mid, theme.outer, fade * 0.85);
       } else {
-        drawPainterlySoftDisc(g, 40, 78, 24, 15, theme.darkCore ? theme.outer : theme.mid, theme.outer, theme.outer, 0.18);
-        g.fillStyle = rimGrad;
-        g.globalAlpha = 0.34;
-        g.beginPath();
-        g.moveTo(66, 36);
-        g.bezierCurveTo(48, 34, 30, 38, 12, 48);
-        g.bezierCurveTo(30, 42, 48, 39, 66, 36);
-        g.closePath();
-        g.fill();
-        g.fillStyle = arcGrad;
-        g.globalAlpha = 0.30;
-        g.beginPath();
-        g.moveTo(60, 120);
-        g.bezierCurveTo(42, 124, 24, 120, 10, 110);
-        g.bezierCurveTo(26, 116, 42, 118, 60, 120);
-        g.closePath();
-        g.fill();
-        drawPainterlySoftDisc(g, 42, 56, 5, 5, theme.core, theme.accent, theme.outer, 0.56);
-        drawPainterlySoftDisc(g, 28, 84, 4.4, 4.4, theme.core, theme.mid, theme.outer, 0.48);
+        // 8. DẢI NGÂN HÀ XOẮN KÉP / SÓNG NHẠC & THỜI KHÔNG (cosmicRibbon)
+        const fade = f <= 1 ? 0.95 : (f === 2 ? 0.82 : (f === 3 ? 0.54 : 0.28));
+        const shift = t * 34;
+        drawPainterlySoftDisc(g, 108 - shift, 80, 42, 26, theme.core, theme.mid, theme.outer, fade * 0.40);
+        // 2 dải lụa sóng hình sin xoắn kép ngược pha nhau
+        for (const phase of [0, Math.PI]) {
+          const x0 = 152 - shift;
+          const x1 = 96 - shift * 1.1;
+          const x2 = 34 - shift * 0.9;
+          const amp = 28 * (0.78 + t * 0.35);
+          const y0 = 80 + Math.sin(phase + t * 2.2) * amp * 0.55;
+          const y1 = 80 + Math.sin(phase + 2.1 + t * 2.2) * amp;
+          const y2 = 80 + Math.sin(phase + 4.2 + t * 2.2) * amp * 0.85;
+          const grad = phase === 0 ? mainGrad : rimGrad;
+          drawTaperedStroke(g, x0, y0, (x0 + x1) * 0.5, (y0 + y1) * 0.5 + (phase === 0 ? -10 : 10), x1, y1, 9.5 * (1 - t * 0.48), grad, fade);
+          drawTaperedStroke(g, x1, y1, (x1 + x2) * 0.5, (y1 + y2) * 0.5 + (phase === 0 ? 10 : -10), x2, y2, 7.5 * (1 - t * 0.5), grad, fade * 0.85);
+          drawTaperedStroke(g, x0, y0, (x0 + x1) * 0.5, (y0 + y1) * 0.5, x1, y1, 3.6 * (1 - t * 0.45), theme.core, fade * 0.9);
+          drawPainterlySoftDisc(g, x2 + 6, y2, 5.5, 5.5, theme.core, theme.accent, theme.outer, fade * 0.88);
+        }
       }
       g.restore();
     }
@@ -17156,27 +17199,40 @@
       drawPainterlySoftDisc(puff.ctx, 38, 42, 22, 20, theme.core, theme.mid, theme.outer, 0.45);
       drawPainterlySoftDisc(puff.ctx, 58, 52, 20, 18, theme.accent, theme.outer, theme.outer, 0.38);
 
-      // Tapered calligraphic wisp (96x48)
+      // Custom micro-sprite wisp tailored to each style (feather / flame / blade / wave / crystal / bolt / ribbon)
       const wisp = createPainterlyOffscreen(96, 48);
-      const wg = wisp.ctx.createLinearGradient(88, 22, 10, 28);
-      wg.addColorStop(0, theme.core);
-      wg.addColorStop(0.45, theme.mid);
-      wg.addColorStop(1, "rgba(0,0,0,0)");
-      wisp.ctx.fillStyle = wg;
-      wisp.ctx.beginPath();
-      wisp.ctx.moveTo(88, 20);
-      wisp.ctx.bezierCurveTo(66, 9, 38, 14, 10, 28);
-      wisp.ctx.bezierCurveTo(36, 24, 62, 24, 88, 20);
-      wisp.ctx.closePath();
-      wisp.ctx.fill();
-      wisp.ctx.fillStyle = theme.core;
-      wisp.ctx.globalAlpha = 0.85;
-      wisp.ctx.beginPath();
-      wisp.ctx.moveTo(84, 21);
-      wisp.ctx.bezierCurveTo(64, 14, 42, 17, 18, 26);
-      wisp.ctx.bezierCurveTo(42, 22, 64, 22, 84, 21);
-      wisp.ctx.closePath();
-      wisp.ctx.fill();
+      if (theme.style === "wingPlume") {
+        drawPaintedFeather(wisp.ctx, 48, 24, 68, 12, -0.08, theme.mid, theme.core, 0.95);
+      } else if (theme.style === "frostBloom") {
+        drawTaperedStroke(wisp.ctx, 84, 24, 48, 20, 12, 24, 5.5, theme.mid, 0.92);
+        drawTaperedStroke(wisp.ctx, 48, 8, 48, 24, 48, 40, 4.2, theme.core, 0.88);
+      } else if (theme.style === "stormArc") {
+        drawTaperedStroke(wisp.ctx, 86, 22, 60, 12, 42, 28, 4.5, theme.mid, 0.95);
+        drawTaperedStroke(wisp.ctx, 42, 28, 26, 36, 10, 20, 3.8, theme.core, 0.95);
+      } else if (theme.style === "katanaCross") {
+        drawTaperedStroke(wisp.ctx, 88, 18, 48, 22, 8, 28, 4.2, theme.mid, 0.94);
+        drawTaperedStroke(wisp.ctx, 86, 19, 48, 22, 14, 27, 2.0, theme.core, 0.95);
+      } else {
+        const wg = wisp.ctx.createLinearGradient(88, 22, 10, 28);
+        wg.addColorStop(0, theme.core);
+        wg.addColorStop(0.45, theme.mid);
+        wg.addColorStop(1, "rgba(0,0,0,0)");
+        wisp.ctx.fillStyle = wg;
+        wisp.ctx.beginPath();
+        wisp.ctx.moveTo(88, 20);
+        wisp.ctx.bezierCurveTo(66, 9, 38, 14, 10, 28);
+        wisp.ctx.bezierCurveTo(36, 24, 62, 24, 88, 20);
+        wisp.ctx.closePath();
+        wisp.ctx.fill();
+        wisp.ctx.fillStyle = theme.core;
+        wisp.ctx.globalAlpha = 0.85;
+        wisp.ctx.beginPath();
+        wisp.ctx.moveTo(84, 21);
+        wisp.ctx.bezierCurveTo(64, 14, 42, 17, 18, 26);
+        wisp.ctx.bezierCurveTo(42, 22, 64, 22, 84, 21);
+        wisp.ctx.closePath();
+        wisp.ctx.fill();
+      }
 
       // Soft luminous Hollow Knight dream/soul mote (36x36)
       const mote = createPainterlyOffscreen(36, 36);

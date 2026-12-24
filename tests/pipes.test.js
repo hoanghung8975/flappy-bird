@@ -1,0 +1,341 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+const ROOT_DIR = path.join(__dirname, "..");
+
+function createPipesSandbox(options = {}) {
+  const noop = () => {};
+  const allowOffscreenCanvas = Boolean(options.allowOffscreenCanvas);
+  const width = options.width || 1280;
+  const height = options.height || 720;
+
+  let activeLabel = "";
+  const metrics = {
+    drawImageCalls: 0,
+    badDrawImageArgs: [],
+    shadowBlurSets: [],
+    saveCount: 0,
+    restoreCount: 0,
+    rectOutsideSave: 0,
+    fillStyleUndefinedSets: 0,
+    strokeRectOps: 0,
+    fillRectOps: 0,
+    bezierOrQuadOps: 0,
+    beginPathCount: 0,
+    strokeCount: 0,
+    badStrokes: []
+  };
+
+  const resetMetrics = () => {
+    metrics.drawImageCalls = 0;
+    metrics.badDrawImageArgs = [];
+    metrics.shadowBlurSets = [];
+    metrics.saveCount = 0;
+    metrics.restoreCount = 0;
+    metrics.rectOutsideSave = 0;
+    metrics.fillStyleUndefinedSets = 0;
+    metrics.strokeRectOps = 0;
+    metrics.fillRectOps = 0;
+    metrics.bezierOrQuadOps = 0;
+    metrics.beginPathCount = 0;
+    metrics.strokeCount = 0;
+    metrics.badStrokes = [];
+  };
+
+  const PATH_METHODS = new Set([
+    "moveTo",
+    "lineTo",
+    "bezierCurveTo",
+    "quadraticCurveTo",
+    "arc",
+    "ellipse",
+    "fillRect",
+    "strokeRect",
+    "roundRect"
+  ]);
+
+  const makeCtxProxy = (isMain) => {
+    let saveDepth = 0;
+    let currentPathKind = "none";
+    const state = {};
+    return new Proxy(state, {
+      get(target, p) {
+        if (p === "measureText") return () => ({ width: 40 });
+        if (p === "createLinearGradient" || p === "createRadialGradient") {
+          return () => ({ addColorStop: noop });
+        }
+        if (p === "canvas") return { width, height };
+        if (p === "save") {
+          return () => {
+            saveDepth++;
+            if (isMain) metrics.saveCount++;
+          };
+        }
+        if (p === "restore") {
+          return () => {
+            saveDepth = Math.max(0, saveDepth - 1);
+            if (isMain) metrics.restoreCount++;
+          };
+        }
+        if (p === "beginPath") {
+          return () => {
+            currentPathKind = "empty";
+            if (isMain) metrics.beginPathCount++;
+          };
+        }
+        if (p === "rect") {
+          return () => {
+            if (currentPathKind === "empty") currentPathKind = "rect";
+            if (isMain && saveDepth === 0) metrics.rectOutsideSave++;
+          };
+        }
+        if (p === "stroke") {
+          return () => {
+            if (isMain) {
+              metrics.strokeCount++;
+              if (currentPathKind === "rect") metrics.badStrokes.push(activeLabel);
+            }
+          };
+        }
+        if (p === "drawImage") {
+          return (...args) => {
+            if (isMain) metrics.drawImageCalls++;
+            let bad = false;
+            if (args.length === 9) {
+              const [, sx, sy, sw, sh, dx, dy, dw, dh] = args;
+              if (
+                [sx, sy, sw, sh, dx, dy, dw, dh].some((n) => typeof n !== "number" || !Number.isFinite(n)) ||
+                sx < 0 || sy < 0 || sw <= 0 || sh <= 0 || dw <= 0 || dh <= 0
+              ) {
+                bad = true;
+              }
+            } else if (args.length === 5) {
+              const [, dx, dy, dw, dh] = args;
+              if (
+                [dx, dy, dw, dh].some((n) => typeof n !== "number" || !Number.isFinite(n)) ||
+                dw <= 0 || dh <= 0
+              ) {
+                bad = true;
+              }
+            }
+            if (bad) {
+              metrics.badDrawImageArgs.push(`${activeLabel}: ${JSON.stringify(args.slice(1))}`);
+            }
+          };
+        }
+        if (PATH_METHODS.has(p)) {
+          return () => {
+            if (p === "moveTo" || p === "quadraticCurveTo" || p === "bezierCurveTo" || p === "arc" || p === "ellipse") {
+              currentPathKind = "custom";
+            }
+            if (isMain) {
+              if (p === "bezierCurveTo" || p === "quadraticCurveTo") metrics.bezierOrQuadOps++;
+              if (p === "strokeRect") metrics.strokeRectOps++;
+              if (p === "fillRect") metrics.fillRectOps++;
+            }
+          };
+        }
+        if (p in target) return target[p];
+        return noop;
+      },
+      set(target, p, value) {
+        if (p === "shadowBlur" && Number(value) > 0) {
+          metrics.shadowBlurSets.push(`${activeLabel}:${value}`);
+        }
+        if (p === "fillStyle" && value === undefined) {
+          metrics.fillStyleUndefinedSets++;
+        }
+        target[p] = value;
+        return true;
+      }
+    });
+  };
+
+  const mainCtx = makeCtxProxy(true);
+  const mainCanvas = {
+    width,
+    height,
+    style: {},
+    getContext: () => mainCtx,
+    getBoundingClientRect: () => ({ left: 0, top: 0, width, height }),
+    addEventListener: noop
+  };
+
+  const offscreenCanvases = [];
+  const createElement = (tag) => {
+    if (tag === "canvas" && allowOffscreenCanvas) {
+      const octx = makeCtxProxy(false);
+      const oc = {
+        width: 0,
+        height: 0,
+        getContext: () => octx
+      };
+      offscreenCanvases.push(oc);
+      return oc;
+    }
+    return mainCanvas;
+  };
+
+  const sandbox = {
+    console, Math, Date, JSON, Number, String, Boolean, Array, Object, Set, Map, RegExp, Error, TypeError, ReferenceError,
+    parseInt, parseFloat, isNaN, isFinite,
+    setTimeout: () => 0, clearTimeout: noop, setInterval: () => 0, clearInterval: noop,
+    requestAnimationFrame: () => 0, cancelAnimationFrame: noop,
+    performance: { now: () => 1000 },
+    localStorage: { getItem: () => null, setItem: noop, removeItem: noop },
+    innerWidth: width, innerHeight: height, devicePixelRatio: 1,
+    navigator: { userAgent: "Mozilla/5.0", maxTouchPoints: 0 },
+    location: { protocol: "https:", hostname: "localhost" },
+    addEventListener: noop,
+    document: {
+      getElementById: () => mainCanvas,
+      querySelector: () => null,
+      createElement,
+      addEventListener: noop,
+      hidden: false,
+      body: { style: {}, appendChild: noop },
+      documentElement: { style: {} }
+    }
+  };
+  sandbox.window = sandbox;
+  sandbox.self = sandbox;
+  vm.createContext(sandbox);
+
+  const coreCode = fs.readFileSync(path.join(ROOT_DIR, "roguelike-core.js"), "utf8");
+  const gameCode = fs.readFileSync(path.join(ROOT_DIR, "game.js"), "utf8").replace(
+    /\n\s*requestAnimationFrame\(gameLoop\);\s*$/,
+    `\nwindow.__pipesTest = {
+      mapOrder,
+      pipeWidth,
+      MAP_LIGHTING,
+      MAP_PIPE_SPRITES,
+      PIPE_ART_CACHE: typeof PIPE_ART_CACHE !== "undefined" ? PIPE_ART_CACHE : undefined,
+      getPipeArtCache: typeof getPipeArtCache === "function" ? getPipeArtCache : undefined,
+      getSurfaceGrain,
+      setup: (mode, mapId) => { selectedMode = mode; selectedMap = mapId; startGame(); state = "playing"; },
+      setGroundY: (v) => { groundY = v; },
+      getGroundY: () => groundY,
+      setWorldTime: (v) => { worldTime = v; },
+      setStreetLightPhase: (p) => { streetLightPhase = p; },
+      setRogueFreezeHazardTimer: (v) => { rogueFreezeHazardTimer = v; },
+      setSuckedObjects: (arr) => { suckedObjects = arr; },
+      setBird: (patch) => Object.assign(bird, patch),
+      getBird: () => bird,
+      setPipes: (arr) => { pipes = arr; },
+      getPipes: () => pipes,
+      setParticles: (arr) => { particles = arr; },
+      getParticles: () => particles,
+      setTunnelState: ({ list, rings, glitchTimer } = {}) => {
+        if (list !== undefined) tunnels = list;
+        if (rings !== undefined) tunnelRings = rings;
+        if (glitchTimer !== undefined) tunnelGlitchTimer = glitchTimer;
+      },
+      drawPipe,
+      drawSuckedObjects,
+      drawTunnels,
+      addPipe,
+      onRoguePipeDestroyed,
+      update,
+      getSamplePipe: (overrides = {}) => Object.assign({
+        x: 180,
+        gapY: 180,
+        gap: 160,
+        seed: 1.5,
+        broken: false,
+        isArmored: false,
+        isGold: false,
+        isMidasPipe: false,
+        isMoving: false,
+        isBreathing: false,
+        isClosingNearMin: false,
+        glitchTimer: 0,
+        passPulse: 0
+      }, overrides)
+    };\n`
+  );
+
+  vm.runInContext(coreCode, sandbox, { filename: "roguelike-core.js" });
+  vm.runInContext(gameCode, sandbox, { filename: "game.js" });
+
+  return {
+    api: sandbox.__pipesTest,
+    metrics,
+    resetMetrics,
+    setActiveLabel: (lbl) => { activeLabel = lbl; },
+    offscreenCanvases
+  };
+}
+
+test("test_pipe_art_cache_dimensions_and_fallback_guard", () => {
+  const fb = createPipesSandbox({ allowOffscreenCanvas: false });
+  assert.equal(typeof fb.api.getPipeArtCache, "function", "getPipeArtCache must be defined");
+  assert.equal(fb.api.getPipeArtCache("default"), null, "Must return null when offscreen canvas returns main canvas");
+
+  const cached = createPipesSandbox({ allowOffscreenCanvas: true });
+  const c1 = cached.api.getPipeArtCache("default");
+  assert.ok(c1 && c1.shaft && c1.capTop && c1.capBot, "Must bake shaft, capTop, capBot offscreen canvases");
+  assert.equal(c1.shaft.width, 88);
+  assert.equal(c1.shaft.height, 128);
+  assert.equal(c1.capTop.width, 96);
+  assert.equal(c1.capTop.height, 40);
+  assert.equal(c1.capBot.width, 96);
+  assert.equal(c1.capBot.height, 40);
+  assert.equal(cached.api.getPipeArtCache("default"), c1, "Must reuse cached entry");
+  assert.equal(cached.api.getPipeArtCache("unknownMap"), c1, "Unknown mapId must fall back to default entry");
+});
+
+test("test_pipe_batch1_cached_fallback_short_and_sucked", () => {
+  const batch1 = ["default", "hell", "heaven", "abyssalSea"];
+  for (const allowOffscreenCanvas of [false, true]) {
+    const env = createPipesSandbox({ allowOffscreenCanvas });
+    const t = env.api;
+    const gY = t.getGroundY();
+
+    for (const mapId of batch1) {
+      env.resetMetrics();
+      t.setup("classic", mapId);
+
+      // Standard pipe
+      env.setActiveLabel(`batch1:${mapId}:cached=${allowOffscreenCanvas}:std`);
+      t.drawPipe(t.getSamplePipe());
+      if (allowOffscreenCanvas) {
+        assert.ok(env.metrics.drawImageCalls > 0, `${mapId} cached path must blit via drawImage`);
+      }
+
+      // Ultra-short and zero-edge pipes (Review Focus #1)
+      const shortCases = [
+        { gapY: 18, gap: 160, label: "top18" },
+        { gapY: 0, gap: 160, label: "top0" },
+        { gapY: Math.max(0, gY - 160 - 14), gap: 160, label: "bot14" },
+        { gapY: Math.max(0, gY - 160), gap: 160, label: "bot0" }
+      ];
+      for (const sc of shortCases) {
+        env.setActiveLabel(`batch1:${mapId}:cached=${allowOffscreenCanvas}:${sc.label}`);
+        t.drawPipe(t.getSamplePipe({ gapY: sc.gapY, gap: sc.gap }));
+      }
+
+      // Minimal pipe payload from drawSuckedObjects() (Review Focus #2)
+      env.setActiveLabel(`batch1:${mapId}:cached=${allowOffscreenCanvas}:sucked`);
+      t.setSuckedObjects([{ type: "pipe", x: 120, y: 200, rot: 0.2, scale: 0.8, gapY: 160, gap: 150, seed: 2.1 }]);
+      t.drawSuckedObjects();
+      t.setSuckedObjects([]);
+
+      // External 9-slice PNG override hook
+      env.setActiveLabel(`batch1:${mapId}:cached=${allowOffscreenCanvas}:9slice`);
+      const beforeDraws = env.metrics.drawImageCalls;
+      t.MAP_PIPE_SPRITES[mapId] = { complete: true, naturalWidth: 128, naturalHeight: 320 };
+      t.drawPipe(t.getSamplePipe());
+      delete t.MAP_PIPE_SPRITES[mapId];
+      assert.ok(env.metrics.drawImageCalls > beforeDraws, `${mapId} 9-slice override must call drawImage`);
+
+      assert.deepEqual(env.metrics.badDrawImageArgs, [], `${mapId} bad drawImage args`);
+      assert.deepEqual(env.metrics.shadowBlurSets, [], `${mapId} must not set shadowBlur`);
+      assert.equal(env.metrics.saveCount, env.metrics.restoreCount, `${mapId} save/restore mismatch`);
+      assert.equal(env.metrics.fillStyleUndefinedSets, 0, `${mapId} undefined fillStyle`);
+      assert.deepEqual(env.metrics.badStrokes, [], `${mapId} accidental rect stroke after applySurfaceGrain`);
+    }
+  }
+});

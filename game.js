@@ -1977,7 +1977,7 @@
               x: fx, y: fy,
               vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
               life: 26 + Math.random() * 12, maxLife: 38,
-              color: i % 2 === 0 ? "#a855f7" : "#3b0764",
+              color: i % 3 === 0 ? "#a855f7" : (i % 3 === 1 ? "#3b0764" : "#e879f9"),
               kind: "wisp", size: 5.5
             });
           }
@@ -1994,7 +1994,7 @@
               x: fx, y: fy,
               vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
               life: 26 + Math.random() * 10, maxLife: 36,
-              color: i % 3 === 0 ? "#ffffff" : (i % 3 === 1 ? "#dc2626" : "#2563eb"),
+              color: i % 3 === 0 ? "#ffffff" : (i % 3 === 1 ? "#dc2626" : "#22d3ee"),
               kind: "star", size: 4.5
             });
           }
@@ -2521,7 +2521,7 @@
               x: bird.x - 10, y: bird.y,
               vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
               life: 22 + Math.random() * 10, maxLife: 32,
-              color: i % 2 === 0 ? "#9333ea" : "#18181b",
+              color: i % 3 === 0 ? "#e879f9" : (i % 3 === 1 ? "#9333ea" : "#18181b"),
               kind: "wisp", size: 5.2
             });
           }
@@ -2535,7 +2535,7 @@
           });
           particles.push({
             x: bird.x - 4, y: bird.y, vx: 0, vy: 0,
-            life: 18, maxLife: 18, color: "#ffffff", kind: "shockwave", size: 14
+            life: 18, maxLife: 18, color: "#22d3ee", kind: "shockwave", size: 14
           });
           for (let i = 0; i < 8; i++) {
             const spd = 2.2 + Math.random() * 2.0;
@@ -2544,7 +2544,7 @@
               x: bird.x - 10, y: bird.y,
               vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
               life: 22 + Math.random() * 10, maxLife: 32,
-              color: i % 3 === 0 ? "#ffffff" : (i % 3 === 1 ? "#dc2626" : "#2563eb"),
+              color: i % 3 === 0 ? "#ffffff" : (i % 3 === 1 ? "#dc2626" : "#22d3ee"),
               kind: "star", size: 4.2
             });
           }
@@ -6262,7 +6262,9 @@
           });
         }
       } else if (style.includes("spiderweb")) {
-        makeParticles(bx, by, "#ffffff", "spark", 12);
+        makeParticles(bx, by, "#ffffff", "spark", 8);
+        makeParticles(bx, by, "#22d3ee", "spark", 4);
+        makeParticles(bx, by, "#ef4444", "star", 3);
         if (proj.isHeavy) {
           particles.push({
             x: bx, y: by, vx: 0, vy: 0,
@@ -6271,8 +6273,9 @@
           });
         }
       } else if (style.includes("venomtendril")) {
-        makeParticles(bx, by, "#a855f7", "spark", 12);
-        makeParticles(bx, by, "#0f172a", "pixel", 10);
+        makeParticles(bx, by, "#a855f7", "spark", 8);
+        makeParticles(bx, by, "#e879f9", "spark", 4);
+        makeParticles(bx, by, "#0f172a", "pixel", 6);
         if (proj.isHeavy) {
           particles.push({
             x: bx, y: by, vx: -0.2, vy: 0,
@@ -11352,7 +11355,41 @@
             ctx.fill();
           }
         } else if (style.includes("spiderweb")) {
-          if (isH) {
+          const webSprite = getReadySymbioteSprite(isH ? "spiderHeavy" : "spiderBullet");
+          if (webSprite && typeof ctx.drawImage === "function") {
+            if (isH) {
+              drawGlowSprite("#38bdf8", 0, 0, size * 1.9, 0.36);
+              ctx.strokeStyle = "rgba(226, 232, 240, 0.78)";
+              ctx.lineWidth = 1.3;
+              for (const offY of [-7, 0, 7]) {
+                const wave = Math.sin((worldTime + age) * 0.45 + offY) * 2.5;
+                ctx.beginPath();
+                ctx.moveTo(-size * 1.1, offY);
+                ctx.quadraticCurveTo(-size * 1.7, offY * 1.3 + wave, -size * 2.3, offY * 1.6 - wave);
+                ctx.stroke();
+              }
+              ctx.save();
+              ctx.rotate((p.rot || 0) * 0.35 + age * 0.09);
+              const d = size * 3.1;
+              ctx.drawImage(webSprite, -d * 0.5, -d * 0.5, d, d);
+              ctx.restore();
+            } else {
+              const ang = Math.atan2(p.vy || 0, p.vx || 1);
+              ctx.save();
+              ctx.rotate(ang);
+              const vib = Math.sin((worldTime + age) * 0.6) * 2;
+              ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
+              ctx.lineWidth = 1.2;
+              ctx.beginPath();
+              ctx.moveTo(-size * 1.2, 0);
+              ctx.quadraticCurveTo(-size * 2.0, vib, -size * 2.8, 0);
+              ctx.stroke();
+              const w = size * 3.4;
+              const h = w * 0.75;
+              ctx.drawImage(webSprite, -w * 0.56, -h * 0.5, w, h);
+              ctx.restore();
+            }
+          } else if (isH) {
             // Web Net (radius 28px, corner dew drops)
             const netR = size * 1.35;
             ctx.save();
@@ -11436,7 +11473,39 @@
             ctx.stroke();
           }
         } else if (style.includes("venomtendril")) {
-          if (isH) {
+          const venSprite = getReadySymbioteSprite(isH ? "venomHeavy" : "venomBullet");
+          if (venSprite && typeof ctx.drawImage === "function") {
+            const ang = Math.atan2(p.vy || 0, p.vx || 1);
+            if (isH) {
+              drawGlowSprite("#a855f7", 0, 0, size * 2.0, 0.44);
+              const wTime = worldTime + age;
+              ctx.strokeStyle = "#9333ea";
+              ctx.lineWidth = 2.0;
+              ctx.lineCap = "round";
+              for (let k = -1; k <= 1; k++) {
+                const tw = Math.sin(wTime * 0.3 + k * 1.8) * (size * 0.4);
+                ctx.beginPath();
+                ctx.moveTo(-size * 0.85, k * size * 0.22);
+                ctx.quadraticCurveTo(-size * 1.5, k * size * 0.48 + tw, -size * 2.4, k * size * 0.32 - tw);
+                ctx.stroke();
+              }
+              ctx.save();
+              ctx.rotate(ang);
+              const chomp = 1 + Math.sin((worldTime + age) * 0.45) * 0.08;
+              ctx.scale(1, chomp);
+              const w = size * 3.3;
+              const h = w * 0.75;
+              ctx.drawImage(venSprite, -w * 0.44, -h * 0.5, w, h);
+              ctx.restore();
+            } else {
+              ctx.save();
+              ctx.rotate(ang);
+              const w = size * 3.4;
+              const h = w * 0.6;
+              ctx.drawImage(venSprite, -w * 0.56, -h * 0.5, w, h);
+              ctx.restore();
+            }
+          } else if (isH) {
             // Symbiote beast jaws with sharp triangular white teeth + 3 whipping tendrils
             ctx.fillStyle = "#09090b";
             ctx.strokeStyle = "#a855f7";
@@ -16477,11 +16546,14 @@
       } else if (skinId === "symbioteWeaver") {
         const isVenom = skinForms && skinForms.symbioteWeaver === "venom";
         if (isVenom) {
+          emitDeathBurst(bx, by, 1, { kind: "prop", subKind: "venomSplatter", color: "#a855f7" }, cause, meta);
           particles.push({ x: bx, y: by, vx: -1.5 + (cause === "bossLaser" ? -4.8 : 0), vy: 0, life: 28, maxLife: 28, color: "#7e22ce", subColor: "#0f172a", kind: "symbioteLash", size: 1.5 });
-          emitDeathBurst(bx, by, 18, { kind: "wisp", colors: ["#7e22ce", "#0f172a"], gravity: 0.12, size: 3.8 }, cause, meta);
+          particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 22, maxLife: 22, color: "#a855f7", kind: "shockwave", size: 12 });
+          emitDeathBurst(bx, by, 18, { kind: "wisp", colors: ["#7e22ce", "#0f172a", "#e879f9"], gravity: 0.12, size: 3.8 }, cause, meta);
         } else {
+          emitDeathBurst(bx, by, 1, { kind: "prop", subKind: "spiderMaskShard", color: "#ef4444" }, cause, meta);
           particles.push({ x: bx, y: by, vx: -1.5 + (cause === "bossLaser" ? -4.8 : 0), vy: 0, life: 28, maxLife: 28, color: "#ffffff", subColor: "#ef4444", kind: "webBurst", size: 1.5 });
-          emitDeathBurst(bx, by, 16, { kind: "star", colors: ["#ef4444", "#ffffff", "#38bdf8"], size: 3.5 }, cause, meta);
+          emitDeathBurst(bx, by, 16, { kind: "star", colors: ["#ef4444", "#ffffff", "#22d3ee"], size: 3.5 }, cause, meta);
           particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 22, maxLife: 22, color: "#ffffff", kind: "shockwave", size: 12 });
         }
       } else if (skinId === "bladeSovereign") {
@@ -17067,6 +17139,44 @@
       img.src = url;
       MAP_GROUND_SPRITES[key] = img;
       return img;
+    }
+
+    // ---- Kho Sprite PNG Comic / Spider-Verse cho skin symbioteWeaver (Spider & Venom) ----
+    const SYMBIOTE_SPRITE_URLS = {
+      spiderSheet: "./assets/sprites/symbiote/spider_sheet.png",
+      venomSheet: "./assets/sprites/symbiote/venom_sheet.png",
+      spiderBullet: "./assets/sprites/symbiote/spider_bullet.png",
+      spiderHeavy: "./assets/sprites/symbiote/spider_heavy.png",
+      venomBullet: "./assets/sprites/symbiote/venom_bullet.png",
+      venomHeavy: "./assets/sprites/symbiote/venom_heavy.png",
+      spiderWebBurst: "./assets/sprites/symbiote/spider_web_burst.png",
+      venomLashBurst: "./assets/sprites/symbiote/venom_lash_burst.png",
+      spiderAura: "./assets/sprites/symbiote/spider_aura.png",
+      venomAura: "./assets/sprites/symbiote/venom_aura.png",
+      spiderDeathMask: "./assets/sprites/symbiote/spider_death_mask.png",
+      venomDeathSplat: "./assets/sprites/symbiote/venom_death_splat.png"
+    };
+    const SYMBIOTE_SPRITES = {};
+
+    function isSymbioteSpriteReady(img) {
+      return Boolean(img && img.complete && img.naturalWidth > 0 && img.naturalHeight > 0);
+    }
+
+    function getSymbioteSprite(key) {
+      if (!Object.prototype.hasOwnProperty.call(SYMBIOTE_SPRITE_URLS, key)) return null;
+      if (SYMBIOTE_SPRITES[key]) return SYMBIOTE_SPRITES[key];
+      const url = SYMBIOTE_SPRITE_URLS[key];
+      if (!url || typeof Image !== "function") return null;
+      const img = new Image();
+      img.decoding = "async";
+      img.src = url;
+      SYMBIOTE_SPRITES[key] = img;
+      return img;
+    }
+
+    function getReadySymbioteSprite(key) {
+      const img = getSymbioteSprite(key);
+      return isSymbioteSpriteReady(img) ? img : null;
     }
 
     function drawPipeSprite9Slice(img, px, pw, gapY, bottomY, gY, mapId) {
@@ -20529,6 +20639,18 @@
             else drawSkinSilhouetteShape(ctx, ai.skinId, fk, col);
             ctx.restore();
           }
+        } else if (ai.skinId === "symbioteWeaver") {
+          const echoes = fk === "venom"
+            ? [[-3, -1, "#a855f7"], [2.5, 1, "#18181b"]]
+            : [[-3, -1.5, "#22d3ee"], [2.5, 1, "#ef4444"]];
+          for (const [ox, oy, col] of echoes) {
+            ctx.save();
+            ctx.translate(ox, oy);
+            const sp = getSkinAfterimageSprite(ai.skinId, fk, col);
+            if (sp && typeof ctx.drawImage === "function") ctx.drawImage(sp, -48, -48);
+            else drawSkinSilhouetteShape(ctx, ai.skinId, fk, col);
+            ctx.restore();
+          }
         } else {
           const sp = getSkinAfterimageSprite(ai.skinId, fk, ai.color);
           if (sp && typeof ctx.drawImage === "function") ctx.drawImage(sp, -48, -48);
@@ -20734,6 +20856,40 @@
     function drawSymbioteWeaver(scale, rotation, rigPose) {
       const isVenom = skinForms.symbioteWeaver === "venom";
       if (rigPose) ctx.scale(rigPose.squashX, rigPose.squashY);
+
+      const sheet = getReadySymbioteSprite(isVenom ? "venomSheet" : "spiderSheet");
+      if (sheet && typeof ctx.drawImage === "function") {
+        const fw = Math.max(1, Math.floor(sheet.naturalWidth / 3));
+        const fh = sheet.naturalHeight;
+        let frameIdx = 1;
+        if (isVenom) {
+          const snapWave = Math.sin(worldTime * 0.24);
+          frameIdx = flapPulse > 0.38 ? 2 : (flapPulse > 0.12 || snapWave > 0.45 ? 1 : 0);
+          // 3 xúc tu cộng sinh uốn lượn vật lý phía sau thân sprite 60fps
+          for (let t = 0; t < 3; t++) {
+            const offY = (t - 1) * 7.2;
+            const tLen = 36 + (t % 2) * 8;
+            const w1 = Math.sin(worldTime * 0.24 + t * 1.5) * 7.5 - (bird.velocity || 0) * 0.55;
+            const w2 = Math.cos(worldTime * 0.3 + t * 1.4) * 9.5;
+            drawFlowingAppendage(ctx, [
+              { x: -10, y: offY },
+              { x: -10 - tLen * 0.48, y: offY + w1 },
+              { x: -10 - tLen, y: offY + w2 * 0.85 }
+            ], 5.0, 0.7, "#3b0764", t === 1 ? "#e879f9" : "#a855f7", 0.9);
+          }
+        } else {
+          frameIdx = flapPulse > 0.42 ? 2 : (flapPulse > 0.16 ? 0 : (Math.sin(worldTime * 0.34) > 0.2 ? 0 : 1));
+        }
+
+        if (flapPulse > 0.25 || transformFlash > 0.15) {
+          const glowAlpha = Math.min(0.45, Math.max(flapPulse, transformFlash) * 0.42);
+          drawGlowSprite(isVenom ? "#a855f7" : "#22d3ee", 0, 0, 28, glowAlpha);
+        }
+
+        const drawSize = isVenom ? 60 : 56;
+        ctx.drawImage(sheet, frameIdx * fw, 0, fw, fh, -drawSize * 0.48, -drawSize * 0.5, drawSize, drawSize);
+        return;
+      }
 
       if (isVenom) {
         const cMain = "#09090b";
@@ -24531,6 +24687,78 @@
           ctx.strokeStyle = c1; ctx.lineWidth = 1.2;
           ctx.beginPath(); ctx.moveTo(Math.cos(a) * 22, Math.sin(a) * 22); ctx.lineTo(Math.cos(a) * 33, Math.sin(a) * 33); ctx.stroke();
         }
+      } else if (skinId === "symbioteWeaver") {
+        const isVenom = skinForms.symbioteWeaver === "venom";
+        const auraImg = getReadySymbioteSprite(isVenom ? "venomAura" : "spiderAura");
+        const pulse = 1 + Math.sin(worldTime * 0.12) * 0.05;
+        ctx.rotate(worldTime * (isVenom ? -0.045 : 0.032));
+        ctx.scale(pulse, pulse);
+        if (auraImg && typeof ctx.drawImage === "function") {
+          ctx.globalAlpha = isVenom ? 0.86 : 0.82;
+          ctx.drawImage(auraImg, -36, -36, 72, 72);
+        } else if (isVenom) {
+          // Dự phòng xoáy mực cộng sinh đen-tím điêu khắc (zero fillRect, zero shadowBlur)
+          ctx.strokeStyle = ink;
+          ctx.lineWidth = 4.6;
+          ctx.beginPath();
+          ctx.arc(0, 0, 27, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.strokeStyle = "#7e22ce";
+          ctx.lineWidth = 2.4;
+          ctx.stroke();
+          for (let i = 0; i < 6; i++) {
+            const a = (i * Math.PI) / 3;
+            ctx.strokeStyle = i % 2 === 0 ? "#e879f9" : "#a855f7";
+            ctx.lineWidth = 2.0;
+            ctx.beginPath();
+            ctx.moveTo(Math.cos(a) * 24, Math.sin(a) * 24);
+            ctx.quadraticCurveTo(Math.cos(a + 0.35) * 33, Math.sin(a + 0.35) * 33, Math.cos(a + 0.72) * 29, Math.sin(a + 0.72) * 29);
+            ctx.stroke();
+          }
+          ctx.fillStyle = "#a855f7";
+          for (let i = 0; i < 4; i++) {
+            const a = (i * Math.PI) / 2 + 0.4;
+            ctx.beginPath();
+            ctx.arc(Math.cos(a) * 33, Math.sin(a) * 33, 2.2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else {
+          // Dự phòng vòng cổng tơ nhện 8 nan kiểu Spider-Verse (zero fillRect, zero shadowBlur)
+          const rIn = 21, rOut = 31;
+          ctx.strokeStyle = ink;
+          ctx.lineWidth = 3.8;
+          for (let i = 0; i < 8; i++) {
+            const a = (i * Math.PI) / 4;
+            ctx.beginPath();
+            ctx.moveTo(Math.cos(a) * rIn, Math.sin(a) * rIn);
+            ctx.lineTo(Math.cos(a) * rOut, Math.sin(a) * rOut);
+            ctx.stroke();
+          }
+          ctx.beginPath();
+          for (let i = 0; i < 8; i++) {
+            const a1 = (i * Math.PI) / 4;
+            const a2 = ((i + 1) * Math.PI) / 4;
+            const am = (a1 + a2) * 0.5;
+            if (i === 0) ctx.moveTo(Math.cos(a1) * rOut, Math.sin(a1) * rOut);
+            ctx.quadraticCurveTo(Math.cos(am) * (rOut * 0.88), Math.sin(am) * (rOut * 0.88), Math.cos(a2) * rOut, Math.sin(a2) * rOut);
+          }
+          ctx.stroke();
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+          ctx.strokeStyle = "#22d3ee";
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.arc(0, 0, rIn, 0, Math.PI * 2);
+          ctx.stroke();
+          for (let i = 0; i < 8; i++) {
+            const a = (i * Math.PI) / 4;
+            ctx.fillStyle = i % 2 === 0 ? "#22d3ee" : "#ef4444";
+            ctx.beginPath();
+            ctx.arc(Math.cos(a) * rOut, Math.sin(a) * rOut, 2.3, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
       }
       ctx.restore();
     }
@@ -25058,49 +25286,65 @@
           ctx.fill();
           ctx.stroke();
         } else if (particle.kind === "webBurst") {
-          // Bùng nổ mạng tơ nhện bạc tỏa về phía sau
+          // Bùng nổ mạng tơ nhện bạc tỏa về phía sau (ưu tiên sprite Comic Spider-Verse)
           ctx.translate(particle.x, particle.y);
-          ctx.scale(particle.size, particle.size);
-          ctx.globalAlpha = alpha * 0.85;
-          ctx.strokeStyle = particle.color || "#ffffff";
-          ctx.lineWidth = 1.6;
+          const burstImg = getReadySymbioteSprite("spiderWebBurst");
+          if (burstImg && typeof ctx.drawImage === "function") {
+            const expand = 0.78 + (1 - alpha) * 0.48;
+            ctx.scale(particle.size * expand, particle.size * expand);
+            ctx.globalAlpha = alpha * 0.92;
+            ctx.drawImage(burstImg, -64, -38, 76, 76);
+          } else {
+            ctx.scale(particle.size, particle.size);
+            ctx.globalAlpha = alpha * 0.85;
+            ctx.strokeStyle = particle.color || "#ffffff";
+            ctx.lineWidth = 1.6;
 
-          const angles = [Math.PI - 0.7, Math.PI - 0.35, Math.PI, Math.PI + 0.35, Math.PI + 0.7];
-          for (const a of angles) {
+            const angles = [Math.PI - 0.7, Math.PI - 0.35, Math.PI, Math.PI + 0.35, Math.PI + 0.7];
+            for (const a of angles) {
+              ctx.beginPath();
+              ctx.moveTo(0, 0);
+              ctx.lineTo(Math.cos(a) * 36, Math.sin(a) * 36);
+              ctx.stroke();
+            }
             ctx.beginPath();
-            ctx.moveTo(0, 0);
-            ctx.lineTo(Math.cos(a) * 36, Math.sin(a) * 36);
+            ctx.arc(0, 0, 18, Math.PI - 0.7, Math.PI + 0.7);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(0, 0, 32, Math.PI - 0.7, Math.PI + 0.7);
             ctx.stroke();
           }
-          ctx.beginPath();
-          ctx.arc(0, 0, 18, Math.PI - 0.7, Math.PI + 0.7);
-          ctx.stroke();
-          ctx.beginPath();
-          ctx.arc(0, 0, 32, Math.PI - 0.7, Math.PI + 0.7);
-          ctx.stroke();
         } else if (particle.kind === "symbioteLash") {
-          // Roi xúc tu cộng sinh đen/tím quất mạnh về phía sau
+          // Roi xúc tu cộng sinh đen/tím quất mạnh về phía sau (ưu tiên sprite Comic Spider-Verse)
           ctx.translate(particle.x, particle.y);
-          ctx.scale(particle.size, particle.size);
-          ctx.globalAlpha = alpha * 0.88;
-          ctx.lineCap = "round";
+          const lashImg = getReadySymbioteSprite("venomLashBurst");
+          if (lashImg && typeof ctx.drawImage === "function") {
+            const expand = 0.8 + (1 - alpha) * 0.45;
+            ctx.scale(particle.size * expand, particle.size * expand);
+            ctx.globalAlpha = alpha * 0.94;
+            ctx.drawImage(lashImg, -68, -38, 78, 76);
+          } else {
+            ctx.scale(particle.size, particle.size);
+            ctx.globalAlpha = alpha * 0.88;
+            ctx.lineCap = "round";
 
-          for (let l = 0; l < 3; l++) {
-            const lOff = (l - 1) * 8;
-            const wSpd = Math.sin(particle.life * 0.4 + l) * 10;
-            ctx.strokeStyle = particle.color || "#7e22ce";
-            ctx.lineWidth = 3.2;
-            ctx.beginPath();
-            ctx.moveTo(0, lOff);
-            ctx.quadraticCurveTo(-20, lOff + wSpd, -45, lOff - wSpd * 0.8);
-            ctx.stroke();
+            for (let l = 0; l < 3; l++) {
+              const lOff = (l - 1) * 8;
+              const wSpd = Math.sin(particle.life * 0.4 + l) * 10;
+              ctx.strokeStyle = particle.color || "#7e22ce";
+              ctx.lineWidth = 3.2;
+              ctx.beginPath();
+              ctx.moveTo(0, lOff);
+              ctx.quadraticCurveTo(-20, lOff + wSpd, -45, lOff - wSpd * 0.8);
+              ctx.stroke();
 
-            ctx.strokeStyle = particle.subColor || "#0f172a";
-            ctx.lineWidth = 1.4;
-            ctx.beginPath();
-            ctx.moveTo(0, lOff);
-            ctx.quadraticCurveTo(-20, lOff + wSpd, -45, lOff - wSpd * 0.8);
-            ctx.stroke();
+              ctx.strokeStyle = particle.subColor || "#0f172a";
+              ctx.lineWidth = 1.4;
+              ctx.beginPath();
+              ctx.moveTo(0, lOff);
+              ctx.quadraticCurveTo(-20, lOff + wSpd, -45, lOff - wSpd * 0.8);
+              ctx.stroke();
+            }
           }
         } else if (particle.kind === "bladeCross") {
           // Vệt chém chữ X thánh kiếm hoàng kim phóng tới trước
@@ -25550,6 +25794,63 @@
             ctx.strokeStyle = pc; ctx.lineWidth = 2.1; ctx.lineCap = "round";
             ctx.beginPath(); ctx.moveTo(0.8, 3.5); ctx.lineTo(0.8, -8.5); ctx.quadraticCurveTo(7.0, -6.5, 5.2, -0.5); ctx.stroke();
             ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.arc(-3.6, 3.7, 1.0, 0, Math.PI * 2); ctx.fill();
+          } else if (particle.subKind === "spiderMaskShard") {
+            const maskImg = getReadySymbioteSprite("spiderDeathMask");
+            if (maskImg && typeof ctx.drawImage === "function") {
+              ctx.drawImage(maskImg, -22, -22, 44, 44);
+            } else {
+              // Dự phòng điêu khắc mảnh mặt nạ Spider rạn nứt & 3 sợi tơ đứt
+              ctx.fillStyle = "#dc2626"; ctx.strokeStyle = "#09090b"; ctx.lineWidth = 1.5;
+              ctx.beginPath();
+              ctx.moveTo(-2, -10); ctx.quadraticCurveTo(-11, -7, -10, 4);
+              ctx.quadraticCurveTo(-6, 11, -1, 12); ctx.lineTo(-4, 2); ctx.lineTo(1, -3); ctx.closePath();
+              ctx.fill(); ctx.stroke();
+              ctx.fillStyle = "#ef4444";
+              ctx.beginPath();
+              ctx.moveTo(2, -10); ctx.quadraticCurveTo(11, -7, 10, 4);
+              ctx.quadraticCurveTo(6, 11, 2, 12); ctx.lineTo(4, 2); ctx.lineTo(0, -3); ctx.closePath();
+              ctx.fill(); ctx.stroke();
+              ctx.fillStyle = "#ffffff"; ctx.strokeStyle = "#09090b"; ctx.lineWidth = 1.1;
+              ctx.beginPath();
+              ctx.moveTo(-8, -3); ctx.quadraticCurveTo(-4, -6, -1.5, -1.5); ctx.quadraticCurveTo(-5, 1.5, -8, -3); ctx.closePath();
+              ctx.fill(); ctx.stroke();
+              ctx.beginPath();
+              ctx.moveTo(8, -3); ctx.quadraticCurveTo(4, -6, 1.5, -1.5); ctx.quadraticCurveTo(5, 1.5, 8, -3); ctx.closePath();
+              ctx.fill(); ctx.stroke();
+              ctx.strokeStyle = "#22d3ee"; ctx.lineWidth = 1.2; ctx.lineCap = "round";
+              ctx.beginPath();
+              ctx.moveTo(-10, -5); ctx.quadraticCurveTo(-15, -9, -18, -8);
+              ctx.moveTo(10, -4); ctx.quadraticCurveTo(15, -8, 17, -11);
+              ctx.moveTo(-8, 6); ctx.quadraticCurveTo(-14, 9, -17, 12);
+              ctx.stroke();
+            }
+          } else if (particle.subKind === "venomSplatter") {
+            const splatImg = getReadySymbioteSprite("venomDeathSplat");
+            if (splatImg && typeof ctx.drawImage === "function") {
+              ctx.drawImage(splatImg, -24, -24, 48, 48);
+            } else {
+              // Dự phòng điêu khắc vệt mực cộng sinh bùng nổ sắc tím-đen
+              ctx.fillStyle = "#18181b"; ctx.strokeStyle = "#a855f7"; ctx.lineWidth = 1.5;
+              ctx.beginPath();
+              ctx.moveTo(0, -13);
+              ctx.bezierCurveTo(5, -6, 12, -12, 13, -4);
+              ctx.bezierCurveTo(9, 2, 14, 9, 6, 11);
+              ctx.bezierCurveTo(1, 9, -3, 14, -9, 10);
+              ctx.bezierCurveTo(-10, 4, -15, -1, -11, -7);
+              ctx.bezierCurveTo(-5, -6, -3, -12, 0, -13);
+              ctx.closePath();
+              ctx.fill(); ctx.stroke();
+              ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.1; ctx.lineCap = "round";
+              ctx.beginPath();
+              ctx.moveTo(-1, -4); ctx.lineTo(1, 4);
+              ctx.moveTo(0, -1); ctx.quadraticCurveTo(5, -4, 7, -1);
+              ctx.moveTo(0, -1); ctx.quadraticCurveTo(-5, -4, -7, -1);
+              ctx.stroke();
+              ctx.fillStyle = "#e879f9";
+              for (const [dx, dy, dr] of [[-12, -10, 1.8], [13, -9, 1.6], [11, 12, 1.9]]) {
+                ctx.beginPath(); ctx.arc(dx, dy, dr, 0, Math.PI * 2); ctx.fill();
+              }
+            }
           }
         } else if (particle.kind === "glyph") {
           ctx.font = "bold " + particle.size + "px serif";

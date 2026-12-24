@@ -265,6 +265,9 @@ function createSymbioteSandbox(opts = {}) {
       getSymbioteSprite,
       getReadySymbioteSprite,
       skinForms,
+      skins,
+      PAINTERLY_VFX_THEMES,
+      resolvePainterlyThemeKey,
       drawBirdAt,
       drawBird,
       drawSkinBackMotif,
@@ -293,6 +296,7 @@ function createSymbioteSandbox(opts = {}) {
         if (opts.selectedMap !== undefined) selectedMap = opts.selectedMap;
         if (opts.equippedSkin !== undefined) { equippedSkin = opts.equippedSkin; ownedSkins.add(opts.equippedSkin); }
         if (opts.form !== undefined) skinForms.symbioteWeaver = opts.form;
+        if (opts.phoenixForm !== undefined) { phoenixForm = opts.phoenixForm; skinForms.immortalPhoenix = opts.phoenixForm; }
         if (opts.worldTime !== undefined) worldTime = opts.worldTime;
         if (opts.flapPulse !== undefined) flapPulse = opts.flapPulse;
         if (opts.transformFlash !== undefined) transformFlash = opts.transformFlash;
@@ -723,5 +727,71 @@ test("test_conditional_back_aura_all_dual_form_skins", () => {
     api.setState({ dualAuraTimer: 0, birdBuffAuraAlpha: 0, bossShield: true });
     const buffAlpha = api.getBirdBackMotifAlpha(skinId);
     assert.ok(buffAlpha >= 0.35 && buffAlpha <= 0.50, `${skinId} shield/buff aura must be soft translucent (got ${buffAlpha})`);
+  }
+});
+
+test("test_all_supreme_plus_skins_use_painterly_flipbook_flap_vfx", () => {
+  const { api, metrics, resetMetrics, snapshotCtx } = createSymbioteSandbox();
+  api.loadMockSprites();
+
+  const supremePlusIds = Object.keys(api.skins).filter((id) => (api.skins[id]?.tier || 0) >= 7);
+  assert.ok(supremePlusIds.length >= 28, `Expected >= 28 Tier 7-9 skins, got ${supremePlusIds.length}`);
+
+  const bannedGeometricFlapKinds = new Set(["shockwave", "pixelShockwave", "timeRing", "implosion"]);
+  const multiFormMap = {
+    immortalPhoenix: ["solar", "azure"],
+    symbioteWeaver: ["spider", "venom"],
+    bladeSovereign: ["divine", "abyssal"],
+    pixelOverlord: ["8bit", "16bit", "neon", "glitch"],
+    cyberPrime: ["prime", "nemesis"],
+    kitsuneSpirit: ["celestial", "crimson"],
+    celestialFallen: ["angel", "demon"],
+    twinDragon: ["jade", "obsidian"],
+    shinobiShogun: ["shinobi", "oni"],
+    anubisHorus: ["horus", "anubis"]
+  };
+
+  for (const id of supremePlusIds) {
+    const forms = multiFormMap[id] || [null];
+    for (const form of forms) {
+      api.setState({ state: "playing", selectedMode: "classic", equippedSkin: id });
+      if (form) {
+        if (id === "immortalPhoenix") api.setState({ phoenixForm: form });
+        else api.skinForms[id] = form;
+      }
+      if (id !== "symbioteWeaver") {
+        const themeKey = api.resolvePainterlyThemeKey(id);
+        assert.ok(api.PAINTERLY_VFX_THEMES[themeKey], `${id} (${form || "base"}) must resolve to an explicit PAINTERLY_VFX_THEMES entry`);
+      }
+
+      // Trigger 3 consecutive flaps to exercise all 3 organic painterly styles
+      for (let tap = 0; tap < 3; tap++) {
+        api.clearLists();
+        api.triggerSkinFlapSkill();
+        const pts = api.getState().particles;
+        const expectedFlipKind = id === "symbioteWeaver" ? "symbioteFlapFlipbook" : "painterlyFlipbook";
+        assert.ok(
+          pts.some((p) => p.kind === expectedFlipKind),
+          `${id} (${form || "base"}) tap #${tap} must emit ${expectedFlipKind}`
+        );
+        for (const p of pts) {
+          assert.ok(
+            !bannedGeometricFlapKinds.has(p.kind),
+            `${id} (${form || "base"}) flap must NOT emit plastic geometric kind '${p.kind}'`
+          );
+        }
+
+        const before = snapshotCtx();
+        resetMetrics();
+        assert.doesNotThrow(() => api.drawParticles());
+        if (id !== "kitsuneSpirit") {
+          assert.equal(metrics.fillRectOps, 0, `${id} painterly flap must emit 0 fillRectOps`);
+          assert.equal(metrics.strokeRectOps, 0, `${id} painterly flap must emit 0 strokeRectOps`);
+        }
+        assert.equal(metrics.saveCount, metrics.restoreCount, `${id} painterly flap save/restore mismatch`);
+        assert.deepEqual(snapshotCtx(), before, `${id} painterly flap must not leak canvas state`);
+        assert.equal(metrics.shadowBlurSets.length, 0, `${id} painterly flap must not set shadowBlur`);
+      }
+    }
   }
 });

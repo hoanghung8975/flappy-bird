@@ -2409,110 +2409,13 @@
             kind: "pixel", size: 5.5
           });
         }
-      } else if (id === "cosmicSovereign") {
-        particles.push({
-          x: bird.x, y: bird.y, vx: 0, vy: 0,
-          life: 24, maxLife: 24, color: "#ffe66d", kind: "shockwave", size: 16
-        });
-        makeParticles(bird.x, bird.y, "#ffffff", "royal", 10);
-      } else if (id === "voidSingularity") {
-        particles.push({
-          x: bird.x, y: bird.y, vx: 0, vy: 0,
-          life: 22, maxLife: 22, color: "#a855f7", kind: "implosion", size: 44
-        });
-        makeParticles(bird.x, bird.y, "#f97316", "star", 10);
-      } else if (id === "celestialDragon") {
-        particles.push({
-          x: bird.x + 24, y: bird.y, vx: 4.5, vy: 0,
-          life: 24, maxLife: 24, color: "#34d399", kind: "shockwave", size: 12
-        });
-        makeParticles(bird.x + 20, bird.y, "#fde047", "royal", 10);
-      } else if (id === "archangelSeraph") {
-        particles.push({
-          x: bird.x, y: bird.y, vx: 0, vy: 0,
-          life: 24, maxLife: 24, color: "#fef08a", kind: "shockwave", size: 18
-        });
-        makeParticles(bird.x, bird.y, "#ffffff", "feather", 12);
-      } else if (id === "abyssalOverlord") {
-        particles.push({
-          x: bird.x, y: bird.y, vx: 0, vy: 0,
-          life: 22, maxLife: 22, color: "#ef4444", kind: "shockwave", size: 16
-        });
-        makeParticles(bird.x, bird.y, "#f97316", "ember", 12);
-      } else if (id === "quantumGlitch") {
-        for (let i = 0; i < 10; i++) {
-          particles.push({
-            x: bird.x + (Math.random() - 0.5) * 44,
-            y: bird.y + (Math.random() - 0.5) * 44,
-            vx: (Math.random() - 0.5) * 3,
-            vy: (Math.random() - 0.5) * 3,
-            life: 18, maxLife: 18,
-            color: i % 2 === 0 ? "#22d3ee" : "#e879f9",
-            kind: "pixel", size: 6
-          });
-        }
-      } else if (id === "chronosEternal") {
-        particles.push({
-          x: bird.x, y: bird.y, vx: 0, vy: 0,
-          life: 28, maxLife: 28, color: "#fbbf24", kind: "timeRing", size: 18
-        });
-        makeParticles(bird.x, bird.y, "#38bdf8", "royal", 12);
-      } else if (id === "genesisPrimordial") {
-        particles.push({
-          x: bird.x, y: bird.y, vx: 0, vy: 0,
-          life: 24, maxLife: 24, color: "#ffffff", kind: "shockwave", size: 16
-        });
-        const elemColors = ["#ef4444", "#38bdf8", "#34d399", "#f59e0b", "#a855f7", "#fef08a"];
-        for (let i = 0; i < 6; i++) {
-          const a = (i / 6) * Math.PI * 2 + worldTime * 0.1;
-          particles.push({
-            x: bird.x, y: bird.y,
-            vx: Math.cos(a) * 4.5, vy: Math.sin(a) * 4.5,
-            life: 24, maxLife: 24,
-            color: elemColors[i], kind: "royal", size: 5.5
-          });
-        }
-      } else if (id === "immortalPhoenix") {
-        // Đôi cánh phượng hoàng 2 lớp xòe về phía sau + 2 sóng đồng tâm + chùm 6-8 lông vũ quạt sau
-        const isAzure = phoenixForm === "azure";
-        const mainColor = isAzure ? "#38bdf8" : "#f97316";
-        const subColor = isAzure ? "#e0f2fe" : "#fde047";
-
-        particles.push({
-          x: bird.x - 8, y: bird.y,
-          vx: -1.5, vy: 0,
-          life: 26, maxLife: 26,
-          color: mainColor, subColor,
-          kind: "phoenixWingBurst", size: 1.0
-        });
-
-        // 2 vòng sóng đồng tâm (lớn + nhỏ)
-        particles.push({
-          x: bird.x - 4, y: bird.y, vx: 0, vy: 0,
-          life: 18, maxLife: 18, color: subColor, kind: "shockwave", size: 12
-        });
-        particles.push({
-          x: bird.x - 4, y: bird.y, vx: 0, vy: 0,
-          life: 24, maxLife: 24, color: mainColor, kind: "shockwave", size: 22
-        });
-
-        // Chùm 6-8 lông vũ tỏa hình quạt phía sau
-        const featherCount = 7;
-        for (let i = 0; i < featherCount; i++) {
-          const fanAng = Math.PI - 0.65 + (i / (featherCount - 1)) * 1.3;
-          const spd = 2.0 + Math.random() * 2.2;
-          particles.push({
-            x: bird.x - 12,
-            y: bird.y,
-            vx: Math.cos(fanAng) * spd,
-            vy: Math.sin(fanAng) * spd,
-            life: 26 + Math.random() * 12,
-            maxLife: 38,
-            color: i % 2 === 0 ? mainColor : subColor,
-            kind: "feather",
-            size: 5.2 + Math.random() * 1.8
-          });
-        }
+      } else if (
+        id === "cosmicSovereign" || id === "voidSingularity" || id === "celestialDragon" ||
+        id === "archangelSeraph" || id === "abyssalOverlord" || id === "quantumGlitch" ||
+        id === "chronosEternal" || id === "genesisPrimordial" || id === "immortalPhoenix"
+      ) {
+        // Hiệu ứng vỗ cánh vẽ tay mượt 5 frame cross-fade kiểu Hollow Knight / PvZ (0 vòng tròn shockwave/hình khối nhựa)
+        emitPainterlyFlapBurst(id);
       } else if (id === "symbioteWeaver") {
         const isVenom = skinForms.symbioteWeaver === "venom";
         const form = isVenom ? "venom" : "spider";
@@ -2584,339 +2487,82 @@
             });
           }
         }
-      } else if (id === "oceanEmperor") {
-        particles.push({
-          x: bird.x, y: bird.y, vx: 0, vy: 0,
-          life: 18, maxLife: 18, color: "#38bdf8", kind: "shockwave", size: 16
-        });
-        for (let i = 0; i < 8; i++) {
-          particles.push({
-            x: bird.x - 12, y: bird.y + (Math.random() - 0.5) * 12,
-            vx: -2.8 - Math.random() * 2.5, vy: (Math.random() - 0.5) * 2.2,
-            life: 24, maxLife: 24, color: "#38bdf8", kind: "bubble", size: 3.5 + Math.random() * 2
-          });
-        }
-      } else if (id === "frostMonarch") {
-        particles.push({
-          x: bird.x, y: bird.y, vx: 0, vy: 0,
-          life: 18, maxLife: 18, color: "#bae6fd", kind: "shockwave", size: 16
-        });
-        for (let i = 0; i < 10; i++) {
-          const a = (i / 10) * Math.PI * 2;
-          particles.push({
-            x: bird.x, y: bird.y,
-            vx: Math.cos(a) * 3.2, vy: Math.sin(a) * 3.2,
-            life: 24, maxLife: 24, color: "#e0f2fe", kind: "snowflake", size: 4.5
-          });
-        }
-      } else if (id === "cyberSamurai") {
-        particles.push({
-          x: bird.x + 18, y: bird.y, vx: 4.5, vy: 0,
-          life: 16, maxLife: 16, color: "#f472b6", kind: "slash", size: 22
-        });
-        for (let i = 0; i < 8; i++) {
-          particles.push({
-            x: bird.x - 10, y: bird.y + (Math.random() - 0.5) * 14,
-            vx: -2.5 - Math.random() * 2.2, vy: (Math.random() - 0.5) * 2.4,
-            life: 26, maxLife: 26, color: Math.random() < 0.5 ? "#f472b6" : "#ffffff", kind: "leaf", size: 4
-          });
-        }
-      } else if (id === "pharaohRa") {
-        particles.push({
-          x: bird.x, y: bird.y, vx: 0, vy: 0,
-          life: 18, maxLife: 18, color: "#f59e0b", kind: "shockwave", size: 16
-        });
-        for (let i = 0; i < 8; i++) {
-          const a = (i / 8) * Math.PI * 2;
-          particles.push({
-            x: bird.x, y: bird.y,
-            vx: Math.cos(a) * 3.4, vy: Math.sin(a) * 3.4,
-            life: 20, maxLife: 20, color: "#fde047", kind: "spark", size: 4
-          });
-        }
-      } else if (id === "sylvanQueen") {
-        particles.push({
-          x: bird.x, y: bird.y, vx: 0, vy: 0,
-          life: 18, maxLife: 18, color: "#10b981", kind: "shockwave", size: 16
-        });
-        for (let i = 0; i < 10; i++) {
-          const a = (i / 10) * Math.PI * 2;
-          particles.push({
-            x: bird.x, y: bird.y,
-            vx: Math.cos(a) * 2.8, vy: Math.sin(a) * 2.8,
-            life: 24, maxLife: 24,
-            color: i % 2 === 0 ? "#6ee7b7" : "#f472b6",
-            kind: i % 2 === 0 ? "leaf" : "star", size: 4
-          });
-        }
-      } else if (id === "stormLeviathan") {
-        particles.push({
-          x: bird.x, y: bird.y, vx: 0, vy: 0,
-          life: 18, maxLife: 18, color: "#2dd4bf", kind: "shockwave", size: 18
-        });
-        for (let i = 0; i < 6; i++) {
-          const a = (i / 6) * Math.PI * 2;
-          particles.push({
-            x: bird.x, y: bird.y,
-            vx: Math.cos(a) * 4.2, vy: Math.sin(a) * 4.2,
-            life: 16, maxLife: 16, color: "#38bdf8", kind: "bolt", size: 12
-          });
-        }
-      } else if (id === "eclipseReaper") {
-        particles.push({
-          x: bird.x, y: bird.y, vx: 0, vy: 0,
-          life: 20, maxLife: 20, color: "#0f172a", kind: "implosion", size: 24
-        });
-        particles.push({
-          x: bird.x + 14, y: bird.y - 8, vx: 4.8, vy: -1.2,
-          life: 16, maxLife: 16, color: "#38bdf8", kind: "slash", size: 20
-        });
-        particles.push({
-          x: bird.x + 14, y: bird.y + 8, vx: 4.8, vy: 1.2,
-          life: 16, maxLife: 16, color: "#7dd3fc", kind: "slash", size: 20
-        });
-      } else if (id === "astralMecha") {
-        particles.push({
-          x: bird.x, y: bird.y, vx: 0, vy: 0,
-          life: 18, maxLife: 18, color: "#38bdf8", kind: "shockwave", size: 16
-        });
-        for (let i = 0; i < 12; i++) {
-          particles.push({
-            x: bird.x - 14, y: bird.y + (Math.random() - 0.5) * 14,
-            vx: -3.5 - Math.random() * 3.5, vy: (Math.random() - 0.5) * 2.4,
-            life: 20, maxLife: 20,
-            color: Math.random() < 0.6 ? "#38bdf8" : "#fbbf24",
-            kind: "pixel", size: 3.2
-          });
-        }
-      } else if (id === "sacredQilin") {
-        particles.push({
-          x: bird.x, y: bird.y, vx: 0, vy: 0,
-          life: 18, maxLife: 18, color: "#10b981", kind: "shockwave", size: 18
-        });
-        const qilinColors = ["#fde047", "#38bdf8", "#f472b6", "#10b981", "#fb923c"];
-        for (let i = 0; i < 8; i++) {
-          const a = (i / 8) * Math.PI * 2;
-          particles.push({
-            x: bird.x, y: bird.y,
-            vx: Math.cos(a) * 3.4, vy: Math.sin(a) * 3.4,
-            life: 24, maxLife: 24,
-            color: qilinColors[i % qilinColors.length],
-            kind: "star", size: 4.5
-          });
-        }
+      } else if (
+        id === "oceanEmperor" || id === "frostMonarch" || id === "cyberSamurai" ||
+        id === "pharaohRa" || id === "sylvanQueen" || id === "stormLeviathan" ||
+        id === "eclipseReaper" || id === "astralMecha" || id === "sacredQilin" ||
+        id === "bladeSovereign" || id === "pixelOverlord"
+      ) {
+        emitPainterlyFlapBurst(id);
       } else if (id === "celestialMaestro") {
-        particles.push({
-          x: bird.x, y: bird.y, vx: 0, vy: 0,
-          life: 16, maxLife: 16, color: "#fde047", kind: "shockwave", size: 14
-        });
-        particles.push({
-          x: bird.x, y: bird.y, vx: 0, vy: 0,
-          life: 24, maxLife: 24, color: "#c084fc", kind: "shockwave", size: 26
-        });
+        emitPainterlyFlapBurst(id);
         const notes = ["♪", "♫", "𝄞", "♩"];
-        for (let i = 0; i < 4; i++) {
-          const a = (i / 4) * Math.PI * 2 + 0.4;
-          particles.push({
-            x: bird.x, y: bird.y,
-            vx: Math.cos(a) * 2.8, vy: Math.sin(a) * 2.8,
-            life: 28, maxLife: 28, color: "#fde047", kind: "glyph", text: notes[i], size: 18
-          });
-        }
-      } else if (id === "bladeSovereign") {
-        const isAbyssal = skinForms.bladeSovereign === "abyssal";
-        if (isAbyssal) {
-          for (let k = -1; k <= 1; k++) {
-            particles.push({
-              x: bird.x + 14, y: bird.y + k * 12,
-              vx: 5.8, vy: k * 0.7,
-              life: 22, maxLife: 22,
-              color: k === 0 ? "#dc2626" : "#7f1d1d",
-              kind: "slash", size: 24
-            });
-          }
-          particles.push({
-            x: bird.x, y: bird.y, vx: 0, vy: 0,
-            life: 20, maxLife: 20, color: "#ef4444", kind: "shockwave", size: 18
-          });
-          makeParticles(bird.x, bird.y, "#ef4444", "ember", 8);
-        } else {
-          particles.push({
-            x: bird.x + 12, y: bird.y,
-            vx: 5.2, vy: 0,
-            life: 22, maxLife: 22,
-            color: "#eab308", subColor: "#ffffff",
-            kind: "bladeCross", size: 20
-          });
-          particles.push({
-            x: bird.x + 4, y: bird.y, vx: 0, vy: 0,
-            life: 18, maxLife: 18, color: "#fef08a", kind: "shockwave", size: 16
-          });
-          for (let i = 0; i < 8; i++) {
-            particles.push({
-              x: bird.x + 8, y: bird.y + (Math.random() - 0.5) * 16,
-              vx: 3.5 + Math.random() * 2, vy: (Math.random() - 0.5) * 2,
-              life: 18, maxLife: 18,
-              color: i % 2 === 0 ? "#fde047" : "#ffffff",
-              kind: "royal", size: 4.5
-            });
-          }
-        }
-      } else if (id === "pixelOverlord") {
-        const curEra = skinForms.pixelOverlord || "8bit";
-        let pColors = ["#9bbc0f", "#306230"];
-        let swColor = "#9bbc0f";
-        if (curEra === "16bit") {
-          pColors = ["#fde047", "#dc2626"];
-          swColor = "#fde047";
-        } else if (curEra === "neon") {
-          pColors = ["#00f5d4", "#ff2a85"];
-          swColor = "#ff2a85";
-        } else if (curEra === "glitch") {
-          pColors = ["#ff0055", "#00ffcc", "#ffffff"];
-          swColor = "#00ffcc";
-        }
-
+        const nIdx = painterlyFlapCycle % notes.length;
         particles.push({
-          x: bird.x, y: bird.y, vx: 0, vy: 0,
-          life: 18, maxLife: 18, color: swColor, kind: "pixelShockwave", size: 14
+          x: bird.x - 14, y: bird.y - 6,
+          vx: -1.6, vy: -0.65, drag: 0.96,
+          life: 28, maxLife: 28, color: "#fde047", kind: "glyph", text: notes[nIdx], size: 15
         });
-        if (curEra === "neon") {
-          particles.push({
-            x: bird.x, y: bird.y, vx: 0, vy: 0,
-            life: 22, maxLife: 22, color: "#00f5d4", kind: "pixelShockwave", size: 22
-          });
-        }
-
-        const count = 7;
-        for (let i = 0; i < count; i++) {
-          const ang = Math.PI - 0.6 + (i / (count - 1)) * 1.2;
-          const spd = 2.2 + Math.random() * 2.0;
-          let vx = Math.cos(ang) * spd;
-          let vy = Math.sin(ang) * spd;
-          if (curEra === "glitch" && i % 2 === 0) {
-            vx += (Math.random() - 0.5) * 2;
-            vy += (Math.random() - 0.5) * 2;
-          }
-          particles.push({
-            x: bird.x - 8, y: bird.y + (Math.random() - 0.5) * 12,
-            vx, vy,
-            life: 18 + Math.random() * 8, maxLife: 26,
-            color: pColors[i % pColors.length],
-            kind: "pixel", size: 3.5
-          });
-        }
       } else if (id === "cyberPrime") {
         const isNemesis = skinForms.cyberPrime === "nemesis";
         const jetCol = isNemesis ? "#a855f7" : "#38bdf8";
         const subCol = isNemesis ? "#ef4444" : "#f59e0b";
+        emitPainterlyFlapBurst(id, { extraMotes: 7 });
         particles.push({
-          x: bird.x - 10, y: bird.y, vx: -1.6, vy: 0,
+          x: bird.x - 10, y: bird.y, vx: -1.4, vy: 0, drag: 0.94,
           life: 20, maxLife: 20, color: jetCol, subColor: subCol,
-          kind: isNemesis ? "cyberDarkRift" : "cyberMatrixGrid", size: 0.9, rot: 0
+          kind: isNemesis ? "cyberDarkRift" : "cyberMatrixGrid", size: 0.72, rot: 0
         });
-        particles.push({
-          x: bird.x - 10, y: bird.y, vx: -1.0, vy: 0,
-          life: 18, maxLife: 18, color: jetCol, kind: "shockwave", size: 18
-        });
-        for (let i = 0; i < 16; i++) {
-          const stack = i % 2 === 0 ? -8 : 6;
-          particles.push({
-            x: bird.x - 14, y: bird.y + stack + (Math.random() - 0.5) * 6,
-            vx: -4.0 - Math.random() * 2.6, vy: (Math.random() - 0.5) * 1.8,
-            life: 18 + Math.random() * 10, maxLife: 28,
-            color: i % 3 === 0 ? "#ffffff" : (i % 2 === 0 ? jetCol : subCol),
-            kind: i % 3 === 0 ? "bolt" : (i % 2 === 0 ? "vaporStreak" : "spark"),
-            seed: i + 5, length: 18 + Math.random() * 12,
-            size: i % 3 === 0 ? 10 : 3.4
-          });
-        }
       } else if (id === "kitsuneSpirit") {
         const isCrimson = skinForms.kitsuneSpirit === "crimson";
         const c1 = isCrimson ? "#ef4444" : "#38bdf8";
         const c2 = isCrimson ? "#f97316" : "#fef08a";
+        emitPainterlyFlapBurst(id, { extraMotes: 2 });
         particles.push({
-          x: bird.x - 8, y: bird.y, vx: -1.5, vy: 0, life: 22, maxLife: 22,
-          color: c1, subColor: c2,
-          kind: isCrimson ? "crimsonMoonSlash" : "kitsunePetalSeal", size: 0.9, rot: 0
+          x: bird.x - 8, y: bird.y, vx: -1.4, vy: 0, drag: 0.94,
+          life: 22, maxLife: 22, color: c1, subColor: c2,
+          kind: isCrimson ? "crimsonMoonSlash" : "kitsunePetalSeal", size: 0.72, rot: 0
         });
-        for (let i = 0; i < 10; i++) {
-          particles.push({
-            x: bird.x - 14, y: bird.y + (Math.random() - 0.5) * 16,
-            vx: -3.2 - Math.random() * 1.8, vy: (Math.random() - 0.5) * 1.4,
-            life: 20 + Math.random() * 8, maxLife: 28, color: i % 2 === 0 ? c1 : c2, kind: i % 3 === 0 ? "star" : "ember", size: 4.0
-          });
-        }
       } else if (id === "celestialFallen") {
         const isDemon = skinForms.celestialFallen === "demon";
         const c1 = isDemon ? "#dc2626" : "#fde047";
         const c2 = isDemon ? "#f97316" : "#ffffff";
+        emitPainterlyFlapBurst(id, { extraMotes: 2 });
         particles.push({
-          x: bird.x - 6, y: bird.y, vx: -1.4, vy: 0, life: 22, maxLife: 22,
-          color: c1, subColor: c2,
-          kind: isDemon ? "infernoCrackBurst" : "seraphHaloBurst", size: 0.9, rot: 0
+          x: bird.x - 6, y: bird.y, vx: -1.3, vy: 0, drag: 0.94,
+          life: 22, maxLife: 22, color: c1, subColor: c2,
+          kind: isDemon ? "infernoCrackBurst" : "seraphHaloBurst", size: 0.72, rot: 0
         });
-        if (isDemon) {
-          particles.push({ x: bird.x - 10, y: bird.y, vx: -2.2, vy: 0.4, life: 22, maxLife: 22, color: "#1c0505", kind: "inkCloud", size: 16 });
-        }
-        for (let i = 0; i < 10; i++) {
-          particles.push({
-            x: bird.x - 10, y: bird.y + (Math.random() - 0.5) * 18,
-            vx: -3.0 - Math.random() * 1.8, vy: (Math.random() - 0.5) * 1.6,
-            life: 22 + Math.random() * 8, maxLife: 30, color: i % 2 === 0 ? c1 : c2, kind: isDemon ? "ember" : "feather", size: 4.2
-          });
-        }
       } else if (id === "twinDragon") {
         const isObs = skinForms.twinDragon === "obsidian";
         const c1 = isObs ? "#a855f7" : "#10b981";
         const c2 = isObs ? "#f43f5e" : "#fde047";
+        emitPainterlyFlapBurst(id, { extraMotes: 2 });
         particles.push({
-          x: bird.x - 8, y: bird.y, vx: -1.5, vy: 0, life: 22, maxLife: 22,
-          color: c1, subColor: c2,
-          kind: isObs ? "voidFangTear" : "taijiWaveBurst", size: 0.9, rot: 0
+          x: bird.x - 8, y: bird.y, vx: -1.4, vy: 0, drag: 0.94,
+          life: 22, maxLife: 22, color: c1, subColor: c2,
+          kind: isObs ? "voidFangTear" : "taijiWaveBurst", size: 0.72, rot: 0
         });
-        for (let i = 0; i < 10; i++) {
-          particles.push({
-            x: bird.x - 12, y: bird.y + Math.sin(i) * 8,
-            vx: -3.5 - Math.random() * 1.8, vy: (Math.random() - 0.5) * 1.5,
-            life: 20 + Math.random() * 8, maxLife: 28, color: i % 2 === 0 ? c1 : c2, kind: i % 3 === 0 ? "bolt" : "star", seed: i + 2, size: 5.5
-          });
-        }
       } else if (id === "shinobiShogun") {
         const isOni = skinForms.shinobiShogun === "oni";
         const c1 = isOni ? "#ef4444" : "#38bdf8";
         const c2 = isOni ? "#fbbf24" : "#e2e8f0";
+        emitPainterlyFlapBurst(id, { extraMotes: 2 });
         particles.push({
-          x: bird.x - 6, y: bird.y, vx: isOni ? 3.5 : -1.4, vy: 0, life: 20, maxLife: 20,
-          color: c1, subColor: c2,
-          kind: isOni ? "shogunInkCleave" : "shinobiWindVortex", size: 0.9, rot: 0
+          x: bird.x - 6, y: bird.y, vx: isOni ? 2.6 : -1.3, vy: 0, drag: 0.94,
+          life: 20, maxLife: 20, color: c1, subColor: c2,
+          kind: isOni ? "shogunInkCleave" : "shinobiWindVortex", size: 0.72, rot: 0
         });
-        for (let i = 0; i < 10; i++) {
-          particles.push({
-            x: bird.x - 12, y: bird.y + (Math.random() - 0.5) * 14,
-            vx: -3.8 - Math.random() * 1.8, vy: (Math.random() - 0.5) * 1.4,
-            life: 18 + Math.random() * 8, maxLife: 26, color: i % 2 === 0 ? c1 : c2, kind: i % 2 === 0 ? "slash" : "spark", size: 6.5
-          });
-        }
       } else if (id === "anubisHorus") {
         const isAnubis = skinForms.anubisHorus === "anubis";
         const c1 = isAnubis ? "#8b5cf6" : "#fbbf24";
         const c2 = isAnubis ? "#2dd4bf" : "#ffffff";
+        emitPainterlyFlapBurst(id, { extraMotes: 2 });
         particles.push({
-          x: bird.x - 8, y: bird.y, vx: -1.4, vy: 0, life: 22, maxLife: 22,
-          color: c1, subColor: c2,
-          kind: isAnubis ? "anubisSoulVortex" : "horusSunGlyph", size: 0.9, rot: 0
+          x: bird.x - 8, y: bird.y, vx: -1.3, vy: 0, drag: 0.94,
+          life: 22, maxLife: 22, color: c1, subColor: c2,
+          kind: isAnubis ? "anubisSoulVortex" : "horusSunGlyph", size: 0.72, rot: 0
         });
-        if (isAnubis) {
-          particles.push({ x: bird.x - 12, y: bird.y, vx: -2.0, vy: 0, life: 22, maxLife: 22, color: "#1e1b4b", kind: "inkCloud", size: 16 });
-        }
-        for (let i = 0; i < 10; i++) {
-          particles.push({
-            x: bird.x - 12, y: bird.y + (Math.random() - 0.5) * 16,
-            vx: -3.2 - Math.random() * 1.8, vy: (Math.random() - 0.5) * 1.5,
-            life: 20 + Math.random() * 8, maxLife: 28, color: i % 2 === 0 ? c1 : c2, kind: "royal", size: 4.2
-          });
-        }
       }
     }
 
@@ -15109,7 +14755,7 @@
           particle.vx = (particle.vx || 0) * d;
           particle.vy = (particle.vy || 0) * d;
         }
-        if (particle.kind === "symbioteDreamMote") {
+        if (particle.kind === "symbioteDreamMote" || particle.kind === "painterlyDreamMote") {
           particle.y += Math.sin(worldTime * 0.14 + (particle.phase || 0)) * 0.35 * dt;
         }
         if (particle.kind === "shockwave" || particle.kind === "timeRing" || particle.kind === "pixelShockwave") {
@@ -17217,6 +16863,413 @@
     function getReadySymbioteSprite(key) {
       const img = getSymbioteSprite(key);
       return isSymbioteSpriteReady(img) ? img : null;
+    }
+
+    // ---- Hệ thống Hiệu ứng Vẽ Tay Mượt kiểu Hollow Knight / PvZ 1–2 cho toàn bộ Skin Tối Thượng đổ lên (Tier 7–9) ----
+    const PAINTERLY_VFX_THEMES = {
+      // Tier 7 — Tối Thượng (11 skin)
+      cosmicSovereign:   { style: "astralRipple", core: "#ffffff", mid: "#38bdf8", outer: "#7c3aed", accent: "#fde047", darkCore: false },
+      voidSingularity:   { style: "voidSmoke",    core: "#f0abfc", mid: "#9333ea", outer: "#1e1b4b", accent: "#fb923c", darkCore: true  },
+      celestialDragon:   { style: "aquaFrost",    core: "#fefce8", mid: "#34d399", outer: "#0f766e", accent: "#fde047", darkCore: false },
+      archangelSeraph:   { style: "windArc",      core: "#ffffff", mid: "#fef08a", outer: "#f59e0b", accent: "#bae6fd", darkCore: false },
+      abyssalOverlord:   { style: "voidSmoke",    core: "#fed7aa", mid: "#dc2626", outer: "#2a0606", accent: "#f97316", darkCore: true  },
+      quantumGlitch:     { style: "astralRipple", core: "#ffffff", mid: "#22d3ee", outer: "#e879f9", accent: "#67e8f9", darkCore: false },
+      oceanEmperor:      { style: "aquaFrost",    core: "#f0f9ff", mid: "#38bdf8", outer: "#0369a1", accent: "#5eead4", darkCore: false },
+      frostMonarch:      { style: "aquaFrost",    core: "#ffffff", mid: "#bae6fd", outer: "#0284c7", accent: "#e0f2fe", darkCore: false },
+      cyberSamurai:      { style: "bladeWave",    core: "#ffffff", mid: "#f472b6", outer: "#06b6d4", accent: "#fda4af", darkCore: false },
+      pharaohRa:         { style: "flamePlume",   core: "#fefce8", mid: "#fbbf24", outer: "#d97706", accent: "#fde047", darkCore: false },
+      sylvanQueen:       { style: "windArc",      core: "#ecfdf5", mid: "#34d399", outer: "#059669", accent: "#f472b6", darkCore: false },
+      // Tier 8 — Vĩnh Cửu (7 skin)
+      chronosEternal:    { style: "astralRipple", core: "#fefce8", mid: "#fbbf24", outer: "#0284c7", accent: "#38bdf8", darkCore: false },
+      genesisPrimordial: { style: "flamePlume",   core: "#ffffff", mid: "#fde047", outer: "#34d399", accent: "#a855f7", darkCore: false },
+      stormLeviathan:    { style: "aquaFrost",    core: "#ffffff", mid: "#2dd4bf", outer: "#1d4ed8", accent: "#7dd3fc", darkCore: false },
+      eclipseReaper:     { style: "voidSmoke",    core: "#e0f2fe", mid: "#38bdf8", outer: "#0f172a", accent: "#fb923c", darkCore: true  },
+      astralMecha:       { style: "bladeWave",    core: "#ffffff", mid: "#38bdf8", outer: "#1e3a8a", accent: "#fbbf24", darkCore: false },
+      sacredQilin:       { style: "windArc",      core: "#ffffff", mid: "#34d399", outer: "#047857", accent: "#fde047", darkCore: false },
+      celestialMaestro:  { style: "windArc",      core: "#fefce8", mid: "#c084fc", outer: "#6b21a8", accent: "#fde047", darkCore: false },
+      // Tier 9 — Đặc Biệt / 2 Dạng (9 skin còn lại, đủ mọi dạng)
+      "immortalPhoenix:solar":    { style: "flamePlume",   core: "#fef9c3", mid: "#f97316", outer: "#b91c1c", accent: "#fde047", darkCore: false },
+      "immortalPhoenix:azure":    { style: "windArc",      core: "#ffffff", mid: "#38bdf8", outer: "#0369a1", accent: "#e0f2fe", darkCore: false },
+      "bladeSovereign:divine":    { style: "bladeWave",    core: "#ffffff", mid: "#fde047", outer: "#ca8a04", accent: "#fef08a", darkCore: false },
+      "bladeSovereign:abyssal":   { style: "voidSmoke",    core: "#fecaca", mid: "#dc2626", outer: "#1e0514", accent: "#9333ea", darkCore: true  },
+      "pixelOverlord:8bit":       { style: "astralRipple", core: "#e0f8d0", mid: "#88c070", outer: "#306230", accent: "#9bbc0f", darkCore: false },
+      "pixelOverlord:16bit":      { style: "astralRipple", core: "#fef9c3", mid: "#fde047", outer: "#dc2626", accent: "#fb923c", darkCore: false },
+      "pixelOverlord:neon":       { style: "astralRipple", core: "#ffffff", mid: "#00f5d4", outer: "#ff2a85", accent: "#38bdf8", darkCore: false },
+      "pixelOverlord:glitch":     { style: "astralRipple", core: "#ffffff", mid: "#00ffcc", outer: "#ff0055", accent: "#e879f9", darkCore: false },
+      "cyberPrime:prime":         { style: "bladeWave",    core: "#ffffff", mid: "#38bdf8", outer: "#1d4ed8", accent: "#f59e0b", darkCore: false },
+      "cyberPrime:nemesis":       { style: "voidSmoke",    core: "#f5d0fe", mid: "#a855f7", outer: "#1f0828", accent: "#ef4444", darkCore: true  },
+      "kitsuneSpirit:celestial":  { style: "windArc",      core: "#ffffff", mid: "#7dd3fc", outer: "#ec4899", accent: "#fef08a", darkCore: false },
+      "kitsuneSpirit:crimson":    { style: "voidSmoke",    core: "#fed7aa", mid: "#ef4444", outer: "#290707", accent: "#f97316", darkCore: true  },
+      "celestialFallen:angel":    { style: "windArc",      core: "#ffffff", mid: "#fde047", outer: "#f59e0b", accent: "#e0f2fe", darkCore: false },
+      "celestialFallen:demon":    { style: "voidSmoke",    core: "#fed7aa", mid: "#dc2626", outer: "#1c0505", accent: "#f97316", darkCore: true  },
+      "twinDragon:jade":          { style: "aquaFrost",    core: "#ecfdf5", mid: "#10b981", outer: "#065f46", accent: "#fde047", darkCore: false },
+      "twinDragon:obsidian":      { style: "voidSmoke",    core: "#fbcfe8", mid: "#a855f7", outer: "#1a0826", accent: "#f43f5e", darkCore: true  },
+      "shinobiShogun:shinobi":    { style: "bladeWave",    core: "#f8fafc", mid: "#38bdf8", outer: "#0f766e", accent: "#a7f3d0", darkCore: false },
+      "shinobiShogun:oni":        { style: "voidSmoke",    core: "#fef08a", mid: "#ef4444", outer: "#18060a", accent: "#fbbf24", darkCore: true  },
+      "anubisHorus:horus":        { style: "flamePlume",   core: "#ffffff", mid: "#fbbf24", outer: "#0284c7", accent: "#fde047", darkCore: false },
+      "anubisHorus:anubis":       { style: "voidSmoke",    core: "#ccfbf1", mid: "#8b5cf6", outer: "#1e1b4b", accent: "#2dd4bf", darkCore: true  }
+    };
+
+    const PAINTERLY_VFX_CACHE = {};
+    let painterlyFlapCycle = 0;
+
+    function resolvePainterlyThemeKey(skinId) {
+      if (skinId === "immortalPhoenix") return `immortalPhoenix:${phoenixForm === "azure" ? "azure" : "solar"}`;
+      if (skins[skinId]?.dualForm && skinForms[skinId]) {
+        const k = `${skinId}:${skinForms[skinId]}`;
+        if (PAINTERLY_VFX_THEMES[k]) return k;
+      }
+      return PAINTERLY_VFX_THEMES[skinId] ? skinId : "archangelSeraph";
+    }
+
+    function createPainterlyOffscreen(w, h) {
+      if (typeof document === "undefined" || typeof document.createElement !== "function") return null;
+      const c = document.createElement("canvas");
+      if (!c || c === canvas || typeof c.getContext !== "function") return null;
+      c.width = w;
+      c.height = h;
+      const g = c.getContext("2d");
+      if (!g || g === ctx) return null;
+      return { canvas: c, ctx: g };
+    }
+
+    function drawPainterlySoftDisc(g, cx, cy, rx, ry, colInner, colMid, colOuter, alpha) {
+      g.save();
+      g.translate(cx, cy);
+      g.scale(rx, ry);
+      const rg = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+      rg.addColorStop(0, colInner);
+      rg.addColorStop(0.45, colMid);
+      rg.addColorStop(1, "rgba(0,0,0,0)");
+      g.globalAlpha = alpha;
+      g.fillStyle = rg;
+      g.beginPath();
+      g.arc(0, 0, 1, 0, Math.PI * 2);
+      g.fill();
+      g.restore();
+    }
+
+    function drawPainterlyFlipbookFrame(g, ox, f, theme) {
+      g.save();
+      g.translate(ox, 0);
+      const arcGrad = g.createLinearGradient(152, 20, 18, 145);
+      arcGrad.addColorStop(0, theme.core);
+      arcGrad.addColorStop(0.42, theme.mid);
+      arcGrad.addColorStop(0.82, theme.outer);
+      arcGrad.addColorStop(1, "rgba(0,0,0,0)");
+
+      const rimGrad = g.createLinearGradient(150, 26, 26, 134);
+      rimGrad.addColorStop(0, theme.core);
+      rimGrad.addColorStop(0.55, theme.accent);
+      rimGrad.addColorStop(1, "rgba(0,0,0,0)");
+
+      const isBlade = theme.style === "bladeWave";
+      const isFlame = theme.style === "flamePlume";
+      const isAqua = theme.style === "aquaFrost";
+      const isAstral = theme.style === "astralRipple";
+
+      if (f === 0) {
+        drawPainterlySoftDisc(g, 130, 80, 38, 46, theme.darkCore ? theme.outer : theme.core, theme.mid, theme.outer, theme.darkCore ? 0.62 : 0.42);
+        // Nét cọ bùng khí ôm sát cánh chim (vuốt nhọn 2 đầu)
+        g.fillStyle = arcGrad;
+        g.globalAlpha = 0.94;
+        g.beginPath();
+        g.moveTo(152, isBlade ? 22 : 30);
+        g.bezierCurveTo(isBlade ? 124 : 116, 42, isBlade ? 106 : 98, 66, 104, 94);
+        g.bezierCurveTo(108, 114, 124, 128, 148, isBlade ? 142 : 136);
+        g.bezierCurveTo(126, 121, 118, 102, 121, 82);
+        g.bezierCurveTo(124, 60, 134, 44, 152, isBlade ? 22 : 30);
+        g.closePath();
+        g.fill();
+
+        // Lõi sáng bên trong
+        g.fillStyle = rimGrad;
+        g.globalAlpha = 0.88;
+        g.beginPath();
+        g.moveTo(145, 44);
+        g.bezierCurveTo(126, 58, 119, 74, 122, 92);
+        g.bezierCurveTo(124, 104, 132, 114, 142, 120);
+        g.bezierCurveTo(132, 109, 128, 97, 129, 84);
+        g.bezierCurveTo(130, 68, 136, 55, 145, 44);
+        g.closePath();
+        g.fill();
+      } else if (f === 1) {
+        drawPainterlySoftDisc(g, 90, 82, 36, 28, theme.darkCore ? theme.outer : theme.mid, theme.outer, theme.outer, theme.darkCore ? 0.56 : 0.34);
+        // Cánh cung nét cọ rộng vuốt mềm + 2 lọn gió/lửa/khói cuộn ra 2 đầu
+        g.fillStyle = arcGrad;
+        g.globalAlpha = 0.94;
+        g.beginPath();
+        g.moveTo(150, 18);
+        g.bezierCurveTo(100, 30, 70, 58, 74, 94);
+        g.bezierCurveTo(78, 120, 104, 140, 142, 146);
+        g.bezierCurveTo(112, 130, 99, 110, 101, 86);
+        g.bezierCurveTo(103, 58, 120, 36, 150, 18);
+        g.closePath();
+        g.fill();
+
+        g.fillStyle = rimGrad;
+        g.globalAlpha = 0.86;
+        g.beginPath();
+        g.moveTo(138, 36);
+        g.bezierCurveTo(108, 52, 95, 72, 98, 95);
+        g.bezierCurveTo(100, 110, 110, 122, 126, 130);
+        g.bezierCurveTo(111, 117, 106, 102, 108, 85);
+        g.bezierCurveTo(110, 66, 120, 48, 138, 36);
+        g.closePath();
+        g.fill();
+
+        // 2 lọn cọ tách ra trên/dưới (tuỳ biến độ uốn theo từng họ hiệu ứng)
+        const lift = isFlame ? -10 : (isAqua ? 6 : 0);
+        g.fillStyle = arcGrad;
+        g.globalAlpha = 0.82;
+        g.beginPath();
+        g.moveTo(98, 42);
+        g.bezierCurveTo(74, 32 + lift, 50, 40, 28, 58);
+        g.bezierCurveTo(50, 48, 72, 46, 98, 42);
+        g.closePath();
+        g.fill();
+        g.beginPath();
+        g.moveTo(98, 122);
+        g.bezierCurveTo(74, 136 - lift, 48, 132, 24, 116);
+        g.bezierCurveTo(48, 122, 72, 120, 98, 122);
+        g.closePath();
+        g.fill();
+
+        if (isBlade || isAstral) {
+          // Đường cọ chéo thứ cấp thanh mảnh
+          g.fillStyle = rimGrad;
+          g.globalAlpha = 0.72;
+          g.beginPath();
+          g.moveTo(128, 66);
+          g.bezierCurveTo(94, 72, 62, 82, 34, 96);
+          g.bezierCurveTo(66, 86, 98, 78, 128, 66);
+          g.closePath();
+          g.fill();
+        }
+      } else if (f === 2) {
+        drawPainterlySoftDisc(g, 74, 80, 38, 26, theme.darkCore ? theme.outer : theme.mid, theme.outer, theme.outer, theme.darkCore ? 0.52 : 0.34);
+        // 3 dải cọ chữ S vuốt nhọn cả 2 đầu (0 cạnh cắt cụt!)
+        g.fillStyle = arcGrad;
+        g.globalAlpha = 0.88;
+        g.beginPath();
+        g.moveTo(122, 24);
+        g.bezierCurveTo(94, 18, 64, 28, 36, 48);
+        g.bezierCurveTo(26, 56, 22, 62, 18, 68);
+        g.bezierCurveTo(32, 60, 48, 49, 70, 41);
+        g.bezierCurveTo(92, 33, 108, 30, 122, 24);
+        g.closePath();
+        g.fill();
+
+        g.fillStyle = rimGrad;
+        g.globalAlpha = 0.80;
+        g.beginPath();
+        g.moveTo(104, 72);
+        g.bezierCurveTo(82, 68, 56, 74, 32, 90);
+        g.bezierCurveTo(24, 96, 20, 100, 18, 103);
+        g.bezierCurveTo(34, 96, 56, 86, 78, 81);
+        g.bezierCurveTo(90, 78, 98, 76, 104, 72);
+        g.closePath();
+        g.fill();
+
+        g.fillStyle = arcGrad;
+        g.globalAlpha = 0.86;
+        g.beginPath();
+        g.moveTo(120, 134);
+        g.bezierCurveTo(90, 142, 58, 134, 30, 114);
+        g.bezierCurveTo(22, 108, 18, 104, 16, 100);
+        g.bezierCurveTo(34, 112, 58, 122, 82, 125);
+        g.bezierCurveTo(100, 127, 110, 130, 120, 134);
+        g.closePath();
+        g.fill();
+
+        drawPainterlySoftDisc(g, 50, 38, 6, 6, theme.core, theme.accent, theme.outer, 0.85);
+        drawPainterlySoftDisc(g, 36, 112, 5.5, 5.5, theme.core, theme.mid, theme.outer, 0.80);
+      } else if (f === 3) {
+        drawPainterlySoftDisc(g, 54, 78, 32, 20, theme.darkCore ? theme.outer : theme.mid, theme.outer, theme.outer, 0.32);
+        g.fillStyle = arcGrad;
+        g.globalAlpha = 0.62;
+        g.beginPath();
+        g.moveTo(96, 28);
+        g.bezierCurveTo(72, 24, 46, 32, 18, 50);
+        g.bezierCurveTo(44, 39, 68, 34, 96, 28);
+        g.closePath();
+        g.fill();
+
+        g.fillStyle = rimGrad;
+        g.globalAlpha = 0.52;
+        g.beginPath();
+        g.moveTo(80, 74);
+        g.bezierCurveTo(58, 72, 38, 78, 16, 92);
+        g.bezierCurveTo(38, 84, 58, 80, 80, 74);
+        g.closePath();
+        g.fill();
+
+        g.fillStyle = arcGrad;
+        g.globalAlpha = 0.58;
+        g.beginPath();
+        g.moveTo(94, 128);
+        g.bezierCurveTo(68, 134, 42, 128, 18, 112);
+        g.bezierCurveTo(44, 122, 68, 125, 94, 128);
+        g.closePath();
+        g.fill();
+
+        drawPainterlySoftDisc(g, 60, 46, 6, 6, theme.core, theme.accent, theme.outer, 0.82);
+        drawPainterlySoftDisc(g, 34, 70, 5, 5, theme.core, theme.mid, theme.outer, 0.72);
+        drawPainterlySoftDisc(g, 48, 108, 5.5, 5.5, theme.core, theme.accent, theme.outer, 0.70);
+      } else {
+        drawPainterlySoftDisc(g, 40, 78, 24, 15, theme.darkCore ? theme.outer : theme.mid, theme.outer, theme.outer, 0.18);
+        g.fillStyle = rimGrad;
+        g.globalAlpha = 0.34;
+        g.beginPath();
+        g.moveTo(66, 36);
+        g.bezierCurveTo(48, 34, 30, 38, 12, 48);
+        g.bezierCurveTo(30, 42, 48, 39, 66, 36);
+        g.closePath();
+        g.fill();
+        g.fillStyle = arcGrad;
+        g.globalAlpha = 0.30;
+        g.beginPath();
+        g.moveTo(60, 120);
+        g.bezierCurveTo(42, 124, 24, 120, 10, 110);
+        g.bezierCurveTo(26, 116, 42, 118, 60, 120);
+        g.closePath();
+        g.fill();
+        drawPainterlySoftDisc(g, 42, 56, 5, 5, theme.core, theme.accent, theme.outer, 0.56);
+        drawPainterlySoftDisc(g, 28, 84, 4.4, 4.4, theme.core, theme.mid, theme.outer, 0.48);
+      }
+      g.restore();
+    }
+
+    function getPainterlyVfxAtlas(themeKey) {
+      if (PAINTERLY_VFX_CACHE[themeKey]) return PAINTERLY_VFX_CACHE[themeKey];
+      const theme = PAINTERLY_VFX_THEMES[themeKey] || PAINTERLY_VFX_THEMES.archangelSeraph;
+      const flip = createPainterlyOffscreen(960, 160);
+      if (!flip) return null;
+
+      for (let f = 0; f < 5; f++) {
+        drawPainterlyFlipbookFrame(flip.ctx, f * 192, f, theme);
+      }
+
+      // Soft feathered PvZ air/smoke puff (96x96)
+      const puff = createPainterlyOffscreen(96, 96);
+      drawPainterlySoftDisc(puff.ctx, 48, 48, 36, 32, theme.darkCore ? theme.mid : theme.core, theme.darkCore ? theme.outer : theme.mid, theme.outer, 0.72);
+      drawPainterlySoftDisc(puff.ctx, 38, 42, 22, 20, theme.core, theme.mid, theme.outer, 0.45);
+      drawPainterlySoftDisc(puff.ctx, 58, 52, 20, 18, theme.accent, theme.outer, theme.outer, 0.38);
+
+      // Tapered calligraphic wisp (96x48)
+      const wisp = createPainterlyOffscreen(96, 48);
+      const wg = wisp.ctx.createLinearGradient(88, 22, 10, 28);
+      wg.addColorStop(0, theme.core);
+      wg.addColorStop(0.45, theme.mid);
+      wg.addColorStop(1, "rgba(0,0,0,0)");
+      wisp.ctx.fillStyle = wg;
+      wisp.ctx.beginPath();
+      wisp.ctx.moveTo(88, 20);
+      wisp.ctx.bezierCurveTo(66, 9, 38, 14, 10, 28);
+      wisp.ctx.bezierCurveTo(36, 24, 62, 24, 88, 20);
+      wisp.ctx.closePath();
+      wisp.ctx.fill();
+      wisp.ctx.fillStyle = theme.core;
+      wisp.ctx.globalAlpha = 0.85;
+      wisp.ctx.beginPath();
+      wisp.ctx.moveTo(84, 21);
+      wisp.ctx.bezierCurveTo(64, 14, 42, 17, 18, 26);
+      wisp.ctx.bezierCurveTo(42, 22, 64, 22, 84, 21);
+      wisp.ctx.closePath();
+      wisp.ctx.fill();
+
+      // Soft luminous Hollow Knight dream/soul mote (36x36)
+      const mote = createPainterlyOffscreen(36, 36);
+      drawPainterlySoftDisc(mote.ctx, 18, 18, 16, 16, theme.core, theme.accent, theme.outer, 0.96);
+
+      const atlas = { flipSheet: flip.canvas, softPuff: puff.canvas, wisp: wisp.canvas, mote: mote.canvas, theme };
+      PAINTERLY_VFX_CACHE[themeKey] = atlas;
+      return atlas;
+    }
+
+    function emitPainterlyFlapBurst(skinId, opts = {}) {
+      const themeKey = resolvePainterlyThemeKey(skinId);
+      const bx = opts.x !== undefined ? opts.x : bird.x;
+      const by = opts.y !== undefined ? opts.y : bird.y;
+      const scaleMult = opts.scaleMult || 1;
+      const extraMotes = opts.extraMotes || 0;
+      const styleIdx = painterlyFlapCycle % 3;
+      painterlyFlapCycle++;
+
+      // 1. Flipbook 5 frame cross-fade mượt 60fps (~450ms, scale gọn ôm sát cánh chim)
+      particles.push({
+        x: bx - 8, y: by + 3,
+        vx: -1.15, vy: 0.18, drag: 0.96,
+        rot: (Math.random() - 0.5) * 0.20,
+        flipY: (painterlyFlapCycle % 2 === 0) ? 1 : -1,
+        life: 27, maxLife: 27, themeKey,
+        kind: "painterlyFlipbook", size: (0.56 + Math.random() * 0.08) * scaleMult
+      });
+
+      // 2. Lớp hạt phụ họa kiểu họa sĩ luân phiên 3 sắc thái mềm (0 vòng tròn/khối nhựa)
+      if (styleIdx === 0) {
+        for (let i = 0; i < 2; i++) {
+          const dir = i === 0 ? -1 : 1;
+          particles.push({
+            x: bx - 15, y: by + dir * 8,
+            vx: -2.4 - Math.random() * 0.8, vy: dir * (0.35 + Math.random() * 0.25),
+            drag: 0.93, rot: dir * 0.16, rotSpeed: dir * 0.011,
+            life: 27, maxLife: 27, themeKey,
+            kind: "painterlyFeatherWisp", size: (0.44 + Math.random() * 0.10) * scaleMult
+          });
+        }
+        for (let i = 0; i < 4 + extraMotes; i++) {
+          particles.push({
+            x: bx - 14 - Math.random() * 10, y: by + (Math.random() - 0.5) * 20,
+            vx: -1.2 - Math.random() * 0.9, vy: -0.25 + (Math.random() - 0.5) * 0.7,
+            drag: 0.965, phase: Math.random() * Math.PI * 2,
+            life: 32 + Math.floor(Math.random() * 6), maxLife: 38, themeKey,
+            kind: "painterlyDreamMote", size: (0.24 + Math.random() * 0.16) * scaleMult
+          });
+        }
+      } else if (styleIdx === 1) {
+        for (let i = 0; i < 2; i++) {
+          const dir = i === 0 ? -1 : 1;
+          particles.push({
+            x: bx - 15 - i * 6, y: by + dir * 7,
+            vx: -1.5 - Math.random() * 0.7, vy: dir * 0.25 - 0.15,
+            drag: 0.93, rot: Math.random() * Math.PI * 2, rotSpeed: dir * 0.018,
+            life: 30, maxLife: 30, themeKey,
+            kind: "painterlySoftPuff", size: (0.34 + Math.random() * 0.10) * scaleMult
+          });
+        }
+        particles.push({
+          x: bx - 16, y: by + 2,
+          vx: -2.6, vy: 0.12, drag: 0.93, rot: 0.05, rotSpeed: -0.008,
+          life: 26, maxLife: 26, themeKey,
+          kind: "painterlyFeatherWisp", size: 0.48 * scaleMult
+        });
+        for (let i = 0; i < 3 + extraMotes; i++) {
+          particles.push({
+            x: bx - 14 - Math.random() * 10, y: by + (Math.random() - 0.5) * 20,
+            vx: -1.2 - Math.random() * 0.9, vy: (Math.random() - 0.5) * 0.7 - 0.15,
+            drag: 0.96, phase: Math.random() * Math.PI * 2,
+            life: 32, maxLife: 32, themeKey,
+            kind: "painterlyDreamMote", size: (0.22 + Math.random() * 0.16) * scaleMult
+          });
+        }
+      } else {
+        particles.push({
+          x: bx - 15, y: by + 3,
+          vx: -1.4, vy: -0.12, drag: 0.93, rot: Math.random() * Math.PI * 2, rotSpeed: 0.015,
+          life: 28, maxLife: 28, themeKey,
+          kind: "painterlySoftPuff", size: 0.40 * scaleMult
+        });
+        for (let i = 0; i < 5 + extraMotes; i++) {
+          particles.push({
+            x: bx - 12 - Math.random() * 12, y: by + (Math.random() - 0.5) * 22,
+            vx: -1.1 - Math.random() * 1.0, vy: (Math.random() - 0.5) * 0.85 - 0.2,
+            drag: 0.96, phase: Math.random() * Math.PI * 2,
+            life: 32 + Math.floor(Math.random() * 10), maxLife: 40, themeKey,
+            kind: "painterlyDreamMote", size: (0.22 + Math.random() * 0.18) * scaleMult
+          });
+        }
+      }
     }
 
     function drawPipeSprite9Slice(img, px, pw, gapY, bottomY, gY, mapId) {
@@ -25501,6 +25554,109 @@
             ctx.drawImage(moteImg, -18, -18, 36, 36);
           } else {
             ctx.fillStyle = isV ? "#f0abfc" : "#ffffff";
+            ctx.beginPath();
+            ctx.arc(0, 0, 8, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (particle.kind === "painterlyFlipbook") {
+          const themeKey = particle.themeKey || "archangelSeraph";
+          const atlas = getPainterlyVfxAtlas(themeKey);
+          const theme = PAINTERLY_VFX_THEMES[themeKey] || PAINTERLY_VFX_THEMES.archangelSeraph;
+          const t = Math.max(0, Math.min(1, 1 - alpha));
+          const easeOut = 1 - Math.pow(1 - t, 3);
+          const fadeIn = Math.min(1, t / 0.12);
+          const fadeOut = alpha < 0.35 ? (alpha / 0.35) : 1;
+          const baseAlpha = fadeIn * fadeOut * 0.94;
+          const sc = (particle.size || 0.6) * (0.86 + easeOut * 0.24);
+          ctx.translate(particle.x, particle.y);
+          ctx.rotate(particle.rot || 0);
+          ctx.scale(sc, sc * (particle.flipY || 1));
+          if (atlas && atlas.flipSheet && typeof ctx.drawImage === "function") {
+            const frames = 5;
+            const fw = 192;
+            const fh = 160;
+            const fFloat = Math.min(frames - 1.0001, Math.max(0, t * (frames - 1)));
+            const f0 = Math.floor(fFloat);
+            const f1 = Math.min(frames - 1, f0 + 1);
+            const rawBlend = fFloat - f0;
+            const blend = rawBlend * rawBlend * (3 - 2 * rawBlend);
+            if (1 - blend > 0.01) {
+              ctx.globalAlpha = baseAlpha * (1 - blend);
+              ctx.drawImage(atlas.flipSheet, f0 * fw, 0, fw, fh, -124, -80, 192, 160);
+            }
+            if (blend > 0.01) {
+              ctx.globalAlpha = baseAlpha * blend;
+              ctx.drawImage(atlas.flipSheet, f1 * fw, 0, fw, fh, -124, -80, 192, 160);
+            }
+          } else {
+            // Dự phòng nét cọ vuốt nhọn mềm khi offscreen canvas không khả dụng (ví dụ môi trường test VM)
+            ctx.globalAlpha = baseAlpha * 0.80;
+            ctx.fillStyle = theme.mid;
+            ctx.beginPath();
+            ctx.moveTo(20, -48);
+            ctx.bezierCurveTo(-18, -32, -32, 0, -24, 34);
+            ctx.bezierCurveTo(-16, 48, 0, 56, 20, 60);
+            ctx.bezierCurveTo(-4, 46, -12, 24, -10, 0);
+            ctx.bezierCurveTo(-8, -22, 4, -36, 20, -48);
+            ctx.closePath();
+            ctx.fill();
+          }
+        } else if (particle.kind === "painterlySoftPuff") {
+          const themeKey = particle.themeKey || "archangelSeraph";
+          const atlas = getPainterlyVfxAtlas(themeKey);
+          const theme = PAINTERLY_VFX_THEMES[themeKey] || PAINTERLY_VFX_THEMES.archangelSeraph;
+          const t = Math.max(0, Math.min(1, 1 - alpha));
+          const easeOut = 1 - Math.pow(1 - t, 3);
+          const sc = (particle.size || 0.36) * (0.68 + easeOut * 0.72);
+          ctx.translate(particle.x, particle.y);
+          ctx.rotate(particle.rot || 0);
+          ctx.scale(sc, sc);
+          ctx.globalAlpha = Math.pow(alpha, 1.25) * 0.78;
+          if (atlas && atlas.softPuff && typeof ctx.drawImage === "function") {
+            ctx.drawImage(atlas.softPuff, -48, -48, 96, 96);
+          } else {
+            ctx.fillStyle = theme.mid;
+            ctx.beginPath();
+            ctx.arc(0, 0, 24, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (particle.kind === "painterlyFeatherWisp") {
+          const themeKey = particle.themeKey || "archangelSeraph";
+          const atlas = getPainterlyVfxAtlas(themeKey);
+          const theme = PAINTERLY_VFX_THEMES[themeKey] || PAINTERLY_VFX_THEMES.archangelSeraph;
+          const t = Math.max(0, Math.min(1, 1 - alpha));
+          const easeOut = 1 - Math.pow(1 - t, 3);
+          const sz = particle.size || 0.46;
+          const scX = sz * (0.85 + easeOut * 0.45);
+          const scY = sz * (0.95 - easeOut * 0.35);
+          ctx.translate(particle.x, particle.y);
+          ctx.rotate(particle.rot || 0);
+          ctx.scale(scX, scY);
+          ctx.globalAlpha = Math.pow(alpha, 1.15) * 0.92;
+          if (atlas && atlas.wisp && typeof ctx.drawImage === "function") {
+            ctx.drawImage(atlas.wisp, -74, -24, 96, 48);
+          } else {
+            ctx.fillStyle = theme.core;
+            ctx.beginPath();
+            ctx.moveTo(14, -2);
+            ctx.quadraticCurveTo(-24, -10, -64, 4);
+            ctx.quadraticCurveTo(-24, 2, 14, 2);
+            ctx.closePath();
+            ctx.fill();
+          }
+        } else if (particle.kind === "painterlyDreamMote") {
+          const themeKey = particle.themeKey || "archangelSeraph";
+          const atlas = getPainterlyVfxAtlas(themeKey);
+          const theme = PAINTERLY_VFX_THEMES[themeKey] || PAINTERLY_VFX_THEMES.archangelSeraph;
+          const pulse = 0.8 + Math.sin(worldTime * 0.25 + (particle.phase || 0)) * 0.2;
+          const sc = (particle.size || 0.3) * pulse * (0.55 + alpha * 0.55);
+          ctx.translate(particle.x, particle.y);
+          ctx.scale(sc, sc);
+          ctx.globalAlpha = Math.sin(Math.min(1, alpha * 1.4) * Math.PI * 0.5) * 0.9;
+          if (atlas && atlas.mote && typeof ctx.drawImage === "function") {
+            ctx.drawImage(atlas.mote, -18, -18, 36, 36);
+          } else {
+            ctx.fillStyle = theme.accent;
             ctx.beginPath();
             ctx.arc(0, 0, 8, 0, Math.PI * 2);
             ctx.fill();

@@ -630,5 +630,55 @@ test("test_bonus_s_rank_shield_carryover_and_reset", () => {
   assert.equal(api.getState().bonusShield, false, "startGame() must reset bonusShield");
 });
 
+test("test_bonus_renderers_zero_shadowblur_and_balanced_ctx", () => {
+  const allPropIds = [
+    ["woodenChest", "burst"], ["superChest", "burst"], ["rainbowStar", "modifier"],
+    ["fireCore", "burst"], ["thermalUpdraft", "field"], ["angelRing", "gate"],
+    ["marbleChalice", "burst"], ["pearlClam", "burst"], ["crystalMeteor", "burst"],
+    ["plasmaRing", "gate"], ["boostRing", "gate"], ["glitchCube", "modifier"],
+    ["magicFruit", "burst"], ["chronoHourglass", "modifier"], ["brassGear", "burst"],
+    ["greenLightGate", "gate"]
+  ];
+
+  for (const mapId of ALL_MAPS) {
+    const api = createBonusSandbox({ vw: 1360, vh: 720, map: mapId });
+    assert.equal(typeof api.drawBonusBackground, "function", "drawBonusBackground must be defined");
+    assert.equal(typeof api.drawBonusProps, "function", "drawBonusProps must be defined");
+
+    api.setConfig({
+      bonusPhase: "active", activeBonusType: "standard", bonusTimer: 260, bonusMaxDuration: 330, worldTime: 45,
+      bonusProps: allPropIds.map(([id, primitive], i) => ({
+        id, primitive, x: 200 + i * 65, y: 220 + (i % 3) * 60, radius: 24, w: 110, phase: i * 0.5, color: "#fde047", color2: "#38bdf8", used: false
+      }))
+    });
+
+    api.spy.reset();
+    api.drawBonusBackground();
+    api.drawBonusProps();
+    for (const c of [
+      { x: 200, y: 200, radius: 13, phase: 0, coinTier: 1, isFire: false, isJackpot: false },
+      { x: 240, y: 200, radius: 14, phase: 1, coinTier: 2, isFire: false, isJackpot: false },
+      { x: 280, y: 200, radius: 15, phase: 2, coinTier: 3, isFire: false, isJackpot: false },
+      { x: 320, y: 200, radius: 14, phase: 3, coinTier: 2, isFire: true, isJackpot: false },
+      { x: 360, y: 200, radius: 14, phase: 4, coinTier: 3, isFire: false, isJackpot: true }
+    ]) {
+      api.drawCoin(c);
+    }
+    api.drawBonusTint();
+
+    // Portal wall in suction, 3-tier sweep, and jackpot
+    api.setConfig({ bonusPhase: "portal", isJackpotPortal: false, portalTimer: api.consts.PORTAL_DURATION - 10 });
+    api.drawPortalWall();
+    api.setConfig({ portalTimer: 40 });
+    api.drawPortalWall();
+    api.setConfig({ isJackpotPortal: true, portalTimer: 30 });
+    api.drawPortalWall();
+
+    assert.equal(api.spy.saveDepth, 0, `${mapId}: unbalanced ctx.save()/restore() (depth=${api.spy.saveDepth})`);
+    assert.equal(api.spy.maxShadowBlur, 0, `${mapId}: shadowBlur must remain 0 in bonus renderers`);
+  }
+});
+
+
 
 

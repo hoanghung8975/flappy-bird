@@ -24,7 +24,7 @@
     const PORTAL_DURATION = PORTAL_SUCTION_FRAMES + PORTAL_SWEEP_FRAMES; // 104 frames
     const RIFT_SUCTION_TIME = PORTAL_SUCTION_FRAMES;
     const BONUS_TIMER_HARD_CAP = 720; // Trần an toàn 12s khi cộng giờ / đóng băng
-    const BONUS_DIFFICULTY_MULT = { easy: 1.0, normal: 1.25, hard: 1.5 };
+    const BONUS_DIFFICULTY_MULT = { easy: 1.0, normal: 1.1, hard: 1.25 };
 
     const levels = {
       easy: {
@@ -1941,6 +1941,7 @@
     let bonusCombo = 0;
     let bonusMaxCombo = 0;
     let bonusComboTimer = 0;
+    let bonusCoinFrac = 0;
     let bonusCoinsSpawned = 0;
     let bonusCoinsCollected = 0;
     let bonusRankProgressBoost = 0;
@@ -2980,6 +2981,7 @@
       bonusCombo = 0;
       bonusMaxCombo = 0;
       bonusComboTimer = 0;
+      bonusCoinFrac = 0;
       bonusCoinsSpawned = 0;
       bonusCoinsCollected = 0;
       bonusRankProgressBoost = 0;
@@ -4711,24 +4713,27 @@
 
       const roundNum = Math.max(1, opts.roundCount !== undefined ? opts.roundCount : (bonusRoundCount || 1));
       const diffMult = BONUS_DIFFICULTY_MULT[selectedLevel] || 1.0;
-      const targetMin = Math.min(64, 46 + (roundNum - 1) * 4);
-      while (pts.length < targetMin) {
+      const maxPts = opts.compact ? 22 : (mode === "jackpot" ? 22 : 32);
+      const minPts = opts.compact ? 18 : (mode === "jackpot" ? 18 : Math.min(32, 26 + (roundNum - 1) * 2));
+      if (pts.length > maxPts) {
+        const sampled = [];
+        const step = pts.length / maxPts;
+        for (let i = 0; i < maxPts; i++) {
+          sampled.push(pts[Math.floor(i * step)]);
+        }
+        pts.length = 0;
+        for (const sp of sampled) pts.push(sp);
+      }
+      while (pts.length < minPts) {
         const k = pts.length;
         const frac = (k % 12) / 11;
         pushPt(0.08 + frac * 0.84, 0.5 + Math.sin(frac * Math.PI * 2 + roundNum * 0.7) * 0.24);
       }
 
-      if (mode === "turbo") {
-        for (let i = 0; i < 10; i++) {
-          const t = i / 9;
-          pushPt(t, 0.5 + Math.cos(t * Math.PI * 4) * 0.28);
-        }
-      }
-
       const isJackpot = mode === "jackpot";
       const theme = getBonusMapTheme(selectedMap);
-      const rubyChance = Math.min(0.48, (isJackpot ? 0.34 : (mode === "turbo" ? 0.24 : 0.16)) + (roundNum - 1) * 0.04 + (diffMult - 1) * 0.12);
-      const diamondChance = Math.min(0.28, (isJackpot ? 0.18 : (mode === "standard" ? 0.14 : 0.06)) + (roundNum - 1) * 0.025 + (diffMult - 1) * 0.08);
+      const rubyChance = Math.min(0.26, (isJackpot ? 0.22 : (mode === "turbo" ? 0.12 : 0.10)) + (roundNum - 1) * 0.02 + (diffMult - 1) * 0.05);
+      const diamondChance = Math.min(0.12, (isJackpot ? 0.10 : (mode === "standard" ? 0.06 : 0.025)) + (roundNum - 1) * 0.01 + (diffMult - 1) * 0.03);
       let maxX = startX + patternWidth;
 
       for (let i = 0; i < pts.length; i++) {
@@ -4819,6 +4824,7 @@
       bonusCombo = 0;
       bonusMaxCombo = 0;
       bonusComboTimer = 0;
+      bonusCoinFrac = 0;
       bonusCoinsSpawned = 0;
       bonusCoinsCollected = 0;
       bonusRankProgressBoost = 0;
@@ -4946,25 +4952,25 @@
     }
 
     function getBonusComboMultiplier(combo = bonusCombo) {
-      if (combo >= 30) return 2.0;
-      if (combo >= 20) return 1.5;
-      if (combo >= 10) return 1.25;
+      if (combo >= 50) return 1.5;
+      if (combo >= 30) return 1.3;
+      if (combo >= 15) return 1.15;
       return 1.0;
     }
 
     function computeBonusCoinValue(coin) {
       const isHell = Boolean(coin && (coin.isFire || selectedMap === "hell"));
       const tier = coin && coin.coinTier;
-      if (tier === 3) return isHell ? 6 : 5;
-      if (tier === 2) return isHell ? 4 : 3;
-      if (tier === 1) return coin.isJackpot ? (isHell ? 4 : 3) : (isHell ? 2 : 1);
+      if (tier === 3) return isHell ? 4 : 3;
+      if (tier === 2) return isHell ? 3 : 2;
+      if (tier === 1) return coin.isJackpot ? (isHell ? 3 : 2) : (isHell ? 2 : 1);
       return coin && coin.isJackpot ? (isHell ? 4 : 3) : (coin && coin.isFire ? 2 : 1);
     }
 
     function evaluateBonusRank(collected, spawned, rankBoost = 0) {
       const clearRate = Math.min(1, (collected / Math.max(1, spawned)) + (rankBoost || 0));
       const rank = clearRate >= 0.85 ? "S" : (clearRate >= 0.60 ? "A" : "B");
-      const clearBonusPct = rank === "S" ? 0.35 : (rank === "A" ? 0.20 : 0.10);
+      const clearBonusPct = rank === "S" ? 0.20 : (rank === "A" ? 0.10 : 0.05);
       return {
         rank,
         clearRate,
@@ -5015,9 +5021,11 @@
         }
       }
       if (bonusPhase === "active") {
-        const mult = getBonusComboMultiplier(bonusCombo) * (bonusValueMultTimer > 0 ? 2 : 1);
+        const mult = Math.min(2.0, getBonusComboMultiplier(bonusCombo) + (bonusValueMultTimer > 0 ? 0.5 : 0));
         if (mult > 1) {
-          value = Math.round(value * mult);
+          const exact = value * mult + bonusCoinFrac;
+          value = Math.floor(exact + 1e-9);
+          bonusCoinFrac = Math.max(0, exact - value);
         }
         bonusCombo++;
         bonusMaxCombo = Math.max(bonusMaxCombo, bonusCombo);
@@ -5042,12 +5050,12 @@
       const theme = getBonusMapTheme(selectedMap);
       const isJackpot = Boolean(opts.isJackpot);
       const isFire = opts.isFire !== undefined ? opts.isFire : (!isJackpot && theme.defaultFireCoins);
-      const baseTier = opts.coinTier || 2;
+      const baseTier = opts.coinTier || 1;
       const band = getBonusPlayBand();
       for (let i = 0; i < count; i++) {
         const ang = (i / Math.max(1, count)) * Math.PI * 2 + (opts.seed || 0);
         const spd = (opts.spread || 3.4) * (0.65 + ((i * 37) % 10) * 0.06);
-        const rawTier = opts.mixedTiers ? (i % 3 === 0 ? 3 : 2) : baseTier;
+        const rawTier = opts.mixedTiers ? (i % 4 === 0 ? Math.min(3, baseTier + 1) : baseTier) : baseTier;
         const tier = bonusUpgradeTimer > 0 ? Math.min(3, rawTier + 1) : rawTier;
         const cx = x + Math.cos(ang) * 14;
         const cy = Math.max(band.topY, Math.min(band.botY, y + Math.sin(ang) * 14));
@@ -5112,17 +5120,21 @@
         }
       } else if (mode === "turbo") {
         const ringDef = { id: "boostRing", primitive: "gate", label: "Vòng Gia Tốc", color: "#f43f5e", color2: "#fde047" };
-        addProp(ringDef, 0.28, 0.48);
-        addProp(theme.primaryProp, 0.58, 0.44);
-        addProp(ringDef, 0.88, 0.52);
+        if (waveIdx === 0) {
+          addProp(ringDef, 0.38, 0.48);
+          addProp(theme.primaryProp, 0.72, 0.44);
+        } else {
+          addProp(ringDef, 0.62, 0.52);
+        }
       } else if (mode === "jackpot") {
         const ringDef = { id: "boostRing", primitive: "gate", label: "Vòng Gia Tốc", color: "#ffe66d", color2: "#38bdf8" };
-        addProp(ringDef, 0.25, 0.50);
-        addProp(theme.primaryProp, 0.55, 0.45);
-        if (theme.secondaryProp) {
-          addProp(theme.secondaryProp, 0.78, 0.58);
-        }
-        if (waveIdx === 1) {
+        if (waveIdx === 0) {
+          addProp(ringDef, 0.32, 0.50);
+          addProp(theme.primaryProp, 0.68, 0.45);
+        } else {
+          if (theme.secondaryProp) {
+            addProp(theme.secondaryProp, 0.42, 0.58);
+          }
           addProp({ id: "superChest", primitive: "burst", label: "Siêu Rương Hoàng Kim", color: "#fde047", color2: "#f59e0b" }, 0.90, 0.50, { radius: 30 });
         }
       }
@@ -5132,7 +5144,7 @@
     function triggerBonusProp(prop) {
       if (!prop || prop.used) return;
       prop.used = true;
-      const roundExtra = Math.min(8, Math.max(0, (bonusRoundCount || 1) - 1) * 2);
+      const roundExtra = Math.min(4, Math.max(0, (bonusRoundCount || 1) - 1));
       const px = prop.x;
       const py = prop.y;
       const showMsg = (text, color) => {
@@ -5141,32 +5153,35 @@
 
       switch (prop.id) {
         case "woodenChest":
-          spawnBurstCoins(px, py, 16 + roundExtra, { coinTier: 2, mixedTiers: true, spread: 4.0 });
+          spawnBurstCoins(px, py, 8 + roundExtra, { coinTier: 1, mixedTiers: true, spread: 4.0 });
           makeParticles(px, py, "#fbbf24", "royal", 18);
           showMsg("🧰 MƯA KHO BÁU!", "#fde047");
           screenShake = Math.max(screenShake, 5);
           break;
         case "superChest":
-          spawnBurstCoins(px, py, 24 + roundExtra, { coinTier: 3, isJackpot: true, mixedTiers: true, homing: true, spread: 4.2, vxBias: -0.4 });
+          spawnBurstCoins(px, py, 8 + roundExtra, { coinTier: 1, isJackpot: true, mixedTiers: true, homing: true, spread: 4.2, vxBias: -0.4 });
           spawnFirework();
           makeParticles(px, py, "#ffe66d", "royal", 26);
           showMsg("👑 SIÊU RƯƠNG HOÀNG KIM!", "#ffe66d");
           screenShake = Math.max(screenShake, 9);
           break;
-        case "rainbowStar":
-          bonusUpgradeTimer = 150;
-          for (const c of coins) {
-            if (!c.collected && c.x > bird.x - 10) {
-              c.coinTier = Math.min(3, (c.coinTier || 1) + 1);
-              if (c.coinTier === 3) c.radius = Math.max(c.radius || 13, 15);
-            }
+        case "rainbowStar": {
+          bonusUpgradeTimer = 90;
+          const upgTargets = coins
+            .filter(c => !c.collected && c.x > bird.x - 10)
+            .sort((a, b) => a.x - b.x)
+            .slice(0, 10);
+          for (const c of upgTargets) {
+            c.coinTier = Math.min(3, (c.coinTier || 1) + 1);
+            if (c.coinTier === 3) c.radius = Math.max(c.radius || 13, 15);
           }
           makeParticles(px, py, "#f472b6", "star", 16);
           makeParticles(px, py, "#38bdf8", "spark", 12);
           showMsg("🌈 NÂNG BẬC XU!", "#f472b6");
           break;
+        }
         case "fireCore":
-          spawnBurstCoins(px, py, 18 + roundExtra, { coinTier: 2, isFire: true, mixedTiers: true, spread: 4.2 });
+          spawnBurstCoins(px, py, 9 + roundExtra, { coinTier: 1, isFire: true, mixedTiers: true, spread: 4.2 });
           makeParticles(px, py, "#fb923c", "ember", 20);
           showMsg("🔥 LÕI HỎA DIỆM!", "#fb923c");
           screenShake = Math.max(screenShake, 6);
@@ -5181,18 +5196,18 @@
           showMsg("🪽 GIÓ THIÊN THẦN +3 COMBO", "#fef3c7");
           break;
         case "marbleChalice":
-          spawnBurstCoins(px, py, 12 + Math.floor(roundExtra * 0.5), { coinTier: 3, mixedTiers: true, spread: 3.6 });
+          spawnBurstCoins(px, py, 7 + Math.floor(roundExtra * 0.5), { coinTier: 2, mixedTiers: true, spread: 3.6 });
           bonusRankProgressBoost = Math.min(0.25, bonusRankProgressBoost + 0.05);
           makeParticles(px, py, "#fde68a", "royal", 18);
           showMsg("🏆 CHÉN THÁNH +5% HẠNG S", "#fde68a");
           break;
         case "pearlClam":
-          spawnBurstCoins(px, py, 14 + roundExtra, { coinTier: 2, mixedTiers: true, buoyant: true, spread: 3.2, vxBias: 0.6 });
+          spawnBurstCoins(px, py, 8 + roundExtra, { coinTier: 1, mixedTiers: true, buoyant: true, spread: 3.2, vxBias: 0.6 });
           makeParticles(px, py, "#67e8f9", "spark", 16);
           showMsg("🦪 NGỌC TRAI NỔI!", "#67e8f9");
           break;
         case "crystalMeteor":
-          spawnBurstCoins(px, py, 12 + Math.floor(roundExtra * 0.5), { coinTier: 3, homing: true, mixedTiers: true, spread: 4.0 });
+          spawnBurstCoins(px, py, 7 + Math.floor(roundExtra * 0.5), { coinTier: 2, homing: true, mixedTiers: true, spread: 4.0 });
           bonusCombo += 3;
           bonusMaxCombo = Math.max(bonusMaxCombo, bonusCombo);
           bonusComboTimer = 90;
@@ -5203,20 +5218,20 @@
           break;
         case "plasmaRing":
         case "boostRing":
-          bonusTimer = Math.min(BONUS_TIMER_HARD_CAP, bonusTimer + 36);
-          bonusCombo += 5;
+          bonusTimer = Math.min(BONUS_TIMER_HARD_CAP, bonusTimer + 30);
+          bonusCombo += 3;
           bonusMaxCombo = Math.max(bonusMaxCombo, bonusCombo);
           bonusComboTimer = 90;
-          spawnBurstCoins(px, py, 6, { coinTier: 2, spread: 3.0 });
+          spawnBurstCoins(px, py, 3, { coinTier: 2, spread: 3.0 });
           makeParticles(px, py, "#f43f5e", "spark", 14);
-          showMsg("⚡ +0.6s • +5 COMBO!", "#fde047");
+          showMsg("⚡ +0.5s • +3 COMBO!", "#fde047");
           break;
         case "glitchCube": {
-          bonusValueMultTimer = 120;
+          bonusValueMultTimer = 90;
           const upcoming = coins
             .filter(c => !c.collected && !c.isExtra && c.x > bird.x + 20)
             .sort((a, b) => a.x - b.x)
-            .slice(0, 14);
+            .slice(0, 8);
           const band = getBonusPlayBand();
           for (const c of upcoming) {
             const offsetY = c.y + 38 <= band.botY ? 38 : -38;
@@ -5236,12 +5251,12 @@
           }
           makeParticles(px, py, "#22d3ee", "spark", 14);
           makeParticles(px, py, "#ec4899", "star", 10);
-          showMsg("⚡ OVERCLOCK x2!", "#22d3ee");
+          showMsg("⚡ OVERCLOCK +50%!", "#22d3ee");
           break;
         }
         case "magicFruit":
-          bonusPullBoostTimer = 150;
-          spawnBurstCoins(px, py, 14 + roundExtra, { coinTier: 2, homing: true, mixedTiers: true, spread: 3.5 });
+          bonusPullBoostTimer = 120;
+          spawnBurstCoins(px, py, 8 + roundExtra, { coinTier: 1, homing: true, mixedTiers: true, spread: 3.5 });
           makeParticles(px, py, "#5eead4", "star", 18);
           showMsg("✨ ĐOM ĐÓM TỰ HÚT!", "#5eead4");
           break;
@@ -5251,18 +5266,18 @@
           showMsg("❄ ĐÓNG BĂNG GIỜ 1.5s!", "#7dd3fc");
           break;
         case "brassGear":
-          spawnBurstCoins(px, py, 14 + Math.floor(roundExtra * 0.5), { coinTier: 2, mixedTiers: true, spread: 4.1 });
+          spawnBurstCoins(px, py, 7 + Math.floor(roundExtra * 0.5), { coinTier: 1, mixedTiers: true, spread: 4.1 });
           makeParticles(px, py, "#fbbf24", "royal", 16);
           showMsg("⚙ BÁNH RĂNG TỎA XU!", "#fbbf24");
           break;
         case "greenLightGate":
-          bonusValueMultTimer = 120;
+          bonusValueMultTimer = 90;
           bonusFunnelTimer = 120;
           bonusCombo += 3;
           bonusMaxCombo = Math.max(bonusMaxCombo, bonusCombo);
           bonusComboTimer = 90;
           makeParticles(px, py, "#4ade80", "spark", 16);
-          showMsg("🟢 ĐÈN XANH x2 • GOM XU!", "#4ade80");
+          showMsg("🟢 ĐÈN XANH +50% • GOM XU!", "#4ade80");
           break;
         default:
           break;
@@ -5450,6 +5465,7 @@
       bonusCoinsEarned = 0;
       bonusCombo = 0;
       bonusComboTimer = 0;
+      bonusCoinFrac = 0;
       bonusCoinsSpawned = 0;
       bonusCoinsCollected = 0;
       bonusRankProgressBoost = 0;
@@ -29584,9 +29600,9 @@
       ctx.fillText(theme.realmName, pillX + 10, pillY + 32, pillW - 170);
 
       const comboMult = getBonusComboMultiplier(bonusCombo);
-      if (bonusCombo >= 10) {
+      if (bonusCombo >= 15) {
         ctx.textAlign = "center";
-        ctx.fillStyle = comboMult >= 2.0 ? "#f43f5e" : (comboMult >= 1.5 ? "#fde047" : "#38bdf8");
+        ctx.fillStyle = comboMult >= 1.5 ? "#f43f5e" : (comboMult >= 1.3 ? "#fde047" : "#38bdf8");
         ctx.font = "bold 10px Arial";
         ctx.fillText("COMBO x" + comboMult, pillX + pillW - 108, pillY + 32, 86);
       }
@@ -29625,7 +29641,7 @@
 
       // Active buff chips row below pill, clamped within [8, W - 8]
       const chips = [];
-      if (bonusValueMultTimer > 0) chips.push({ text: "⚡ x2", color: "#22d3ee" });
+      if (bonusValueMultTimer > 0) chips.push({ text: "⚡ +50%", color: "#22d3ee" });
       if (bonusUpgradeTimer > 0) chips.push({ text: "★ NÂNG BẬC", color: "#f472b6" });
       if (bonusPullBoostTimer > 0) chips.push({ text: "🧲 HÚT+", color: "#5eead4" });
       if (bonusGravityBoostTimer > 0) chips.push({ text: "🌬 LƯỚT ÊM", color: "#fef3c7" });

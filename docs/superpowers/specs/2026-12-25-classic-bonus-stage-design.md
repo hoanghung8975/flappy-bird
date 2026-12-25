@@ -101,29 +101,30 @@ Xây dựng trên 4 primitive prop tái sử dụng trong mảng `bonusProps`:
 | `clockworkRealm` | Xưởng Bánh Răng | `#291506 → #b45309` / `#fbbf24` (bánh răng đồng & bụi vàng) | **Đồng Hồ Cát** (`modifier`, đóng băng bộ đếm ngược `bonusTimer` trong `90f`) + **Bánh Răng Đồng** (`burst`, tỏa vòng cung xu) |
 | `metroStreet` | Lễ Hội Lá Đỏ | `#7c2d12 → #f59e0b` / `#ef4444` (lá phong xoay gió) | **Cổng Đèn Xanh** (`gate`, bật `2×` xu trong `120f` + **Gió Lá Phong** `field` gom xu về độ cao chim) |
 
-### Trụ cột 4: Kinh Tế Xu 3 Bậc, Combo, Đánh Giá Hạng & Khiên Hạng S
+### Trụ cột 4: Kinh Tế Xu 3 Bậc, Combo, Đánh Giá Hạng & Khiên Hạng S *(đã cân bằng chống lạm phát)*
 - **3 bậc xu (`coinTier`):**
   - `1` (**Xu Vàng `★`**): base `1` (Địa Ngục `2`).
-  - `2` (**Ngọc Ruby `♦`**): base `3` (Địa Ngục `4`).
-  - `3` (**Kim Cương `✦`**): base `5` (Địa Ngục `6`).
-  - `isJackpot === true`: base `3` (giữ nguyên tương thích ngược với `tests/features.test.js`).
-- **Combo (`bonusCombo`, `bonusMaxCombo`, `bonusComboTimer`):**
-  - Hệ số theo bậc: `0–9 → 1.0×`, `10–19 → 1.25×`, `20–29 → 1.5×`, `30+ → 2.0×`.
+  - `2` (**Ngọc Ruby `♦`**): base `2` (Địa Ngục `3`).
+  - `3` (**Kim Cương `✦`**): base `3` (Địa Ngục `4`).
+  - `isJackpot === true` có `coinTier`: `1/2 → 2` (Địa Ngục `3`), `3 → 3` (Địa Ngục `4`); không có `coinTier` giữ base `3` (tương thích ngược `tests/features.test.js`).
+- **Combo (`bonusCombo`, `bonusMaxCombo`, `bonusComboTimer`, `bonusCoinFrac`):**
+  - Hệ số theo bậc: `0–14 → 1.0×`, `15–29 → 1.15×`, `30–49 → 1.3×`, `50+ → 1.5×`.
+  - Cộng gộp với buff giá trị (`glitchCube` / `greenLightGate`: `+0.5×` trong `90f`), trần cứng `2.0×`, dùng bộ tích lũy phần dư `bonusCoinFrac` thay vì `Math.round()`.
   - Sau `90` frame không ăn xu: giảm nhẹ `10` điểm (lùi 1 bậc), **không bao giờ xóa trắng về 0** đột ngột.
 - **Quy tắc tương thích bắt buộc với `tests/features.test.js`:**
-  - `BONUS_DIFFICULTY_MULT` (`easy: 1.0`, `normal: 1.25`, `hard: 1.5`) nhân vào mật độ/cơ hội bậc cao khi sinh đợt và **tổng thưởng cuối màn trong `endBonus()`**, **KHÔNG** nhân trực tiếp vào từng lần gọi `collectCoin()` đơn lẻ khi `bonusCombo === 0` và `bonusValueMultTimer <= 0`.
+  - `BONUS_DIFFICULTY_MULT` (`easy: 1.0`, `normal: 1.1`, `hard: 1.25`) nhân vào mật độ/cơ hội bậc cao khi sinh đợt và **tổng thưởng cuối màn trong `endBonus()`**, **KHÔNG** nhân trực tiếp vào từng lần gọi `collectCoin()` đơn lẻ khi `bonusCombo === 0` và `bonusValueMultTimer <= 0`.
   - Do đó `collectCoin({ isJackpot: true })` mặc định luôn cộng đúng `+3` xu.
-- **Leo thang theo vòng (`bonusRoundCount = 1, 2, 3...`):**
-  - Tăng số xu cơ sở theo vòng (`46` ở vòng 1, cộng `+4`/vòng tối đa `64`).
-  - Tăng xác suất Ruby/Kim Cương và số xu rơi từ rương/prop đặc sản.
+- **Giới hạn mật độ đợt & leo thang vừa phải (`bonusRoundCount = 1, 2, 3...`):**
+  - Số xu/đợt kẹp gọn: `standard`/`magnet` `26–32` xu, `turbo` & `jackpot` `18–22` xu/đợt (`2` đợt); `roundExtra = Math.min(4, bonusRoundCount - 1)`.
+  - Mức xu thực tế mục tiêu: Vòng 1 `~50–90` xu, Vòng 3 `~60–110` xu, Jackpot mốc 100 `~170–230` xu (Địa Ngục Khó `~280–360` xu).
 - **Trần an toàn bộ đếm ngược:**
-  - `BONUS_TIMER_HARD_CAP = 720` (`12s`), mọi lần cộng giờ từ Vòng Gia Tốc phải kẹp `<= BONUS_TIMER_HARD_CAP`.
+  - `BONUS_TIMER_HARD_CAP = 720` (`12s`), mọi lần cộng giờ từ Vòng Gia Tốc (`+30f`) phải kẹp `<= BONUS_TIMER_HARD_CAP`.
   - `bonusFreezeTimer` (Đồng Hồ Cát) chỉ đóng băng trừ `bonusTimer`, bản thân nó vẫn giảm theo `dt` và không bao giờ cộng dồn vô hạn (kẹp tối đa `150f`).
 - **Đánh giá Hạng & Khiên Mang Về (`endBonus()`):**
   - `clearRate = Math.min(1, bonusCoinsCollected / Math.max(1, bonusCoinsSpawned) + bonusRankProgressBoost)`.
-  - **Hạng B (`< 0.60`):** `+10%` thưởng ăn sạch.
-  - **Hạng A (`0.60–0.84`):** `+20%` thưởng ăn sạch.
-  - **Hạng S (`>= 0.85` và `bonusCoinsSpawned >= 10`):** `+35%` thưởng ăn sạch + gán **`bonusShield = true`**.
+  - **Hạng B (`< 0.60`):** `+5%` thưởng ăn sạch.
+  - **Hạng A (`0.60–0.84`):** `+10%` thưởng ăn sạch.
+  - **Hạng S (`>= 0.85` và `bonusCoinsSpawned >= 10`):** `+20%` thưởng ăn sạch + gán **`bonusShield = true`**.
   - Khoản thưởng thêm cuối màn = `Math.round(bonusCoinsEarned * (clearBonusPct + (diffMult - 1) * 0.5))` (cộng vào `wallet`, `saveCollection()`, cộng vào `totalEarned` hiển thị).
   - Bất tử đệm thoát màn: `shieldInvuln = Math.max(shieldInvuln, 72)` (`1.2s`).
   - Hiện `bonusSummaryBanner` gọn ở phía trên (`~160f`, không chặn điều khiển) VÀ vẫn đẩy floatingText `"🎉 BONUS +" + totalEarned + " XU!"` để bảo toàn test cũ.

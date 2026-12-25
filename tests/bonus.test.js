@@ -290,7 +290,7 @@ test("test_bonus_themes_constants_and_reset", () => {
   assert.equal(api.consts.TURBO_DURATION, 300);
   assert.equal(api.consts.JACKPOT_DURATION, 510);
   assert.equal(api.consts.BONUS_TIMER_HARD_CAP, 720);
-  assert.deepEqual({ ...api.consts.BONUS_DIFFICULTY_MULT }, { easy: 1.0, normal: 1.25, hard: 1.5 });
+  assert.deepEqual({ ...api.consts.BONUS_DIFFICULTY_MULT }, { easy: 1.0, normal: 1.1, hard: 1.25 });
   assert.equal(typeof api.getBonusMapTheme, "function");
 
   for (const id of ALL_MAPS) {
@@ -347,7 +347,7 @@ test("test_bonus_viewport_scale_and_portal_timing", () => {
     const band = api.getBonusPlayBand();
     api.buildBonusFormation(api.currentPipeSpeed(), "standard");
     const coins = api.getState().coins;
-    assert.ok(coins.length >= 36, `${vp.name}: formation must spawn generous coin count`);
+    assert.ok(coins.length >= 24, `${vp.name}: formation must spawn balanced coin count`);
     for (const c of coins) {
       assert.ok(c.x >= st0.W + 20, `${vp.name}: coin spawned too close (${c.x} < ${st0.W + 20})`);
       assert.ok(c.y >= band.topY && c.y <= band.botY, `${vp.name}: coin y=${c.y} outside safe band [${band.topY}, ${band.botY}]`);
@@ -402,9 +402,9 @@ test("test_bonus_9_map_signature_props", () => {
       particles: []
     });
     api.triggerBonusProp({ id: "woodenChest", primitive: "burst", x: b.x, y: b.y, radius: 22, used: false });
-    assert.ok(api.getState().coins.filter(c => c.isExtra).length >= 14, "woodenChest must burst >= 14 coins");
+    assert.ok(api.getState().coins.filter(c => c.isExtra).length >= 8, "woodenChest must burst >= 8 coins");
     api.triggerBonusProp({ id: "rainbowStar", primitive: "modifier", x: b.x, y: b.y, radius: 20, used: false });
-    assert.equal(api.getState().bonusUpgradeTimer, 150);
+    assert.equal(api.getState().bonusUpgradeTimer, 90);
     assert.equal(api.getState().coins[0].coinTier, 2, "rainbowStar must upgrade upcoming coinTier +1");
     assertNoBadParticles(api.getState().particles, "default");
   }
@@ -420,7 +420,7 @@ test("test_bonus_9_map_signature_props", () => {
     });
     api.triggerBonusProp({ id: "fireCore", primitive: "burst", x: b.x, y: b.y, radius: 22, used: false });
     const fireCoins = api.getState().coins.filter(c => c.isFire);
-    assert.ok(fireCoins.length >= 16, "fireCore must burst >= 16 Fire coins");
+    assert.ok(fireCoins.length >= 9, "fireCore must burst >= 9 Fire coins");
     api.updateBonusProps(1, 3.0);
     assert.ok(api.getState().bird.velocity < 3.5, "thermalUpdraft must lift bird.velocity gently");
     assertNoBadParticles(api.getState().particles, "hell");
@@ -436,7 +436,7 @@ test("test_bonus_9_map_signature_props", () => {
     assert.equal(api.getState().bonusPullBoostTimer, 120);
     api.triggerBonusProp({ id: "marbleChalice", primitive: "burst", x: b.x, y: b.y, radius: 22, used: false });
     assert.ok(api.getState().bonusRankProgressBoost >= 0.05, "marbleChalice must add >= 0.05 rank progress");
-    assert.ok(api.getState().coins.filter(c => c.isExtra).length >= 10, "marbleChalice must burst gems");
+    assert.ok(api.getState().coins.filter(c => c.isExtra).length >= 7, "marbleChalice must burst gems");
     assertNoBadParticles(api.getState().particles, "heaven");
   }
 
@@ -457,7 +457,7 @@ test("test_bonus_9_map_signature_props", () => {
     api.setConfig({ bonusPhase: "active", activeBonusType: "standard", bonusTimer: 250, bonusMaxDuration: 330, coins: [], particles: [], bonusCombo: 0 });
     api.triggerBonusProp({ id: "crystalMeteor", primitive: "burst", x: b.x, y: b.y, radius: 24, used: false });
     assert.equal(api.getState().state, "playing", "crystalMeteor must never kill player");
-    assert.ok(api.getState().coins.filter(c => c.homing === true).length >= 10, "crystalMeteor must burst >= 10 homing crystals");
+    assert.ok(api.getState().coins.filter(c => c.homing === true).length >= 7, "crystalMeteor must burst >= 7 homing crystals");
     assert.ok(api.getState().bonusCombo >= 3, "crystalMeteor must add +3 combo");
     assertNoBadParticles(api.getState().particles, "spaceStation");
   }
@@ -471,8 +471,8 @@ test("test_bonus_9_map_signature_props", () => {
       coins: Array.from({ length: 8 }, (_, i) => ({ x: b.x + 80 + i * 25, y: b.y, radius: 13, phase: 0, isBonus: true, coinTier: 1, isExtra: false }))
     });
     api.triggerBonusProp({ id: "glitchCube", primitive: "modifier", x: b.x, y: b.y, radius: 22, used: false });
-    assert.equal(api.getState().bonusValueMultTimer, 120);
-    assert.ok(api.getState().coins.filter(c => c.isExtra).length >= 8, "glitchCube must clone parallel coin ribbon");
+    assert.equal(api.getState().bonusValueMultTimer, 90);
+    assert.ok(api.getState().coins.filter(c => c.isExtra).length === 8, "glitchCube must clone up to 8 parallel coins");
     assertNoBadParticles(api.getState().particles, "cyberCity");
   }
 
@@ -482,8 +482,8 @@ test("test_bonus_9_map_signature_props", () => {
     const b = api.getState().bird;
     api.setConfig({ bonusPhase: "active", activeBonusType: "standard", bonusTimer: 250, bonusMaxDuration: 330, coins: [], particles: [] });
     api.triggerBonusProp({ id: "magicFruit", primitive: "burst", x: b.x, y: b.y, radius: 22, used: false });
-    assert.equal(api.getState().bonusPullBoostTimer, 150);
-    assert.ok(api.getState().coins.filter(c => c.homing === true).length >= 10, "magicFruit must burst homing Firefly coins");
+    assert.equal(api.getState().bonusPullBoostTimer, 120);
+    assert.ok(api.getState().coins.filter(c => c.homing === true).length >= 8, "magicFruit must burst homing Firefly coins");
     assertNoBadParticles(api.getState().particles, "mysticForest");
   }
 
@@ -495,7 +495,7 @@ test("test_bonus_9_map_signature_props", () => {
     api.triggerBonusProp({ id: "chronoHourglass", primitive: "modifier", x: b.x, y: b.y, radius: 22, used: false });
     assert.equal(api.getState().bonusFreezeTimer, 90);
     api.triggerBonusProp({ id: "brassGear", primitive: "burst", x: b.x, y: b.y, radius: 24, used: false });
-    assert.ok(api.getState().coins.filter(c => c.isExtra).length >= 10, "brassGear must spray radial coins");
+    assert.ok(api.getState().coins.filter(c => c.isExtra).length >= 7, "brassGear must spray radial coins");
     assertNoBadParticles(api.getState().particles, "clockworkRealm");
   }
 
@@ -505,7 +505,7 @@ test("test_bonus_9_map_signature_props", () => {
     const b = api.getState().bird;
     api.setConfig({ bonusPhase: "active", activeBonusType: "standard", bonusTimer: 250, bonusMaxDuration: 330, coins: [], particles: [] });
     api.triggerBonusProp({ id: "greenLightGate", primitive: "gate", x: b.x, y: b.y, radius: 28, used: false });
-    assert.equal(api.getState().bonusValueMultTimer, 120);
+    assert.equal(api.getState().bonusValueMultTimer, 90);
     assert.equal(api.getState().bonusFunnelTimer, 120);
     assertNoBadParticles(api.getState().particles, "metroStreet");
   }
@@ -539,28 +539,40 @@ test("test_bonus_timer_freeze_and_boost_caps", () => {
 test("test_bonus_coin_tiers_combo_decay_and_compat", () => {
   const api = createBonusSandbox({ map: "default", level: "hard" });
   assert.equal(api.computeBonusCoinValue({ coinTier: 1 }), 1);
-  assert.equal(api.computeBonusCoinValue({ coinTier: 2 }), 3);
-  assert.equal(api.computeBonusCoinValue({ coinTier: 3 }), 5);
+  assert.equal(api.computeBonusCoinValue({ coinTier: 2 }), 2);
+  assert.equal(api.computeBonusCoinValue({ coinTier: 3 }), 3);
   assert.equal(api.computeBonusCoinValue({ isJackpot: true }), 3);
 
   api.setConfig({ map: "hell" });
   assert.equal(api.computeBonusCoinValue({ coinTier: 1 }), 2);
-  assert.equal(api.computeBonusCoinValue({ coinTier: 2 }), 4);
-  assert.equal(api.computeBonusCoinValue({ coinTier: 3 }), 6);
+  assert.equal(api.computeBonusCoinValue({ coinTier: 2 }), 3);
+  assert.equal(api.computeBonusCoinValue({ coinTier: 3 }), 4);
 
   assert.equal(api.getBonusComboMultiplier(0), 1.0);
-  assert.equal(api.getBonusComboMultiplier(9), 1.0);
-  assert.equal(api.getBonusComboMultiplier(10), 1.25);
-  assert.equal(api.getBonusComboMultiplier(19), 1.25);
-  assert.equal(api.getBonusComboMultiplier(20), 1.5);
-  assert.equal(api.getBonusComboMultiplier(29), 1.5);
-  assert.equal(api.getBonusComboMultiplier(30), 2.0);
-  assert.equal(api.getBonusComboMultiplier(55), 2.0);
+  assert.equal(api.getBonusComboMultiplier(14), 1.0);
+  assert.equal(api.getBonusComboMultiplier(15), 1.15);
+  assert.equal(api.getBonusComboMultiplier(29), 1.15);
+  assert.equal(api.getBonusComboMultiplier(30), 1.3);
+  assert.equal(api.getBonusComboMultiplier(49), 1.3);
+  assert.equal(api.getBonusComboMultiplier(50), 1.5);
+  assert.equal(api.getBonusComboMultiplier(75), 1.5);
 
   // Compatibility with tests/features.test.js even on hard difficulty
   api.setConfig({ map: "default", level: "hard", bonusPhase: "active", bonusCoinsEarned: 0, bonusCombo: 0, bonusValueMultTimer: 0, bonusTimer: 200, bonusMaxDuration: 330 });
   api.collectCoin({ x: 100, y: 200, radius: 13, phase: 0, collected: false, isFire: false, isJackpot: true });
   assert.equal(api.getState().bonusCoinsEarned, 3, "collectCoin({isJackpot:true}) at combo 0 must remain exactly +3");
+
+  // Fractional accumulator prevents Math.round inflation: 10 coins * 1.15x = 11 (not 10 or 20)
+  api.setConfig({ map: "default", level: "normal", bonusPhase: "active", bonusCoinsEarned: 0, bonusCombo: 15, bonusValueMultTimer: 0, bonusTimer: 200, bonusMaxDuration: 330 });
+  for (let i = 0; i < 10; i++) {
+    api.collectCoin({ x: 100, y: 200, radius: 13, phase: 0, collected: false, isFire: false, coinTier: 1 });
+  }
+  assert.equal(api.getState().bonusCoinsEarned, 11, "10 x 1.15x must accumulate to 11 without Math.round inflation");
+
+  // Additive multiplier cap: combo 1.5 + valueMult 0.5 = 2.0 (never 3.0)
+  api.setConfig({ map: "default", level: "normal", bonusPhase: "active", bonusCoinsEarned: 0, bonusCombo: 60, bonusValueMultTimer: 60, bonusTimer: 200, bonusMaxDuration: 330 });
+  api.collectCoin({ x: 100, y: 200, radius: 13, phase: 0, collected: false, isFire: false, coinTier: 2 });
+  assert.equal(api.getState().bonusCoinsEarned, 4, "tier-2 (2) * min(2.0, 1.5 + 0.5) must equal 4");
 
   // Gentle combo decay: step down 1 tier (10), never wipe to 0
   api.setConfig({ bonusCombo: 24, bonusComboTimer: 90, coins: [], bonusProps: [], bonusTimer: 200 });
@@ -575,7 +587,7 @@ test("test_bonus_s_rank_shield_carryover_and_reset", () => {
   const rS = api.evaluateBonusRank(9, 10, 0);
   assert.equal(rS.rank, "S");
   assert.equal(rS.grantShield, true);
-  assert.equal(rS.clearBonusPct, 0.35);
+  assert.equal(rS.clearBonusPct, 0.20);
 
   const rSmall = api.evaluateBonusRank(9, 9, 0);
   assert.equal(rSmall.grantShield, false, "S-rank shield requires spawned >= 10");
@@ -583,12 +595,12 @@ test("test_bonus_s_rank_shield_carryover_and_reset", () => {
   const rA = api.evaluateBonusRank(7, 10, 0);
   assert.equal(rA.rank, "A");
   assert.equal(rA.grantShield, false);
-  assert.equal(rA.clearBonusPct, 0.20);
+  assert.equal(rA.clearBonusPct, 0.10);
 
   const rB = api.evaluateBonusRank(5, 10, 0);
   assert.equal(rB.rank, "B");
   assert.equal(rB.grantShield, false);
-  assert.equal(rB.clearBonusPct, 0.10);
+  assert.equal(rB.clearBonusPct, 0.05);
 
   // S-rank endBonus grants bonusShield, extra payout, summary banner, floating BONUS text
   const w0 = api.getState().wallet;
@@ -688,11 +700,11 @@ test("test_bonus_hud_and_summary_responsive", () => {
     assert.equal(typeof api.drawBonusSummaryBanner, "function", "drawBonusSummaryBanner must be defined");
     const st = api.getState();
 
-    // Active HUD with freeze, combo x1.5, and active buff chips
+    // Active HUD with freeze, combo x1.3, and active buff chips
     api.setConfig({
       bonusPhase: "active", activeBonusType: "turbo", bonusMaxDuration: 360, bonusTimer: 220,
       bonusCoinsEarned: 145, bonusCoinsCollected: 28, bonusCoinsSpawned: 36,
-      bonusCombo: 22, bonusFreezeTimer: 60, bonusValueMultTimer: 80, bonusUpgradeTimer: 90,
+      bonusCombo: 35, bonusFreezeTimer: 60, bonusValueMultTimer: 80, bonusUpgradeTimer: 90,
       bonusPullBoostTimer: 90, bonusGravityBoostTimer: 90, bonusFunnelTimer: 90
     });
     api.spy.reset();
@@ -702,7 +714,8 @@ test("test_bonus_hud_and_summary_responsive", () => {
     for (const r of api.spy.fillRectCalls) {
       assert.ok(r.x >= -2 && r.x + r.w <= st.W + 2, `${vp.name}: drawBonusUI rect out of bounds`);
     }
-    assert.ok(api.spy.textDraws.some(t => t.txt.includes("x1.5")), `${vp.name}: HUD must display combo multiplier`);
+    assert.ok(api.spy.textDraws.some(t => t.txt.includes("x1.3")), `${vp.name}: HUD must display combo multiplier`);
+    assert.ok(api.spy.textDraws.some(t => t.txt.includes("+50%")), `${vp.name}: HUD must display +50% buff chip`);
     assert.ok(api.spy.textDraws.some(t => t.txt.includes("❄")), `${vp.name}: HUD must display freeze badge`);
 
     // Summary banner (S rank with shield)
@@ -797,16 +810,16 @@ test("test_bonus_review_fixes_regressions", () => {
     assert.equal(spdGreen, spdRed, "metroStreet traffic light must not fluctuate bonus speed");
   }
 
-  // #2: Jackpot coins keep tier value & Hell Jackpot pays >= Default Jackpot; no tier-1 Jackpot pays 1
+  // #2: Jackpot coins keep tier value & Hell Jackpot pays >= Default Jackpot
   {
     const apiDef = createBonusSandbox({ map: "default", level: "normal" });
-    assert.equal(apiDef.computeBonusCoinValue({ isJackpot: true, coinTier: 1 }), 3, "Tier-1 Jackpot must pay >= 3 (matches x3 face)");
-    assert.equal(apiDef.computeBonusCoinValue({ isJackpot: true, coinTier: 2 }), 3);
-    assert.equal(apiDef.computeBonusCoinValue({ isJackpot: true, coinTier: 3 }), 5);
+    assert.equal(apiDef.computeBonusCoinValue({ isJackpot: true, coinTier: 1 }), 2);
+    assert.equal(apiDef.computeBonusCoinValue({ isJackpot: true, coinTier: 2 }), 2);
+    assert.equal(apiDef.computeBonusCoinValue({ isJackpot: true, coinTier: 3 }), 3);
     const apiHell = createBonusSandbox({ map: "hell", level: "normal" });
-    assert.equal(apiHell.computeBonusCoinValue({ isJackpot: true, coinTier: 1 }), 4, "Hell Jackpot must keep Hell +1 bonus");
-    assert.equal(apiHell.computeBonusCoinValue({ isJackpot: true, coinTier: 2 }), 4);
-    assert.equal(apiHell.computeBonusCoinValue({ isJackpot: true, coinTier: 3 }), 6);
+    assert.equal(apiHell.computeBonusCoinValue({ isJackpot: true, coinTier: 1 }), 3);
+    assert.equal(apiHell.computeBonusCoinValue({ isJackpot: true, coinTier: 2 }), 3);
+    assert.equal(apiHell.computeBonusCoinValue({ isJackpot: true, coinTier: 3 }), 4);
     apiDef.spy.reset();
     apiDef.drawCoin({ x: 100, y: 200, radius: 14, phase: 0, isJackpot: true, coinTier: 3 });
     assert.ok(apiDef.spy.textDraws.some(t => t.txt === "✦"), "Tier-3 Jackpot coin must draw Diamond glyph ✦");
@@ -842,7 +855,7 @@ test("test_bonus_review_fixes_regressions", () => {
     assert.ok(api.getState().bonusProps[0].y <= band.botY, "resizeCanvas must clamp bonusProps inside safe vertical band");
   }
 
-  // #5 & #6: bonusUpgradeTimer upgrades newly spawned burst/clone coins & glitchCube picks closest 14 sorted by x
+  // #5 & #6: bonusUpgradeTimer upgrades newly spawned burst/clone coins & glitchCube picks closest 8 sorted by x
   {
     const api = createBonusSandbox({ map: "cyberCity" });
     const b = api.getState().bird;
@@ -850,21 +863,21 @@ test("test_bonus_review_fixes_regressions", () => {
       ...Array.from({ length: 10 }, (_, i) => ({ x: b.x + 500 + i * 20, y: b.y, radius: 13, phase: 0, isBonus: true, coinTier: 1, isExtra: false })),
       ...Array.from({ length: 6 }, (_, i) => ({ x: b.x + 60 + i * 15, y: b.y, radius: 13, phase: 0, isBonus: true, coinTier: 1, isExtra: false }))
     ];
-    api.setConfig({ bonusPhase: "active", bonusUpgradeTimer: 120, coins: unsorted });
+    api.setConfig({ bonusPhase: "active", bonusUpgradeTimer: 90, coins: unsorted });
     api.triggerBonusProp({ id: "glitchCube", primitive: "modifier", x: b.x, y: b.y, radius: 22, used: false });
     const clones = api.getState().coins.filter(c => c.isExtra);
-    assert.equal(clones.length, 14);
+    assert.equal(clones.length, 8);
     assert.ok(clones.some(c => c.x < b.x + 120), "glitchCube must clone closest upcoming coins first");
     assert.ok(clones.every(c => c.coinTier >= 2), "bonusUpgradeTimer must upgrade cloned coins +1 tier");
   }
 
-  // #7: drawBonusUI Row 2 separates COMBO x1.25 from S 100% cleanly on Mobile & PC
+  // #7: drawBonusUI Row 2 separates COMBO x1.15 from S 100% cleanly on Mobile & PC
   for (const vp of [{ vw: 390, vh: 844 }, { vw: 1360, vh: 720 }]) {
     const api = createBonusSandbox({ vw: vp.vw, vh: vp.vh, map: "metroStreet" });
     api.setConfig({
       bonusPhase: "active", activeBonusType: "magnet", bonusMaxDuration: 300, bonusTimer: 200,
       bonusCoinsEarned: 1234, bonusCoinsCollected: 40, bonusCoinsSpawned: 40,
-      bonusCombo: 12, bonusFreezeTimer: 60
+      bonusCombo: 18, bonusFreezeTimer: 60
     });
     api.spy.reset();
     api.drawBonusUI();
@@ -899,6 +912,50 @@ test("test_bonus_review_fixes_regressions", () => {
     api.spy.reset();
     api.draw();
     assert.ok(!api.spy.textDraws.some(t => t.txt.includes("BONUS +200 XU")), "Summary banner must not render during dying state");
+  }
+});
+
+test("test_bonus_anti_inflation_payout_ceilings", () => {
+  const cases = [
+    ["default", "standard", "normal", 1, 30, 125],
+    ["default", "magnet", "normal", 1, 40, 105],
+    ["default", "turbo", "normal", 1, 35, 130],
+    ["metroStreet", "standard", "normal", 1, 30, 120],
+    ["cyberCity", "standard", "normal", 1, 25, 120],
+    ["default", "standard", "normal", 3, 45, 150],
+    ["default", "jackpot", "normal", 5, 130, 260],
+    ["hell", "jackpot", "hard", 5, 220, 390]
+  ];
+  for (const [map, tier, level, roundNum, minXu, maxXu] of cases) {
+    const api = createBonusSandbox({ vw: 1280, vh: 720, map, level });
+    const samples = [];
+    for (let k = 0; k < 5; k++) {
+      api.setConfig({
+        state: "playing", wallet: 0, bonusRoundCount: roundNum - 1,
+        nextBonusScore: tier === "jackpot" ? 100 : 20, pipes: []
+      });
+      api.startPortal();
+      api.setConfig({ isJackpotPortal: tier === "jackpot" });
+      while (api.getState().bonusPhase === "portal") api.update(1);
+      if (api.getState().activeBonusType !== tier) {
+        api.setConfig({ activeBonusType: tier, coins: [], bonusProps: [] });
+        api.buildBonusFormation(api.currentPipeSpeed(), tier);
+      }
+      let g = 0;
+      while (api.getState().bonusPhase === "active" && g < 1200) {
+        const s = api.getState();
+        const t = s.coins.find(c => c.x >= s.bird.x - 10) || s.bonusProps.find(p => p.x >= s.bird.x - 10);
+        if (t) api.setConfig({ birdY: Math.max(80, Math.min(s.groundY - 60, t.y)), birdVy: 0 });
+        api.update(1);
+        g++;
+      }
+      samples.push(api.getState().wallet);
+    }
+    const avg = samples.reduce((a, b) => a + b, 0) / samples.length;
+    assert.ok(
+      avg >= minXu && avg <= maxXu,
+      `${map}/${tier}/${level}/R${roundNum}: avg payout ${avg.toFixed(1)} out of anti-inflation range [${minXu}, ${maxXu}] (samples=${samples.join(",")})`
+    );
   }
 });
 

@@ -533,4 +533,102 @@ test("test_bonus_timer_freeze_and_boost_caps", () => {
   }
 });
 
+test("test_bonus_coin_tiers_combo_decay_and_compat", () => {
+  const api = createBonusSandbox({ map: "default", level: "hard" });
+  assert.equal(api.computeBonusCoinValue({ coinTier: 1 }), 1);
+  assert.equal(api.computeBonusCoinValue({ coinTier: 2 }), 3);
+  assert.equal(api.computeBonusCoinValue({ coinTier: 3 }), 5);
+  assert.equal(api.computeBonusCoinValue({ isJackpot: true }), 3);
+
+  api.setConfig({ map: "hell" });
+  assert.equal(api.computeBonusCoinValue({ coinTier: 1 }), 2);
+  assert.equal(api.computeBonusCoinValue({ coinTier: 2 }), 4);
+  assert.equal(api.computeBonusCoinValue({ coinTier: 3 }), 6);
+
+  assert.equal(api.getBonusComboMultiplier(0), 1.0);
+  assert.equal(api.getBonusComboMultiplier(9), 1.0);
+  assert.equal(api.getBonusComboMultiplier(10), 1.25);
+  assert.equal(api.getBonusComboMultiplier(19), 1.25);
+  assert.equal(api.getBonusComboMultiplier(20), 1.5);
+  assert.equal(api.getBonusComboMultiplier(29), 1.5);
+  assert.equal(api.getBonusComboMultiplier(30), 2.0);
+  assert.equal(api.getBonusComboMultiplier(55), 2.0);
+
+  // Compatibility with tests/features.test.js even on hard difficulty
+  api.setConfig({ map: "default", level: "hard", bonusPhase: "active", bonusCoinsEarned: 0, bonusCombo: 0, bonusValueMultTimer: 0, bonusTimer: 200, bonusMaxDuration: 330 });
+  api.collectCoin({ x: 100, y: 200, radius: 13, phase: 0, collected: false, isFire: false, isJackpot: true });
+  assert.equal(api.getState().bonusCoinsEarned, 3, "collectCoin({isJackpot:true}) at combo 0 must remain exactly +3");
+
+  // Gentle combo decay: step down 1 tier (10), never wipe to 0
+  api.setConfig({ bonusCombo: 24, bonusComboTimer: 90, coins: [], bonusProps: [], bonusTimer: 200 });
+  for (let i = 0; i < 91; i++) {
+    api.updateActiveBonus(1, api.currentPhysics(), 3.0);
+  }
+  assert.equal(api.getState().bonusCombo, 14, "Combo decay must step down by 10 (1 tier), not wipe to 0");
+});
+
+test("test_bonus_s_rank_shield_carryover_and_reset", () => {
+  const api = createBonusSandbox({ map: "heaven", level: "normal" });
+  const rS = api.evaluateBonusRank(9, 10, 0);
+  assert.equal(rS.rank, "S");
+  assert.equal(rS.grantShield, true);
+  assert.equal(rS.clearBonusPct, 0.35);
+
+  const rSmall = api.evaluateBonusRank(9, 9, 0);
+  assert.equal(rSmall.grantShield, false, "S-rank shield requires spawned >= 10");
+
+  const rA = api.evaluateBonusRank(7, 10, 0);
+  assert.equal(rA.rank, "A");
+  assert.equal(rA.grantShield, false);
+  assert.equal(rA.clearBonusPct, 0.20);
+
+  const rB = api.evaluateBonusRank(5, 10, 0);
+  assert.equal(rB.rank, "B");
+  assert.equal(rB.grantShield, false);
+  assert.equal(rB.clearBonusPct, 0.10);
+
+  // S-rank endBonus grants bonusShield, extra payout, summary banner, floating BONUS text
+  const w0 = api.getState().wallet;
+  api.setConfig({
+    bonusPhase: "active", activeBonusType: "standard",
+    bonusCoinsEarned: 100, bonusCoinsCollected: 18, bonusCoinsSpawned: 20,
+    bonusRankProgressBoost: 0, bonusMaxCombo: 22, shieldInvuln: 0, bonusShield: false
+  });
+  api.endBonus();
+  const sEnd = api.getState();
+  assert.equal(sEnd.bonusShield, true, "S-rank endBonus must grant bonusShield");
+  assert.ok(sEnd.shieldInvuln >= 72, "endBonus must grant >= 72 frames invuln");
+  assert.equal(sEnd.bonusCoinsEarned, 0);
+  assert.ok(sEnd.wallet > w0, "endBonus must credit clear+difficulty extra payout to wallet");
+  assert.ok(sEnd.bonusSummaryBanner && sEnd.bonusSummaryBanner.rank === "S" && sEnd.bonusSummaryBanner.grantedShield === true);
+  assert.ok(sEnd.floatingTexts.some(ft => ft.text.includes("BONUS")));
+
+  // Priority check: hitting Classic pipe with BOTH bonusShield and heavenShield consumes bonusShield first
+  const b = sEnd.bird;
+  api.setConfig({
+    state: "playing", bonusPhase: "none", shieldInvuln: 0,
+    bonusShield: true, heavenShield: true,
+    birdY: 80, birdVy: 0,
+    pipes: [{ x: b.x - 10, gapY: 420, gap: 150, passed: false, broken: false, seed: 1 }],
+    particles: []
+  });
+  api.update(1);
+  const sHit = api.getState();
+  assert.equal(sHit.state, "playing", "bonusShield must absorb pipe hit");
+  assert.equal(sHit.bonusShield, false, "bonusShield must be consumed before heavenShield");
+  assert.equal(sHit.heavenShield, true, "heavenShield must stay intact when bonusShield absorbs hit");
+  assert.ok(sHit.pipes.length === 0 || sHit.pipes[0].broken === true, "pipe must shatter on bonusShield absorption");
+  assert.ok(sHit.floatingTexts.some(ft => ft.text.includes("KHIÊN HẠNG S")), "bonusShield absorption must show feedback");
+  assert.ok(sHit.shieldInvuln >= 40, "bonusShield absorption must grant invuln frames");
+  for (const p of sHit.particles) {
+    assert.ok(!FORBIDDEN_PARTICLES.has(p.kind), `Forbidden particle kind ${p.kind} on bonusShield break`);
+  }
+
+  // startGame resets bonusShield cleanly
+  api.setConfig({ bonusShield: true });
+  api.startGame();
+  assert.equal(api.getState().bonusShield, false, "startGame() must reset bonusShield");
+});
+
+
 

@@ -4922,9 +4922,39 @@
       }
     }
 
+    function getBonusComboMultiplier(combo = bonusCombo) {
+      if (combo >= 30) return 2.0;
+      if (combo >= 20) return 1.5;
+      if (combo >= 10) return 1.25;
+      return 1.0;
+    }
+
+    function computeBonusCoinValue(coin) {
+      const isHell = Boolean(coin && (coin.isFire || (selectedMap === "hell" && !coin.isJackpot)));
+      const tier = coin && coin.coinTier;
+      if (tier === 3) return isHell ? 6 : 5;
+      if (tier === 2) return isHell ? 4 : 3;
+      if (tier === 1) return isHell ? 2 : 1;
+      return coin && coin.isJackpot ? 3 : (coin && coin.isFire ? 2 : 1);
+    }
+
+    function evaluateBonusRank(collected, spawned, rankBoost = 0) {
+      const clearRate = Math.min(1, (collected / Math.max(1, spawned)) + (rankBoost || 0));
+      const rank = clearRate >= 0.85 ? "S" : (clearRate >= 0.60 ? "A" : "B");
+      const clearBonusPct = rank === "S" ? 0.35 : (rank === "A" ? 0.20 : 0.10);
+      return {
+        rank,
+        clearRate,
+        clearBonusPct,
+        grantShield: rank === "S" && spawned >= 10
+      };
+    }
+
     function collectCoin(coin) {
       coin.collected = true;
-      let value = coin.isJackpot ? 3 : coin.isFire ? 2 : 1;
+      let value = bonusPhase === "active"
+        ? computeBonusCoinValue(coin)
+        : (coin.isJackpot ? 3 : coin.isFire ? 2 : 1);
       if (selectedMode === "roguelike") {
         if (getRogueLv("riskReward") > 0) {
           value *= 2;
@@ -4962,6 +4992,16 @@
         }
       }
       if (bonusPhase === "active") {
+        const mult = getBonusComboMultiplier(bonusCombo) * (bonusValueMultTimer > 0 ? 2 : 1);
+        if (mult > 1) {
+          value = Math.round(value * mult);
+        }
+        bonusCombo++;
+        bonusMaxCombo = Math.max(bonusMaxCombo, bonusCombo);
+        bonusComboTimer = 90;
+        if (!coin.isExtra) {
+          bonusCoinsCollected++;
+        }
         bonusCoinsEarned += value;
       }
       wallet += value;
@@ -4969,9 +5009,9 @@
       makeParticles(
         coin.x,
         coin.y,
-        coin.isJackpot ? "#ffe66d" : coin.isFire ? "#ff6b35" : "#ffd84d",
-        coin.isJackpot ? "royal" : "star",
-        coin.isJackpot ? 16 : coin.isFire ? 14 : 10
+        coin.coinTier === 3 ? "#67e8f9" : (coin.coinTier === 2 ? "#fb7185" : (coin.isJackpot ? "#ffe66d" : coin.isFire ? "#ff6b35" : "#ffd84d")),
+        (coin.isJackpot || coin.coinTier === 3) ? "royal" : "star",
+        coin.coinTier === 3 ? 16 : (coin.isJackpot ? 16 : coin.isFire ? 14 : 10)
       );
     }
 
@@ -5233,6 +5273,13 @@
       if (bonusPullBoostTimer > 0) bonusPullBoostTimer = Math.max(0, bonusPullBoostTimer - dt);
       if (bonusGravityBoostTimer > 0) bonusGravityBoostTimer = Math.max(0, bonusGravityBoostTimer - dt);
       if (bonusFunnelTimer > 0) bonusFunnelTimer = Math.max(0, bonusFunnelTimer - dt);
+      if (bonusComboTimer > 0) {
+        bonusComboTimer -= dt;
+        if (bonusComboTimer <= 0 && bonusCombo > 0) {
+          bonusCombo = Math.max(0, bonusCombo - 10);
+          bonusComboTimer = bonusCombo > 0 ? 90 : 0;
+        }
+      }
 
       const speedMult =
         activeBonusType === "turbo" ? 1.3 :
@@ -5319,28 +5366,66 @@
     }
 
     function endBonus() {
+      const rankInfo = evaluateBonusRank(bonusCoinsCollected, bonusCoinsSpawned, bonusRankProgressBoost);
+      const diffMult = BONUS_DIFFICULTY_MULT[selectedLevel] || 1.0;
+      const extraBonus = bonusCoinsEarned > 0
+        ? Math.round(bonusCoinsEarned * (rankInfo.clearBonusPct + (diffMult - 1) * 0.5))
+        : 0;
+      const totalEarned = bonusCoinsEarned + extraBonus;
+
+      if (extraBonus > 0) {
+        wallet += extraBonus;
+        saveCollection();
+      }
+      if (rankInfo.grantShield) {
+        bonusShield = true;
+      }
+
       bonusPhase = "none";
       bonusTimer = 0;
       coins = [];
+      bonusProps = [];
+      bonusFreezeTimer = 0;
+      bonusValueMultTimer = 0;
+      bonusUpgradeTimer = 0;
+      bonusPullBoostTimer = 0;
+      bonusGravityBoostTimer = 0;
+      bonusFunnelTimer = 0;
       spawnDistance = 0;
       fishList = [];
       fishSpawnTimer = 420;
       fishWarnTimer = 0;
-      shieldInvuln = Math.max(shieldInvuln, 60);
-      if (bonusCoinsEarned > 0) {
+      shieldInvuln = Math.max(shieldInvuln, 72);
+
+      if (totalEarned > 0) {
         spawnFirework();
+        bonusSummaryBanner = {
+          rank: rankInfo.rank,
+          totalCoins: totalEarned,
+          maxCombo: bonusMaxCombo,
+          clearPct: Math.round(rankInfo.clearRate * 100),
+          grantedShield: rankInfo.grantShield,
+          mapName: getBonusMapTheme(selectedMap).realmName,
+          timer: 160,
+          maxTimer: 160
+        };
         floatingTexts.push({
           x: bird.x + 20,
           y: Math.max(95, bird.y - 26),
-          text: "🎉 BONUS +" + bonusCoinsEarned + " XU!",
-          color: "#fde047",
+          text: "🎉 BONUS +" + totalEarned + " XU!" + (rankInfo.grantShield ? " 🛡" : ""),
+          color: rankInfo.rank === "S" ? "#fde047" : "#38bdf8",
           life: 55,
           maxLife: 55,
           vy: -1.1
         });
       }
       bonusCoinsEarned = 0;
-      makeParticles(bird.x, bird.y, "#ffd43b", "star", 16);
+      bonusCombo = 0;
+      bonusComboTimer = 0;
+      bonusCoinsSpawned = 0;
+      bonusCoinsCollected = 0;
+      bonusRankProgressBoost = 0;
+      makeParticles(bird.x, bird.y, rankInfo.rank === "S" ? "#67e8f9" : "#ffd43b", "star", 16);
     }
 
     function emitSkinTrailParticle(skin) {
@@ -15812,6 +15897,16 @@
                   });
                   continue;
                 }
+                if (bonusShield && selectedMode === "classic") {
+                  bonusShield = false;
+                  shieldInvuln = 48;
+                  m.destroyed = true;
+                  screenShake = 6;
+                  makeParticles(bird.x, bird.y, "#67e8f9", "royal", 18);
+                  makeParticles(m.x, m.y, "#fde047", "star", 10);
+                  floatingTexts.push({ x: bird.x, y: bird.y - 22, text: "🛡 KHIÊN HẠNG S!", color: "#67e8f9", life: 42, maxLife: 42, vy: -1.0 });
+                  continue;
+                }
                 if (selectedMode === "roguelike" && applyRogueSurvival("meteor", null)) {
                   m.destroyed = true;
                   continue;
@@ -16138,6 +16233,16 @@
             if (shieldInvuln > 0) {
               continue;
             }
+            if (bonusShield && selectedMode === "classic") {
+              bonusShield = false;
+              shieldInvuln = 48;
+              pipe.broken = true;
+              screenShake = 6;
+              makeParticles(bird.x, bird.y, "#67e8f9", "royal", 20);
+              makeParticles(bird.x, bird.y, "#fde047", "star", 10);
+              floatingTexts.push({ x: bird.x, y: bird.y - 22, text: "🛡 KHIÊN HẠNG S!", color: "#67e8f9", life: 42, maxLife: 42, vy: -1.0 });
+              continue;
+            }
             if (heavenShield) {
               heavenShield = false;
               shieldInvuln = 45;
@@ -16393,6 +16498,14 @@
                   endGame();
                   return;
                 }
+              } else if (bonusShield && selectedMode === "classic") {
+                bonusShield = false;
+                shieldInvuln = 48;
+                p.broken = true;
+                screenShake = 6;
+                makeParticles(bird.x, bird.y, "#67e8f9", "royal", 20);
+                makeParticles(bird.x, bird.y, "#fde047", "star", 10);
+                floatingTexts.push({ x: bird.x, y: bird.y - 22, text: "🛡 KHIÊN HẠNG S!", color: "#67e8f9", life: 42, maxLife: 42, vy: -1.0 });
               } else if (heavenShield) {
                 heavenShield = false;
                 shieldInvuln = 45;
@@ -25848,6 +25961,22 @@
 
       const mapMech = window.RogueCore.isMapMechanicActive(selectedMode);
 
+      if (state === "playing" && mapMech && bonusShield) {
+        ctx.save();
+        ctx.strokeStyle = "rgba(103, 232, 249, 0.85)";
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.arc(bird.x, bird.y, bird.radius + 12 + Math.sin(worldTime * 0.14) * 1.5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = "rgba(253, 224, 71, 0.65)";
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([7, 5]);
+        ctx.beginPath();
+        ctx.arc(bird.x, bird.y, bird.radius + 15, worldTime * 0.05, worldTime * 0.05 + Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
       if (state === "playing" && ((mapMech && heavenShield) || (selectedMode === "tapGlide" && tunnelShield))) {
         ctx.save();
         ctx.strokeStyle = "rgba(255, 245, 157, 0.85)";
@@ -25950,7 +26079,7 @@
 
       const hasBonusMagnet =
         bonusPhase === "active" &&
-        (activeBonusType === "magnet" || activeBonusType === "jackpot");
+        (activeBonusType === "magnet" || activeBonusType === "jackpot" || bonusPullBoostTimer > 0);
 
       if (state === "playing" && ((mapMech && magnetTimer > 0) || hasBonusMagnet)) {
         ctx.save();

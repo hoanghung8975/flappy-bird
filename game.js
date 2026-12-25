@@ -1724,6 +1724,8 @@
 
     let canvasRenderScale = 1;
 
+    let bonusStateReady = false;
+
     // ---- Mở rộng Dynamic Full-Screen Viewport (Android & PC tràn viền) ----
     function resizeCanvas() {
       const vw = Math.max(1, window.innerWidth);
@@ -1763,6 +1765,19 @@
       }
 
       shopPage = Math.min(shopPage, Math.max(0, getTotalShopPages() - 1));
+
+      if (bonusStateReady) {
+        if (bonusPhase === "portal" && typeof getPortalStartX === "function") {
+          portalStartX = getPortalStartX();
+        } else if (bonusPhase === "active" && typeof getBonusPlayBand === "function" && Array.isArray(bonusProps)) {
+          const bBand = getBonusPlayBand();
+          for (const prop of bonusProps) {
+            if (prop.primitive !== "field") {
+              prop.y = Math.max(bBand.topY, Math.min(bBand.botY, prop.y));
+            }
+          }
+        }
+      }
     }
 
     window.addEventListener("resize", resizeCanvas);
@@ -1938,6 +1953,7 @@
     let bonusFunnelTimer = 0;
     let bonusShield = false;
     let bonusSummaryBanner = null;
+    bonusStateReady = true;
 
     // ---- Theo dõi đa chạm cho chuyển dạng 2 ngón ----
     const activePointers = new Set();
@@ -1985,7 +2001,7 @@
         speed = (divePhase === "aiming" || divePhase === "charging") ? 0 : Math.max(0.5, diveVx);
       }
 
-      if (window.RogueCore.isMapMechanicActive(selectedMode)) {
+      if (window.RogueCore.isMapMechanicActive(selectedMode) && bonusPhase === "none") {
         if (selectedMap === "abyssalSea") {
           // Hải lưu tăng giảm tốc độ nhịp nhàng
           speed *= 1 + Math.sin(worldTime * 0.024) * 0.16;
@@ -4435,7 +4451,7 @@
         mode === "jackpot" ? JACKPOT_DURATION :
         mode === "magnet" ? MAGNET_DURATION :
         mode === "turbo" ? TURBO_DURATION : BONUS_DURATION;
-      const exactFrames = Math.ceil((Math.max(0, startX - bird.x) + totalTravelSpan + 90) / Math.max(0.5, effSpeed));
+      const exactFrames = Math.ceil((Math.max(0, startX - bird.x) + totalTravelSpan + 260) / Math.max(0.5, effSpeed));
       return Math.max(minDur, exactFrames);
     }
 
@@ -4720,7 +4736,8 @@
         if (p.x > maxX) maxX = p.x;
         const roll = (Math.sin(i * 12.9898 + idx * 78.233 + roundNum * 19.1) * 43758.5453) % 1;
         const rAbs = Math.abs(roll);
-        const coinTier = rAbs < diamondChance ? 3 : (rAbs < diamondChance + rubyChance ? 2 : 1);
+        const rawTier = rAbs < diamondChance ? 3 : (rAbs < diamondChance + rubyChance ? 2 : 1);
+        const coinTier = isJackpot ? Math.max(2, rawTier) : rawTier;
         coins.push({
           x: p.x,
           y: p.y,
@@ -4728,7 +4745,7 @@
           phase: (p.x + p.y) * 0.02,
           isBonus: true,
           isJackpot,
-          isFire: !isJackpot && theme.defaultFireCoins,
+          isFire: theme.defaultFireCoins,
           isExtra: false,
           coinTier,
           spawnProgress: 1
@@ -4860,6 +4877,12 @@
       timeBubbles = [];
       bounceCaps = [];
       pendulums = [];
+      cyberWarpTimer = 0;
+      cyberWarpPipesLeft = 0;
+      hyperTimer = 0;
+      slowMoTimer = 0;
+      shrinkTimer = 0;
+      magnetTimer = 0;
     }
 
     function getPortalX() {
@@ -4930,12 +4953,12 @@
     }
 
     function computeBonusCoinValue(coin) {
-      const isHell = Boolean(coin && (coin.isFire || (selectedMap === "hell" && !coin.isJackpot)));
+      const isHell = Boolean(coin && (coin.isFire || selectedMap === "hell"));
       const tier = coin && coin.coinTier;
       if (tier === 3) return isHell ? 6 : 5;
       if (tier === 2) return isHell ? 4 : 3;
-      if (tier === 1) return isHell ? 2 : 1;
-      return coin && coin.isJackpot ? 3 : (coin && coin.isFire ? 2 : 1);
+      if (tier === 1) return coin.isJackpot ? (isHell ? 4 : 3) : (isHell ? 2 : 1);
+      return coin && coin.isJackpot ? (isHell ? 4 : 3) : (coin && coin.isFire ? 2 : 1);
     }
 
     function evaluateBonusRank(collected, spawned, rankBoost = 0) {
@@ -5024,7 +5047,8 @@
       for (let i = 0; i < count; i++) {
         const ang = (i / Math.max(1, count)) * Math.PI * 2 + (opts.seed || 0);
         const spd = (opts.spread || 3.4) * (0.65 + ((i * 37) % 10) * 0.06);
-        const tier = opts.mixedTiers ? (i % 3 === 0 ? 3 : 2) : baseTier;
+        const rawTier = opts.mixedTiers ? (i % 3 === 0 ? 3 : 2) : baseTier;
+        const tier = bonusUpgradeTimer > 0 ? Math.min(3, rawTier + 1) : rawTier;
         const cx = x + Math.cos(ang) * 14;
         const cy = Math.max(band.topY, Math.min(band.botY, y + Math.sin(ang) * 14));
         coins.push({
@@ -5099,7 +5123,7 @@
           addProp(theme.secondaryProp, 0.78, 0.58);
         }
         if (waveIdx === 1) {
-          addProp({ id: "superChest", primitive: "burst", label: "Siêu Rương Hoàng Kim", color: "#fde047", color2: "#f59e0b" }, 0.96, 0.50, { radius: 30 });
+          addProp({ id: "superChest", primitive: "burst", label: "Siêu Rương Hoàng Kim", color: "#fde047", color2: "#f59e0b" }, 0.90, 0.50, { radius: 30 });
         }
       }
       return bonusProps.length;
@@ -5123,7 +5147,7 @@
           screenShake = Math.max(screenShake, 5);
           break;
         case "superChest":
-          spawnBurstCoins(px, py, 24 + roundExtra, { coinTier: 3, isJackpot: true, mixedTiers: true, homing: true, spread: 4.6 });
+          spawnBurstCoins(px, py, 24 + roundExtra, { coinTier: 3, isJackpot: true, mixedTiers: true, homing: true, spread: 4.2, vxBias: -0.4 });
           spawnFirework();
           makeParticles(px, py, "#ffe66d", "royal", 26);
           showMsg("👑 SIÊU RƯƠNG HOÀNG KIM!", "#ffe66d");
@@ -5189,20 +5213,24 @@
           break;
         case "glitchCube": {
           bonusValueMultTimer = 120;
-          const upcoming = coins.filter(c => !c.collected && !c.isExtra && c.x > bird.x + 20).slice(0, 14);
+          const upcoming = coins
+            .filter(c => !c.collected && !c.isExtra && c.x > bird.x + 20)
+            .sort((a, b) => a.x - b.x)
+            .slice(0, 14);
           const band = getBonusPlayBand();
           for (const c of upcoming) {
             const offsetY = c.y + 38 <= band.botY ? 38 : -38;
+            const cTier = bonusUpgradeTimer > 0 ? Math.min(3, (c.coinTier || 1) + 1) : (c.coinTier || 1);
             coins.push({
               x: c.x + 18,
               y: Math.max(band.topY, Math.min(band.botY, c.y + offsetY)),
-              radius: c.radius || 13,
+              radius: cTier === 3 ? 15 : (c.radius || 13),
               phase: (c.phase || 0) + 0.6,
               isBonus: true,
               isExtra: true,
               isJackpot: c.isJackpot,
               isFire: c.isFire,
-              coinTier: c.coinTier || 1,
+              coinTier: cTier,
               spawnProgress: 0.4
             });
           }
@@ -15451,7 +15479,7 @@
       if (hyperTimer > 0) hyperTimer -= dt;
       if (shrinkTimer > 0) shrinkTimer -= dt;
       if (slowMoTimer > 0) slowMoTimer -= dt;
-      updateStreetLight(dt);
+      if (bonusPhase === "none") updateStreetLight(dt);
 
       const speed = currentPipeSpeed();
       const physics = currentPhysics();
@@ -26380,11 +26408,11 @@
         (coin.isJackpot ? "#fde047" : coin.isFire ? "#fb923c" : "#facc15");
       drawGlowSprite(glowColor, 0, 0, r * (tier === 3 ? 2.2 : 1.9), (coin.isJackpot || tier === 3) ? 0.46 : 0.30);
 
-      if (tier === 3 && !coin.isJackpot) {
+      if (tier === 3) {
         // Kim Cương ✦ 4 cánh / cắt giác xanh băng
         const dGrad = ctx.createLinearGradient(-r, -r, r, r);
         dGrad.addColorStop(0, "#ffffff");
-        dGrad.addColorStop(0.42, coin.isFire ? "#fde047" : "#7dd3fc");
+        dGrad.addColorStop(0.42, coin.isJackpot ? "#fef08a" : (coin.isFire ? "#fde047" : "#7dd3fc"));
         dGrad.addColorStop(1, coin.isFire ? "#ea580c" : "#0284c7");
         ctx.fillStyle = dGrad;
         ctx.beginPath();
@@ -26394,8 +26422,8 @@
         ctx.lineTo(-r * 0.92, 0);
         ctx.closePath();
         ctx.fill();
-        ctx.strokeStyle = "#e0f2fe";
-        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = coin.isJackpot ? "#fde047" : "#e0f2fe";
+        ctx.lineWidth = coin.isJackpot ? 2.2 : 1.6;
         ctx.stroke();
 
         ctx.fillStyle = "rgba(255,255,255,0.75)";
@@ -26412,7 +26440,7 @@
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText("✦", 0, 1);
-      } else if (tier === 2 && !coin.isJackpot) {
+      } else if (tier === 2) {
         // Ngọc Ruby ♦ lục giác cắt cạnh
         const rGrad = ctx.createLinearGradient(-r, -r, r, r);
         rGrad.addColorStop(0, "#fff1f2");
@@ -26429,8 +26457,8 @@
         }
         ctx.closePath();
         ctx.fill();
-        ctx.strokeStyle = coin.isFire ? "#fde68a" : "#fecdd3";
-        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = coin.isJackpot ? "#fde047" : (coin.isFire ? "#fde68a" : "#fecdd3");
+        ctx.lineWidth = coin.isJackpot ? 2.2 : 1.6;
         ctx.stroke();
 
         ctx.fillStyle = "#ffffff";
@@ -28771,25 +28799,26 @@
         );
 
         const mapMech = window.RogueCore.isMapMechanicActive(selectedMode);
-        if (mapMech && selectedMap === "spaceStation" && hyperTimer > 0) {
+        const bonusOverlayActive = bonusPhase === "active" || Boolean(bonusSummaryBanner);
+        if (!bonusOverlayActive && mapMech && selectedMap === "spaceStation" && hyperTimer > 0) {
           ctx.textAlign = "center";
           ctx.fillStyle = "#22d3ee";
           ctx.font = "bold 13px Arial";
           ctx.fillText("⚡ LƯỚT LƯỢNG TỬ (+2 ĐIỂM)", W / 2, 134);
         }
-        if (mapMech && selectedMap === "mysticForest" && shrinkTimer > 0) {
+        if (!bonusOverlayActive && mapMech && selectedMap === "mysticForest" && shrinkTimer > 0) {
           ctx.textAlign = "center";
           ctx.fillStyle = "#10b981";
           ctx.font = "bold 13px Arial";
           ctx.fillText("🍄 THU NHỎ", W / 2, 134);
         }
-        if (mapMech && selectedMap === "clockworkRealm" && slowMoTimer > 0) {
+        if (!bonusOverlayActive && mapMech && selectedMap === "clockworkRealm" && slowMoTimer > 0) {
           ctx.textAlign = "center";
           ctx.fillStyle = "#38bdf8";
           ctx.font = "bold 13px Arial";
           ctx.fillText("⏳ SLOW-MO", W / 2, 134);
         }
-        if ((mapMech || selectedMode === "tapGlide") && selectedMap === "metroStreet") {
+        if (!bonusOverlayActive && (mapMech || selectedMode === "tapGlide") && selectedMap === "metroStreet") {
           drawStreetLightWidget();
         }
 
@@ -29330,7 +29359,7 @@
       }
 
       const halfW = isJackpotPortal ? 56 : 48;
-      const cardW = Math.min(132, Math.max(92, Math.round(W * 0.22)));
+      const cardW = Math.min(148, Math.max(118, Math.round(W * 0.28)));
 
       if (isJackpotPortal) {
         const grad = ctx.createLinearGradient(portalX - halfW, 0, portalX + halfW, 0);
@@ -29342,7 +29371,7 @@
         ctx.fillStyle = grad;
         ctx.fillRect(portalX - halfW, 0, halfW * 2, groundY);
 
-        const jpW = Math.max(132, cardW + 20);
+        const jpW = Math.max(142, cardW + 18);
         ctx.fillStyle = "rgba(30, 18, 0, 0.88)";
         roundedRect(portalX - jpW / 2, groundY / 2 - 42, jpW, 84, 14);
         ctx.fill();
@@ -29354,13 +29383,13 @@
         ctx.textBaseline = "middle";
         ctx.fillStyle = "#ffe66d";
         ctx.font = "bold 14px Arial";
-        ctx.fillText("★ MỐC " + jackpotMilestone + " ★", portalX, groundY / 2 - 18);
+        ctx.fillText("★ MỐC " + jackpotMilestone + " ★", portalX, groundY / 2 - 18, jpW - 12);
         ctx.fillStyle = "#ffffff";
         ctx.font = "bold 12px Arial";
-        ctx.fillText("JACKPOT x3", portalX, groundY / 2 + 2);
+        ctx.fillText("JACKPOT x3", portalX, groundY / 2 + 2, jpW - 12);
         ctx.fillStyle = theme.accent;
         ctx.font = "10.5px Arial";
-        ctx.fillText(theme.realmName, portalX, groundY / 2 + 22);
+        ctx.fillText(theme.realmName, portalX, groundY / 2 + 22, jpW - 12);
       } else {
         const tierH = groundY / 3;
         const hoveredTier = Math.max(0, Math.min(2, Math.floor(bird.y / tierH)));
@@ -29408,16 +29437,16 @@
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
           ctx.fillStyle = info.color;
-          ctx.font = `bold ${cardW >= 112 ? 12 : 10.5}px Arial`;
-          ctx.fillText(info.label, portalX, ty + tierH / 2 - 11);
+          ctx.font = `bold ${cardW >= 126 ? 12 : 10.5}px Arial`;
+          ctx.fillText(info.label, portalX, ty + tierH / 2 - 11, cardW - 12);
 
           ctx.fillStyle = "#ffffff";
           ctx.font = "10px Arial";
-          ctx.fillText(info.sub, portalX, ty + tierH / 2 + 4);
+          ctx.fillText(info.sub, portalX, ty + tierH / 2 + 4, cardW - 12);
 
           ctx.fillStyle = theme.accent;
           ctx.font = "9.5px Arial";
-          ctx.fillText(theme.realmName, portalX, ty + tierH / 2 + 18);
+          ctx.fillText(theme.realmName, portalX, ty + tierH / 2 + 18, cardW - 12);
         }
       }
 
@@ -29511,7 +29540,7 @@
 
       const info = portalTierInfo[activeBonusType];
       const theme = getBonusMapTheme(selectedMap);
-      const pillW = Math.min(296, W - 32);
+      const pillW = Math.min(316, W - 24);
       const pillH = 58;
       const pillX = Math.round(W / 2 - pillW / 2);
       const pillY = 122;
@@ -29532,40 +29561,40 @@
       ctx.textBaseline = "middle";
       ctx.textAlign = "left";
       ctx.fillStyle = info.color;
-      ctx.font = pillW < 270 ? "bold 11px Arial" : "bold 12px Arial";
-      ctx.fillText(info.title, pillX + 10, pillY + 15);
+      ctx.font = pillW < 290 ? "bold 11px Arial" : "bold 12px Arial";
+      ctx.fillText(info.title, pillX + 10, pillY + 15, pillW - 148);
 
       const seconds = Math.ceil(Math.max(0, bonusTimer) / 60);
       ctx.textAlign = "center";
       ctx.fillStyle = bonusFreezeTimer > 0 ? "#7dd3fc" : "#ffffff";
-      ctx.font = "bold 13px Arial";
-      ctx.fillText((bonusFreezeTimer > 0 ? "❄ " : "") + seconds + "s", pillX + pillW - 68, pillY + 15);
+      ctx.font = "bold 12.5px Arial";
+      ctx.fillText((bonusFreezeTimer > 0 ? "❄ " : "") + seconds + "s", pillX + pillW - 96, pillY + 15, 58);
 
       ctx.textAlign = "right";
       ctx.fillStyle = "#fde047";
-      ctx.font = "bold 12.5px Arial";
-      ctx.fillText("+" + bonusCoinsEarned + "★", pillX + pillW - 10, pillY + 15);
+      ctx.font = "bold 12px Arial";
+      ctx.fillText("+" + bonusCoinsEarned + "★", pillX + pillW - 10, pillY + 15, 62);
 
       // Row 2: Realm subtitle | Live Combo | S-Rank clear %
       const clearRate = Math.min(1, (bonusCoinsCollected / Math.max(1, bonusCoinsSpawned)) + (bonusRankProgressBoost || 0));
       const clearPct = Math.round(clearRate * 100);
       ctx.textAlign = "left";
       ctx.fillStyle = theme.accent;
-      ctx.font = "10.5px Arial";
-      ctx.fillText(theme.realmName, pillX + 10, pillY + 32);
+      ctx.font = "10px Arial";
+      ctx.fillText(theme.realmName, pillX + 10, pillY + 32, pillW - 170);
 
       const comboMult = getBonusComboMultiplier(bonusCombo);
       if (bonusCombo >= 10) {
         ctx.textAlign = "center";
         ctx.fillStyle = comboMult >= 2.0 ? "#f43f5e" : (comboMult >= 1.5 ? "#fde047" : "#38bdf8");
-        ctx.font = "bold 10.5px Arial";
-        ctx.fillText("COMBO x" + comboMult, pillX + pillW - 76, pillY + 32);
+        ctx.font = "bold 10px Arial";
+        ctx.fillText("COMBO x" + comboMult, pillX + pillW - 108, pillY + 32, 86);
       }
 
       ctx.textAlign = "right";
       ctx.fillStyle = clearPct >= 85 ? "#fde047" : "#cbd5e1";
-      ctx.font = "bold 10.5px Arial";
-      ctx.fillText((clearPct >= 85 ? "S " : "") + clearPct + "%", pillX + pillW - 10, pillY + 32);
+      ctx.font = "bold 10px Arial";
+      ctx.fillText((clearPct >= 85 ? "S " : "") + clearPct + "%", pillX + pillW - 10, pillY + 32, 48);
 
       // Dual bottom bars: time bar + thin S-Rank progress bar with 85% tick
       const barW = pillW - 20;
@@ -31275,7 +31304,7 @@
         }
         if (bonusPhase === "active") {
           drawBonusUI();
-        } else if (bonusSummaryBanner) {
+        } else if (state === "playing" && bonusSummaryBanner) {
           drawBonusSummaryBanner();
         }
       } else if (state === "over") {

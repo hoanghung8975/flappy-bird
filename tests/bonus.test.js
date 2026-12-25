@@ -210,6 +210,9 @@ window.__bonusTest = {
     if (cfg.bonusShield !== undefined && typeof bonusShield !== "undefined") bonusShield = cfg.bonusShield;
     if (cfg.heavenShield !== undefined) heavenShield = cfg.heavenShield;
     if (cfg.shieldInvuln !== undefined) shieldInvuln = cfg.shieldInvuln;
+    if (cfg.cyberWarpPipesLeft !== undefined) cyberWarpPipesLeft = cfg.cyberWarpPipesLeft;
+    if (cfg.hyperTimer !== undefined) hyperTimer = cfg.hyperTimer;
+    if (cfg.streetLightPhase !== undefined) streetLightPhase = cfg.streetLightPhase;
     if (cfg.bonusSummaryBanner !== undefined && typeof bonusSummaryBanner !== "undefined") bonusSummaryBanner = cfg.bonusSummaryBanner;
     if (cfg.coins !== undefined) coins = cfg.coins;
     if (cfg.pipes !== undefined) pipes = cfg.pipes;
@@ -242,7 +245,7 @@ window.__bonusTest = {
     W, H, groundY, state, selectedMode, selectedMap, selectedLevel,
     bird, coins, pipes, particles, floatingTexts,
     wallet, score, nextBonusScore,
-    shieldInvuln, heavenShield,
+    shieldInvuln, heavenShield, cyberWarpPipesLeft, hyperTimer, streetLightPhase,
     bonusPhase, activeBonusType, bonusTimer, bonusMaxDuration,
     bonusCoinsEarned, portalTimer, isJackpotPortal, portalPassed,
     portalStartX: typeof portalStartX !== "undefined" ? portalStartX : undefined,
@@ -773,6 +776,132 @@ test("test_bonus_all_9_maps_x_4_tiers_e2e_safe", () => {
     }
   }
 });
+
+test("test_bonus_review_fixes_regressions", () => {
+  // #1: Map speed modifiers cleared & suppressed during Bonus Stage
+  {
+    const api = createBonusSandbox({ map: "cyberCity", level: "normal" });
+    const baseSpd = api.currentPipeSpeed();
+    api.setConfig({ state: "playing", pipes: [], cyberWarpPipesLeft: 3, hyperTimer: 120 });
+    assert.ok(api.currentPipeSpeed() > baseSpd * 3, "Precondition: cyberWarp 3.4x active before portal");
+    api.startPortal();
+    assert.equal(api.getState().cyberWarpPipesLeft, 0, "startPortal must clear cyberWarpPipesLeft");
+    assert.equal(api.getState().hyperTimer, 0, "startPortal must clear hyperTimer");
+    assert.ok(api.currentPipeSpeed() < baseSpd * 1.1, "Bonus speed must not apply cyberWarp 3.4x");
+
+    const api2 = createBonusSandbox({ map: "metroStreet", level: "hard" });
+    api2.setConfig({ bonusPhase: "active", activeBonusType: "standard", bonusTimer: 200, bonusMaxDuration: 330, streetLightPhase: "green" });
+    const spdGreen = api2.currentPipeSpeed();
+    api2.setConfig({ streetLightPhase: "red" });
+    const spdRed = api2.currentPipeSpeed();
+    assert.equal(spdGreen, spdRed, "metroStreet traffic light must not fluctuate bonus speed");
+  }
+
+  // #2: Jackpot coins keep tier value & Hell Jackpot pays >= Default Jackpot; no tier-1 Jackpot pays 1
+  {
+    const apiDef = createBonusSandbox({ map: "default", level: "normal" });
+    assert.equal(apiDef.computeBonusCoinValue({ isJackpot: true, coinTier: 1 }), 3, "Tier-1 Jackpot must pay >= 3 (matches x3 face)");
+    assert.equal(apiDef.computeBonusCoinValue({ isJackpot: true, coinTier: 2 }), 3);
+    assert.equal(apiDef.computeBonusCoinValue({ isJackpot: true, coinTier: 3 }), 5);
+    const apiHell = createBonusSandbox({ map: "hell", level: "normal" });
+    assert.equal(apiHell.computeBonusCoinValue({ isJackpot: true, coinTier: 1 }), 4, "Hell Jackpot must keep Hell +1 bonus");
+    assert.equal(apiHell.computeBonusCoinValue({ isJackpot: true, coinTier: 2 }), 4);
+    assert.equal(apiHell.computeBonusCoinValue({ isJackpot: true, coinTier: 3 }), 6);
+    apiDef.spy.reset();
+    apiDef.drawCoin({ x: 100, y: 200, radius: 14, phase: 0, isJackpot: true, coinTier: 3 });
+    assert.ok(apiDef.spy.textDraws.some(t => t.txt === "✦"), "Tier-3 Jackpot coin must draw Diamond glyph ✦");
+    apiDef.spy.reset();
+    apiDef.drawCoin({ x: 100, y: 200, radius: 14, phase: 0, isJackpot: true, coinTier: 2 });
+    assert.ok(apiDef.spy.textDraws.some(t => t.txt === "♦"), "Tier-2 Jackpot coin must draw Ruby glyph ♦");
+  }
+
+  // #3: High-speed Jackpot leaves >= 40 frames margin past lastEndX & superChest positioned <= 0.91
+  {
+    const api = createBonusSandbox({ vw: 1360, vh: 720, map: "default", level: "hard" });
+    api.setConfig({ bonusPhase: "active", activeBonusType: "jackpot", bonusProps: [], coins: [] });
+    const spd = api.currentPipeSpeed();
+    const eff = spd * 1.25;
+    const res = api.buildBonusFormation(spd, "jackpot");
+    const st = api.getState();
+    const arrivalFrames = (st.W + 40 - st.bird.x + res.totalTravelSpan) / eff;
+    assert.ok(st.bonusMaxDuration - arrivalFrames >= 40, `Insufficient trailing margin: ${(st.bonusMaxDuration - arrivalFrames).toFixed(1)}f`);
+  }
+
+  // #4: resizeCanvas() recomputes portalStartX during portal & clamps bonusProps during active
+  {
+    const api = createBonusSandbox({ vw: 1360, vh: 720, map: "default" });
+    api.startPortal();
+    api.setViewport(390, 844);
+    assert.equal(api.getState().portalStartX, api.getPortalStartX(), "resizeCanvas must refresh portalStartX during portal");
+    api.setConfig({
+      bonusPhase: "active",
+      bonusProps: [{ id: "woodenChest", primitive: "burst", x: 300, y: 999, radius: 24, used: false }]
+    });
+    api.setViewport(390, 700);
+    const band = api.getBonusPlayBand();
+    assert.ok(api.getState().bonusProps[0].y <= band.botY, "resizeCanvas must clamp bonusProps inside safe vertical band");
+  }
+
+  // #5 & #6: bonusUpgradeTimer upgrades newly spawned burst/clone coins & glitchCube picks closest 14 sorted by x
+  {
+    const api = createBonusSandbox({ map: "cyberCity" });
+    const b = api.getState().bird;
+    const unsorted = [
+      ...Array.from({ length: 10 }, (_, i) => ({ x: b.x + 500 + i * 20, y: b.y, radius: 13, phase: 0, isBonus: true, coinTier: 1, isExtra: false })),
+      ...Array.from({ length: 6 }, (_, i) => ({ x: b.x + 60 + i * 15, y: b.y, radius: 13, phase: 0, isBonus: true, coinTier: 1, isExtra: false }))
+    ];
+    api.setConfig({ bonusPhase: "active", bonusUpgradeTimer: 120, coins: unsorted });
+    api.triggerBonusProp({ id: "glitchCube", primitive: "modifier", x: b.x, y: b.y, radius: 22, used: false });
+    const clones = api.getState().coins.filter(c => c.isExtra);
+    assert.equal(clones.length, 14);
+    assert.ok(clones.some(c => c.x < b.x + 120), "glitchCube must clone closest upcoming coins first");
+    assert.ok(clones.every(c => c.coinTier >= 2), "bonusUpgradeTimer must upgrade cloned coins +1 tier");
+  }
+
+  // #7: drawBonusUI Row 2 separates COMBO x1.25 from S 100% cleanly on Mobile & PC
+  for (const vp of [{ vw: 390, vh: 844 }, { vw: 1360, vh: 720 }]) {
+    const api = createBonusSandbox({ vw: vp.vw, vh: vp.vh, map: "metroStreet" });
+    api.setConfig({
+      bonusPhase: "active", activeBonusType: "magnet", bonusMaxDuration: 300, bonusTimer: 200,
+      bonusCoinsEarned: 1234, bonusCoinsCollected: 40, bonusCoinsSpawned: 40,
+      bonusCombo: 12, bonusFreezeTimer: 60
+    });
+    api.spy.reset();
+    api.drawBonusUI();
+    const comboDraw = api.spy.textDraws.find(t => t.txt.includes("COMBO"));
+    const rankDraw = api.spy.textDraws.find(t => t.txt.includes("100%"));
+    assert.ok(comboDraw && rankDraw);
+    const comboRight = comboDraw.x + (comboDraw.txt.length * 6.5) / 2;
+    const rankLeft = rankDraw.x - rankDraw.txt.length * 6.5;
+    assert.ok(comboRight <= rankLeft + 4, `${vp.vw}: COMBO overlaps S 100% (${comboRight} vs ${rankLeft})`);
+  }
+
+  // #8 & #9: Mobile portal cards wide enough for realmName & summary banner hidden during dying
+  {
+    const api = createBonusSandbox({ vw: 390, vh: 844, map: "abyssalSea" });
+    api.setConfig({ bonusPhase: "portal", isJackpotPortal: false, portalTimer: 40 });
+    api.spy.reset();
+    api.drawPortalWall();
+    assert.ok(api.spy.textDraws.some(t => t.txt.includes("Rặng Ngọc Trai")), "Portal card must show realmName");
+    assert.equal(api.spy.saveDepth, 0);
+
+    // #9: metroStreet traffic light widget hidden while bonus UI is active
+    const apiMetro = createBonusSandbox({ vw: 390, vh: 844, map: "metroStreet" });
+    apiMetro.setConfig({ bonusPhase: "active", activeBonusType: "standard", bonusTimer: 200, bonusMaxDuration: 330 });
+    apiMetro.spy.reset();
+    apiMetro.draw();
+    assert.ok(!apiMetro.spy.textDraws.some(t => t.txt === "ĐỔI ĐÈN" || t.txt === "+2 ĐIỂM" || t.txt === "CHẬM NHỊP"), "Traffic light widget must hide during bonus HUD");
+
+    api.setConfig({
+      state: "dying", bonusPhase: "none",
+      bonusSummaryBanner: { rank: "S", totalCoins: 200, maxCombo: 20, clearPct: 90, grantedShield: true, mapName: "Test", timer: 100, maxTimer: 160 }
+    });
+    api.spy.reset();
+    api.draw();
+    assert.ok(!api.spy.textDraws.some(t => t.txt.includes("BONUS +200 XU")), "Summary banner must not render during dying state");
+  }
+});
+
 
 
 

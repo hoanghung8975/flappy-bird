@@ -409,3 +409,30 @@ test("test_applySurfaceGrain_never_overwrites_active_stroke_path", () => {
   }
   assert.deepEqual(badStrokes, [], `stroke() must never draw an accidental rect() bounding box from applySurfaceGrain: ${badStrokes.join(", ")}`);
 });
+
+test("transformFlash stays normalized [0, 1] across warp/boss events so bird never inflates or distorts", () => {
+  const src = fs.readFileSync(path.join(__dirname, "..", "game.js"), "utf8");
+  const badAssigns = [];
+  for (const m of src.matchAll(/\btransformFlash\s*=\s*([0-9]+(?:\.[0-9]+)?)/g)) {
+    const val = Number(m[1]);
+    if (!Number.isFinite(val) || val < 0 || val > 1) {
+      badAssigns.push(m[0]);
+    }
+  }
+  assert.deepEqual(
+    badAssigns,
+    [],
+    `transformFlash must be normalized in [0, 1] (decays at 1/15 per frame), found: ${badAssigns.join(", ")}`
+  );
+  assert.match(
+    src,
+    /const tFlash = Math\.max\(0,\s*Math\.min\(1,/,
+    "computeBirdRigPose must clamp tFlash to [0, 1] to prevent squash/beak distortion"
+  );
+  assert.match(
+    src,
+    /const strength = Math\.max\(0,\s*Math\.min\(1,\s*Math\.max\(postFxPulse,\s*transformFlash\)\)\);/,
+    "drawPostFxPulse must clamp strength to [0, 1]"
+  );
+});
+

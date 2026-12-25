@@ -1693,7 +1693,7 @@
     }
 
     function drawPostFxPulse() {
-      const strength = Math.max(postFxPulse, transformFlash);
+      const strength = Math.max(0, Math.min(1, Math.max(postFxPulse, transformFlash)));
       if (strength <= 0.01) return;
       const col = postFxPulse >= transformFlash ? postFxColor : transformFlashColor;
 
@@ -6853,7 +6853,7 @@
           }
           if (boss.supernovaTimer <= 0) {
             transformFlashColor = "#f59e0b";
-            transformFlash = 12;
+            transformFlash = 1.0;
             screenShake = 12;
             for (let i = 0; i < 8; i++) {
               const spiralAng = (i * Math.PI * 2) / 8 + worldTime * 0.1;
@@ -15747,7 +15747,7 @@
               shieldInvuln = 30; // bất tử đệm sau khi hết lướt
               screenShake = 8;
               transformFlashColor = "#06b6d4";
-              transformFlash = 15;
+              transformFlash = 1.0;
               makeParticles(gate.x, gate.y, "#06b6d4", "pixel", 14);
               makeParticles(gate.x, gate.y, "#ec4899", "pixel", 8);
               floatingTexts.push({
@@ -23130,7 +23130,7 @@
       const vel = Number.isFinite(opts.velocity) ? opts.velocity : (bird.velocity || 0);
       const st = opts.state !== undefined ? opts.state : state;
       const sc = opts.scale !== undefined ? opts.scale : 1;
-      const tFlash = Math.max(0, opts.transformFlash !== undefined ? opts.transformFlash : transformFlash);
+      const tFlash = Math.max(0, Math.min(1, opts.transformFlash !== undefined ? opts.transformFlash : transformFlash));
       const seed = opts.seed || 0;
       const mapId = opts.mapId !== undefined ? opts.mapId : selectedMap;
 

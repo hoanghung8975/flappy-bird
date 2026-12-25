@@ -15,12 +15,16 @@
 
     // ---- Cấu hình màn thưởng & Siêu Cổng 100 ----
     const BONUS_TRIGGER_SCORE = 20;
-    const BONUS_DURATION = 300;       // 5.0 giây (Chuẩn)
-    const MAGNET_DURATION = 270;      // 4.5 giây (Nam châm)
-    const TURBO_DURATION = 270;       // 4.5 giây (Siêu tốc)
-    const JACKPOT_DURATION = 480;     // 8.0 giây (Siêu Cổng mốc 100, 200...)
-    const PORTAL_DURATION = 72;       // 1.2 giây (0.4s Khe nứt hút ống + 0.8s Cổng quét qua)
-    const RIFT_SUCTION_TIME = 24;
+    const BONUS_DURATION = 330;       // 5.5 giây (Kho Báu)
+    const MAGNET_DURATION = 300;      // 5.0 giây (Nam Châm)
+    const TURBO_DURATION = 300;       // 5.0 giây (Siêu Tốc)
+    const JACKPOT_DURATION = 510;     // 8.5 giây (Siêu Cổng mốc 100, 200...)
+    const PORTAL_SUCTION_FRAMES = 24; // 0.4s Khe nứt hút ống
+    const PORTAL_SWEEP_FRAMES = 80;   // ~1.33s Cổng quét chuẩn tới chim trên mọi màn hình
+    const PORTAL_DURATION = PORTAL_SUCTION_FRAMES + PORTAL_SWEEP_FRAMES; // 104 frames
+    const RIFT_SUCTION_TIME = PORTAL_SUCTION_FRAMES;
+    const BONUS_TIMER_HARD_CAP = 720; // Trần an toàn 12s khi cộng giờ / đóng băng
+    const BONUS_DIFFICULTY_MULT = { easy: 1.0, normal: 1.25, hard: 1.5 };
 
     const levels = {
       easy: {
@@ -114,15 +118,15 @@
     const portalTierInfo = {
       standard: {
         label: "KHO BÁU",
-        sub: "5s Chuẩn",
-        title: "KHO BÁU CHUẨN",
+        sub: "5.5s Rương+",
+        title: "KHO BÁU ĐẶC SẢN",
         color: "#ffd43b",
         glow: "rgba(255, 212, 59, 0.72)",
         tint: "rgba(255, 210, 60, "
       },
       magnet: {
         label: "NAM CHÂM",
-        sub: "4.5s Hút xu",
+        sub: "5.0s Hút rộng",
         title: "TỪ TRƯỜNG NAM CHÂM",
         color: "#38bdf8",
         glow: "rgba(56, 189, 248, 0.72)",
@@ -130,7 +134,7 @@
       },
       turbo: {
         label: "SIÊU TỐC",
-        sub: "4.5s +25% xu",
+        sub: "5.0s 2 Đợt+",
         title: "CƠN LỐC SIÊU TỐC",
         color: "#f43f5e",
         glow: "rgba(244, 63, 94, 0.75)",
@@ -138,13 +142,137 @@
       },
       jackpot: {
         label: "JACKPOT x3",
-        sub: "8s Toàn năng",
+        sub: "8.5s Toàn năng",
         title: "★ SIÊU THƯỞNG x3 ★",
         color: "#ffe66d",
         glow: "rgba(255, 230, 109, 0.85)",
         tint: "rgba(255, 215, 70, "
       }
     };
+
+    const BONUS_MAP_THEMES = {
+      default: {
+        realmName: "Kho Báu Cầu Vồng",
+        skyTop: "#1d4ed8",
+        skyMid: "#0d9488",
+        skyBot: "#f59e0b",
+        accent: "#fde047",
+        accent2: "#38bdf8",
+        motif: "rainbow",
+        defaultFireCoins: false,
+        gravityMult: 1.0,
+        primaryProp: { id: "woodenChest", primitive: "burst", label: "Rương Cổ Điển", color: "#d97706", color2: "#fde047" },
+        secondaryProp: { id: "rainbowStar", primitive: "modifier", label: "Sao Cầu Vồng", color: "#f472b6", color2: "#38bdf8" }
+      },
+      hell: {
+        realmName: "Lò Luyện Hoàng Kim",
+        skyTop: "#450a0a",
+        skyMid: "#9a3412",
+        skyBot: "#d97706",
+        accent: "#fb923c",
+        accent2: "#fde047",
+        motif: "embers",
+        defaultFireCoins: true,
+        gravityMult: 0.96,
+        primaryProp: { id: "fireCore", primitive: "burst", label: "Lõi Hỏa Diệm", color: "#ef4444", color2: "#fde047" },
+        secondaryProp: { id: "thermalUpdraft", primitive: "field", label: "Cột Khí Nóng", color: "#fb923c", color2: "#fef08a" }
+      },
+      heaven: {
+        realmName: "Vườn Mây Thánh Điện",
+        skyTop: "#1e3a8a",
+        skyMid: "#3b82f6",
+        skyBot: "#fef08a",
+        accent: "#fde68a",
+        accent2: "#ffffff",
+        motif: "godrays",
+        defaultFireCoins: false,
+        gravityMult: 0.90,
+        primaryProp: { id: "angelRing", primitive: "gate", label: "Vòng Gió Thiên Thần", color: "#fef3c7", color2: "#38bdf8" },
+        secondaryProp: { id: "marbleChalice", primitive: "burst", label: "Chén Thánh", color: "#fbbf24", color2: "#fef9c3" }
+      },
+      abyssalSea: {
+        realmName: "Rặng Ngọc Trai Biển Sâu",
+        skyTop: "#083344",
+        skyMid: "#0e7490",
+        skyBot: "#0d9488",
+        accent: "#67e8f9",
+        accent2: "#f9a8d4",
+        motif: "caustics",
+        defaultFireCoins: false,
+        gravityMult: 0.82,
+        primaryProp: { id: "pearlClam", primitive: "burst", label: "Vỏ Sò Ngọc Trai", color: "#f9a8d4", color2: "#e0f2fe" },
+        secondaryProp: null
+      },
+      spaceStation: {
+        realmName: "Vành Đai Thiên Thạch",
+        skyTop: "#0f172a",
+        skyMid: "#1e1b4b",
+        skyBot: "#4c1d95",
+        accent: "#38bdf8",
+        accent2: "#a855f7",
+        motif: "nebula",
+        defaultFireCoins: false,
+        gravityMult: 0.92,
+        primaryProp: { id: "crystalMeteor", primitive: "burst", label: "Thiên Thạch Pha Lê", color: "#38bdf8", color2: "#e879f9" },
+        secondaryProp: { id: "plasmaRing", primitive: "gate", label: "Vòng Plasma", color: "#22d3ee", color2: "#c084fc" }
+      },
+      cyberCity: {
+        realmName: "Kho Dữ Liệu Neon",
+        skyTop: "#0b0724",
+        skyMid: "#2e1065",
+        skyBot: "#6d28d9",
+        accent: "#22d3ee",
+        accent2: "#ec4899",
+        motif: "synthwave",
+        defaultFireCoins: false,
+        gravityMult: 1.0,
+        primaryProp: { id: "glitchCube", primitive: "modifier", label: "Khối Dữ Liệu Glitch", color: "#22d3ee", color2: "#ec4899" },
+        secondaryProp: null
+      },
+      mysticForest: {
+        realmName: "Vườn Nấm Đom Đóm",
+        skyTop: "#064e3b",
+        skyMid: "#115e59",
+        skyBot: "#3b0764",
+        accent: "#5eead4",
+        accent2: "#c084fc",
+        motif: "fireflies",
+        defaultFireCoins: false,
+        gravityMult: 0.95,
+        primaryProp: { id: "magicFruit", primitive: "burst", label: "Trái Phép Nở Rộ", color: "#34d399", color2: "#fde047" },
+        secondaryProp: null
+      },
+      clockworkRealm: {
+        realmName: "Xưởng Bánh Răng",
+        skyTop: "#291506",
+        skyMid: "#78350f",
+        skyBot: "#b45309",
+        accent: "#fbbf24",
+        accent2: "#fef08a",
+        motif: "gears",
+        defaultFireCoins: false,
+        gravityMult: 0.95,
+        primaryProp: { id: "chronoHourglass", primitive: "modifier", label: "Đồng Hồ Cát", color: "#38bdf8", color2: "#fbbf24" },
+        secondaryProp: { id: "brassGear", primitive: "burst", label: "Bánh Răng Đồng", color: "#f59e0b", color2: "#fef08a" }
+      },
+      metroStreet: {
+        realmName: "Lễ Hội Lá Đỏ",
+        skyTop: "#7c2d12",
+        skyMid: "#c2410c",
+        skyBot: "#f59e0b",
+        accent: "#4ade80",
+        accent2: "#ef4444",
+        motif: "maple",
+        defaultFireCoins: false,
+        gravityMult: 0.98,
+        primaryProp: { id: "greenLightGate", primitive: "gate", label: "Cổng Đèn Xanh", color: "#22c55e", color2: "#fde047" },
+        secondaryProp: null
+      }
+    };
+
+    function getBonusMapTheme(mapId = selectedMap) {
+      return BONUS_MAP_THEMES[mapId] || BONUS_MAP_THEMES.default;
+    }
 
     const skins = {
       classic: {
@@ -1667,6 +1795,7 @@
         ? window.RogueCore.isMapMechanicActive(selectedMode)
         : false;
       return Boolean(
+        (mapMech && bonusShield) ||
         (mapMech && heavenShield) ||
         (selectedMode === "tapGlide" && tunnelShield) ||
         bossShield ||
@@ -1792,6 +1921,23 @@
     let activeBonusType = "standard";
     let portalPassed = false;
     let fireworkTimer = 0;
+    let portalStartX = W - 55;
+    let bonusRoundCount = 0;
+    let bonusCombo = 0;
+    let bonusMaxCombo = 0;
+    let bonusComboTimer = 0;
+    let bonusCoinsSpawned = 0;
+    let bonusCoinsCollected = 0;
+    let bonusRankProgressBoost = 0;
+    let bonusProps = [];
+    let bonusFreezeTimer = 0;
+    let bonusValueMultTimer = 0;
+    let bonusUpgradeTimer = 0;
+    let bonusPullBoostTimer = 0;
+    let bonusGravityBoostTimer = 0;
+    let bonusFunnelTimer = 0;
+    let bonusShield = false;
+    let bonusSummaryBanner = null;
 
     // ---- Theo dõi đa chạm cho chuyển dạng 2 ngón ----
     const activePointers = new Set();
@@ -2813,6 +2959,23 @@
       birdBuffAuraAlpha = 0;
       postFxPulse = 0;
       fireworkTimer = 0;
+      portalStartX = W - 55;
+      bonusRoundCount = 0;
+      bonusCombo = 0;
+      bonusMaxCombo = 0;
+      bonusComboTimer = 0;
+      bonusCoinsSpawned = 0;
+      bonusCoinsCollected = 0;
+      bonusRankProgressBoost = 0;
+      bonusProps = [];
+      bonusFreezeTimer = 0;
+      bonusValueMultTimer = 0;
+      bonusUpgradeTimer = 0;
+      bonusPullBoostTimer = 0;
+      bonusGravityBoostTimer = 0;
+      bonusFunnelTimer = 0;
+      bonusShield = false;
+      bonusSummaryBanner = null;
     }
 
     function startGame(skipBriefing = false) {

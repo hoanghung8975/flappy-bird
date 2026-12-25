@@ -1,0 +1,323 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+const ROOT_DIR = path.join(__dirname, "..");
+
+const ALL_MAPS = [
+  "default", "hell", "heaven", "abyssalSea", "spaceStation",
+  "cyberCity", "mysticForest", "clockworkRealm", "metroStreet"
+];
+const ALL_TIERS = ["standard", "magnet", "turbo", "jackpot"];
+const FORBIDDEN_PARTICLES = new Set(["shockwave", "timeRing", "implosion", "pixelShockwave"]);
+
+function createBonusSandbox({ vw = 390, vh = 844, map = "default", level = "normal" } = {}) {
+  const noop = () => {};
+  const spy = {
+    saveDepth: 0,
+    maxSaveDepth: 0,
+    saveCalls: 0,
+    restoreCalls: 0,
+    maxShadowBlur: 0,
+    textDraws: [],
+    roundedRectCalls: [],
+    fillRectCalls: [],
+    reset() {
+      this.saveDepth = 0;
+      this.maxSaveDepth = 0;
+      this.saveCalls = 0;
+      this.restoreCalls = 0;
+      this.maxShadowBlur = 0;
+      this.textDraws = [];
+      this.roundedRectCalls = [];
+      this.fillRectCalls = [];
+    }
+  };
+
+  let curTransform = [1, 0, 0, 1, 0, 0];
+  const ctxState = { shadowBlur: 0, globalAlpha: 1, font: "12px Arial", textAlign: "left", textBaseline: "alphabetic", fillStyle: "#000", strokeStyle: "#000", lineWidth: 1 };
+  const ctxProxy = new Proxy(ctxState, {
+    get(target, prop) {
+      if (prop === "save") {
+        return () => {
+          spy.saveCalls++;
+          spy.saveDepth++;
+          if (spy.saveDepth > spy.maxSaveDepth) spy.maxSaveDepth = spy.saveDepth;
+        };
+      }
+      if (prop === "restore") {
+        return () => {
+          spy.restoreCalls++;
+          spy.saveDepth--;
+        };
+      }
+      if (prop === "measureText") return (s) => ({ width: String(s || "").length * 6.5 });
+      if (prop === "createLinearGradient" || prop === "createRadialGradient") {
+        return () => ({ addColorStop: noop });
+      }
+      if (prop === "fillText" || prop === "strokeText") {
+        return (txt, x, y) => {
+          spy.textDraws.push({ txt: String(txt), x, y, align: target.textAlign, font: target.font });
+        };
+      }
+      if (prop === "fillRect" || prop === "strokeRect") {
+        return (x, y, w, h) => {
+          spy.fillRectCalls.push({ op: prop, x, y, w, h });
+        };
+      }
+      if (prop === "getTransform") return () => ({ a: curTransform[0], b: curTransform[1], c: curTransform[2], d: curTransform[3], e: curTransform[4], f: curTransform[5] });
+      if (prop === "canvas") return canvas;
+      if (prop in target) return target[prop];
+      return noop;
+    },
+    set(target, prop, value) {
+      if (prop === "shadowBlur" && typeof value === "number" && value > spy.maxShadowBlur) {
+        spy.maxShadowBlur = value;
+      }
+      target[prop] = value;
+      return true;
+    }
+  });
+
+  const canvas = {
+    width: 420,
+    height: 844,
+    style: {},
+    getContext: () => ctxProxy,
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: sandbox.innerWidth, height: sandbox.innerHeight }),
+    addEventListener: noop
+  };
+
+  const sandbox = {
+    console, Math, Date, JSON, Number, String, Boolean, Array, Object, Set, Map, RegExp, Error, TypeError, ReferenceError, parseInt, parseFloat, isNaN, isFinite,
+    setTimeout: () => 0, clearTimeout: noop, setInterval: () => 0, clearInterval: noop,
+    requestAnimationFrame: () => 0, cancelAnimationFrame: noop,
+    performance: { now: () => 1000 },
+    localStorage: { getItem: () => null, setItem: noop, removeItem: noop },
+    innerWidth: vw, innerHeight: vh, devicePixelRatio: 2,
+    navigator: { userAgent: "Mozilla/5.0", maxTouchPoints: 0 },
+    location: { protocol: "https:", hostname: "localhost" },
+    addEventListener: noop,
+    document: {
+      getElementById: () => canvas,
+      querySelector: () => null,
+      createElement: () => canvas,
+      addEventListener: noop,
+      hidden: false,
+      body: { style: {}, appendChild: noop },
+      documentElement: { style: {} }
+    },
+    AudioContext: function() {
+      return {
+        state: "suspended",
+        resume: () => Promise.resolve(),
+        createOscillator: () => ({ connect: noop, start: noop, stop: noop, frequency: { setValueAtTime: noop, exponentialRampToValueAtTime: noop } }),
+        createGain: () => ({ connect: noop, gain: { setValueAtTime: noop, exponentialRampToValueAtTime: noop } }),
+        destination: {}
+      };
+    }
+  };
+  sandbox.window = sandbox;
+  sandbox.self = sandbox;
+  vm.createContext(sandbox);
+
+  const coreCode = fs.readFileSync(path.join(ROOT_DIR, "roguelike-core.js"), "utf8");
+  const gameCode = fs.readFileSync(path.join(ROOT_DIR, "game.js"), "utf8");
+  const exportHook = `
+window.__bonusTest = {
+  spy: null,
+  consts: {
+    BONUS_TRIGGER_SCORE: typeof BONUS_TRIGGER_SCORE !== "undefined" ? BONUS_TRIGGER_SCORE : undefined,
+    BONUS_DURATION: typeof BONUS_DURATION !== "undefined" ? BONUS_DURATION : undefined,
+    MAGNET_DURATION: typeof MAGNET_DURATION !== "undefined" ? MAGNET_DURATION : undefined,
+    TURBO_DURATION: typeof TURBO_DURATION !== "undefined" ? TURBO_DURATION : undefined,
+    JACKPOT_DURATION: typeof JACKPOT_DURATION !== "undefined" ? JACKPOT_DURATION : undefined,
+    PORTAL_SUCTION_FRAMES: typeof PORTAL_SUCTION_FRAMES !== "undefined" ? PORTAL_SUCTION_FRAMES : undefined,
+    PORTAL_SWEEP_FRAMES: typeof PORTAL_SWEEP_FRAMES !== "undefined" ? PORTAL_SWEEP_FRAMES : undefined,
+    PORTAL_DURATION: typeof PORTAL_DURATION !== "undefined" ? PORTAL_DURATION : undefined,
+    RIFT_SUCTION_TIME: typeof RIFT_SUCTION_TIME !== "undefined" ? RIFT_SUCTION_TIME : undefined,
+    BONUS_TIMER_HARD_CAP: typeof BONUS_TIMER_HARD_CAP !== "undefined" ? BONUS_TIMER_HARD_CAP : undefined,
+    BONUS_DIFFICULTY_MULT: typeof BONUS_DIFFICULTY_MULT !== "undefined" ? BONUS_DIFFICULTY_MULT : undefined
+  },
+  getBonusMapTheme: typeof getBonusMapTheme === "function" ? getBonusMapTheme : undefined,
+  getBonusPlayBand: typeof getBonusPlayBand === "function" ? getBonusPlayBand : undefined,
+  getPortalStartX: typeof getPortalStartX === "function" ? getPortalStartX : undefined,
+  getPortalX: typeof getPortalX === "function" ? getPortalX : undefined,
+  computeBonusWaveDuration: typeof computeBonusWaveDuration === "function" ? computeBonusWaveDuration : undefined,
+  pushFormationCoins: typeof pushFormationCoins === "function" ? pushFormationCoins : undefined,
+  buildBonusFormation: typeof buildBonusFormation === "function" ? buildBonusFormation : undefined,
+  spawnBonusPropsForWave: typeof spawnBonusPropsForWave === "function" ? spawnBonusPropsForWave : undefined,
+  triggerBonusProp: typeof triggerBonusProp === "function" ? triggerBonusProp : undefined,
+  updateBonusProps: typeof updateBonusProps === "function" ? updateBonusProps : undefined,
+  getBonusComboMultiplier: typeof getBonusComboMultiplier === "function" ? getBonusComboMultiplier : undefined,
+  computeBonusCoinValue: typeof computeBonusCoinValue === "function" ? computeBonusCoinValue : undefined,
+  evaluateBonusRank: typeof evaluateBonusRank === "function" ? evaluateBonusRank : undefined,
+  drawBonusBackground: typeof drawBonusBackground === "function" ? drawBonusBackground : undefined,
+  drawBonusProps: typeof drawBonusProps === "function" ? drawBonusProps : undefined,
+  drawBonusSummaryBanner: typeof drawBonusSummaryBanner === "function" ? drawBonusSummaryBanner : undefined,
+  drawPortalWall,
+  drawBonusTint,
+  drawBonusUI,
+  drawCoin,
+  drawBird,
+  draw,
+  update,
+  startGame,
+  resetBonusState,
+  startPortal,
+  updatePortalPhase,
+  updateActiveBonus,
+  collectCoin,
+  endBonus,
+  currentPipeSpeed,
+  currentPhysics,
+  resizeCanvas,
+  hasActiveBirdBuffOrShield,
+  setViewport: (nw, nh) => {
+    window.innerWidth = nw;
+    window.innerHeight = nh;
+    resizeCanvas();
+  },
+  setConfig: (cfg = {}) => {
+    if (cfg.map !== undefined) selectedMap = cfg.map;
+    if (cfg.level !== undefined) selectedLevel = cfg.level;
+    if (cfg.mode !== undefined) selectedMode = cfg.mode;
+    if (cfg.state !== undefined) state = cfg.state;
+    if (cfg.score !== undefined) score = cfg.score;
+    if (cfg.nextBonusScore !== undefined) nextBonusScore = cfg.nextBonusScore;
+    if (cfg.bonusPhase !== undefined) bonusPhase = cfg.bonusPhase;
+    if (cfg.activeBonusType !== undefined) activeBonusType = cfg.activeBonusType;
+    if (cfg.bonusTimer !== undefined) bonusTimer = cfg.bonusTimer;
+    if (cfg.bonusMaxDuration !== undefined) bonusMaxDuration = cfg.bonusMaxDuration;
+    if (cfg.portalTimer !== undefined) portalTimer = cfg.portalTimer;
+    if (cfg.isJackpotPortal !== undefined) isJackpotPortal = cfg.isJackpotPortal;
+    if (cfg.bonusCoinsEarned !== undefined) bonusCoinsEarned = cfg.bonusCoinsEarned;
+    if (cfg.bonusCoinsSpawned !== undefined && typeof bonusCoinsSpawned !== "undefined") bonusCoinsSpawned = cfg.bonusCoinsSpawned;
+    if (cfg.bonusCoinsCollected !== undefined && typeof bonusCoinsCollected !== "undefined") bonusCoinsCollected = cfg.bonusCoinsCollected;
+    if (cfg.bonusRankProgressBoost !== undefined && typeof bonusRankProgressBoost !== "undefined") bonusRankProgressBoost = cfg.bonusRankProgressBoost;
+    if (cfg.bonusRoundCount !== undefined && typeof bonusRoundCount !== "undefined") bonusRoundCount = cfg.bonusRoundCount;
+    if (cfg.bonusCombo !== undefined && typeof bonusCombo !== "undefined") bonusCombo = cfg.bonusCombo;
+    if (cfg.bonusMaxCombo !== undefined && typeof bonusMaxCombo !== "undefined") bonusMaxCombo = cfg.bonusMaxCombo;
+    if (cfg.bonusComboTimer !== undefined && typeof bonusComboTimer !== "undefined") bonusComboTimer = cfg.bonusComboTimer;
+    if (cfg.bonusFreezeTimer !== undefined && typeof bonusFreezeTimer !== "undefined") bonusFreezeTimer = cfg.bonusFreezeTimer;
+    if (cfg.bonusValueMultTimer !== undefined && typeof bonusValueMultTimer !== "undefined") bonusValueMultTimer = cfg.bonusValueMultTimer;
+    if (cfg.bonusUpgradeTimer !== undefined && typeof bonusUpgradeTimer !== "undefined") bonusUpgradeTimer = cfg.bonusUpgradeTimer;
+    if (cfg.bonusPullBoostTimer !== undefined && typeof bonusPullBoostTimer !== "undefined") bonusPullBoostTimer = cfg.bonusPullBoostTimer;
+    if (cfg.bonusGravityBoostTimer !== undefined && typeof bonusGravityBoostTimer !== "undefined") bonusGravityBoostTimer = cfg.bonusGravityBoostTimer;
+    if (cfg.bonusFunnelTimer !== undefined && typeof bonusFunnelTimer !== "undefined") bonusFunnelTimer = cfg.bonusFunnelTimer;
+    if (cfg.bonusShield !== undefined && typeof bonusShield !== "undefined") bonusShield = cfg.bonusShield;
+    if (cfg.heavenShield !== undefined) heavenShield = cfg.heavenShield;
+    if (cfg.shieldInvuln !== undefined) shieldInvuln = cfg.shieldInvuln;
+    if (cfg.bonusSummaryBanner !== undefined && typeof bonusSummaryBanner !== "undefined") bonusSummaryBanner = cfg.bonusSummaryBanner;
+    if (cfg.coins !== undefined) coins = cfg.coins;
+    if (cfg.pipes !== undefined) pipes = cfg.pipes;
+    if (cfg.particles !== undefined) particles = cfg.particles;
+    if (cfg.bonusProps !== undefined && typeof bonusProps !== "undefined") bonusProps = cfg.bonusProps;
+    if (cfg.birdY !== undefined) bird.y = cfg.birdY;
+    if (cfg.birdVy !== undefined) bird.velocity = cfg.birdVy;
+    if (cfg.worldTime !== undefined) worldTime = cfg.worldTime;
+    if (cfg.wallet !== undefined) wallet = cfg.wallet;
+  },
+  dirtyBonusState: () => {
+    if (typeof bonusRoundCount !== "undefined") bonusRoundCount = 3;
+    if (typeof bonusCombo !== "undefined") bonusCombo = 18;
+    if (typeof bonusMaxCombo !== "undefined") bonusMaxCombo = 25;
+    if (typeof bonusComboTimer !== "undefined") bonusComboTimer = 40;
+    if (typeof bonusCoinsSpawned !== "undefined") bonusCoinsSpawned = 50;
+    if (typeof bonusCoinsCollected !== "undefined") bonusCoinsCollected = 42;
+    if (typeof bonusRankProgressBoost !== "undefined") bonusRankProgressBoost = 0.05;
+    if (typeof bonusProps !== "undefined") bonusProps = [{ id: "woodenChest", x: 300, y: 200 }];
+    if (typeof bonusFreezeTimer !== "undefined") bonusFreezeTimer = 50;
+    if (typeof bonusValueMultTimer !== "undefined") bonusValueMultTimer = 60;
+    if (typeof bonusUpgradeTimer !== "undefined") bonusUpgradeTimer = 70;
+    if (typeof bonusPullBoostTimer !== "undefined") bonusPullBoostTimer = 80;
+    if (typeof bonusGravityBoostTimer !== "undefined") bonusGravityBoostTimer = 90;
+    if (typeof bonusFunnelTimer !== "undefined") bonusFunnelTimer = 100;
+    if (typeof bonusShield !== "undefined") bonusShield = true;
+    if (typeof bonusSummaryBanner !== "undefined") bonusSummaryBanner = { rank: "S", timer: 100, maxTimer: 160 };
+  },
+  getState: () => ({
+    W, H, groundY, state, selectedMode, selectedMap, selectedLevel,
+    bird, coins, pipes, particles, floatingTexts,
+    wallet, score, nextBonusScore,
+    shieldInvuln, heavenShield,
+    bonusPhase, activeBonusType, bonusTimer, bonusMaxDuration,
+    bonusCoinsEarned, portalTimer, isJackpotPortal, portalPassed,
+    portalStartX: typeof portalStartX !== "undefined" ? portalStartX : undefined,
+    bonusRoundCount: typeof bonusRoundCount !== "undefined" ? bonusRoundCount : undefined,
+    bonusCombo: typeof bonusCombo !== "undefined" ? bonusCombo : undefined,
+    bonusMaxCombo: typeof bonusMaxCombo !== "undefined" ? bonusMaxCombo : undefined,
+    bonusComboTimer: typeof bonusComboTimer !== "undefined" ? bonusComboTimer : undefined,
+    bonusCoinsSpawned: typeof bonusCoinsSpawned !== "undefined" ? bonusCoinsSpawned : undefined,
+    bonusCoinsCollected: typeof bonusCoinsCollected !== "undefined" ? bonusCoinsCollected : undefined,
+    bonusRankProgressBoost: typeof bonusRankProgressBoost !== "undefined" ? bonusRankProgressBoost : undefined,
+    bonusProps: typeof bonusProps !== "undefined" ? bonusProps : undefined,
+    bonusFreezeTimer: typeof bonusFreezeTimer !== "undefined" ? bonusFreezeTimer : undefined,
+    bonusValueMultTimer: typeof bonusValueMultTimer !== "undefined" ? bonusValueMultTimer : undefined,
+    bonusUpgradeTimer: typeof bonusUpgradeTimer !== "undefined" ? bonusUpgradeTimer : undefined,
+    bonusPullBoostTimer: typeof bonusPullBoostTimer !== "undefined" ? bonusPullBoostTimer : undefined,
+    bonusGravityBoostTimer: typeof bonusGravityBoostTimer !== "undefined" ? bonusGravityBoostTimer : undefined,
+    bonusFunnelTimer: typeof bonusFunnelTimer !== "undefined" ? bonusFunnelTimer : undefined,
+    bonusShield: typeof bonusShield !== "undefined" ? bonusShield : undefined,
+    bonusSummaryBanner: typeof bonusSummaryBanner !== "undefined" ? bonusSummaryBanner : undefined
+  })
+};\n`;
+
+  const patched = gameCode.replace(/\n\s*requestAnimationFrame\(gameLoop\);\s*$/, "\n" + exportHook);
+  vm.runInContext(coreCode, sandbox, { filename: "roguelike-core.js" });
+  vm.runInContext(patched, sandbox, { filename: "game.js" });
+  const api = sandbox.__bonusTest;
+  api.spy = spy;
+  api.setConfig({ mode: "classic", map, level });
+  api.startGame();
+  api.setConfig({ state: "playing", map, level, mode: "classic" });
+  spy.reset();
+  return api;
+}
+
+test("test_bonus_themes_constants_and_reset", () => {
+  const api = createBonusSandbox();
+  assert.equal(api.consts.PORTAL_SUCTION_FRAMES, 24);
+  assert.equal(api.consts.PORTAL_SWEEP_FRAMES, 80);
+  assert.equal(api.consts.PORTAL_DURATION, api.consts.PORTAL_SUCTION_FRAMES + api.consts.PORTAL_SWEEP_FRAMES);
+  assert.equal(api.consts.BONUS_DURATION, 330);
+  assert.equal(api.consts.MAGNET_DURATION, 300);
+  assert.equal(api.consts.TURBO_DURATION, 300);
+  assert.equal(api.consts.JACKPOT_DURATION, 510);
+  assert.equal(api.consts.BONUS_TIMER_HARD_CAP, 720);
+  assert.deepEqual({ ...api.consts.BONUS_DIFFICULTY_MULT }, { easy: 1.0, normal: 1.25, hard: 1.5 });
+  assert.equal(typeof api.getBonusMapTheme, "function");
+
+  for (const id of ALL_MAPS) {
+    const t = api.getBonusMapTheme(id);
+    assert.ok(t && t.realmName && t.skyTop && t.skyMid && t.skyBot && t.motif && t.primaryProp && t.primaryProp.primitive, `Missing theme for ${id}`);
+    assert.ok(["burst", "gate", "modifier", "field"].includes(t.primaryProp.primitive), `Invalid primitive for ${id}`);
+    if (t.secondaryProp) {
+      assert.ok(["burst", "gate", "modifier", "field"].includes(t.secondaryProp.primitive), `Invalid secondary primitive for ${id}`);
+    }
+  }
+  assert.equal(api.getBonusMapTheme("hell").defaultFireCoins, true);
+
+  api.dirtyBonusState();
+  assert.equal(api.hasActiveBirdBuffOrShield(), true, "bonusShield must light up hasActiveBirdBuffOrShield()");
+  api.resetBonusState();
+  const s = api.getState();
+  assert.equal(s.bonusRoundCount, 0);
+  assert.equal(s.bonusCombo, 0);
+  assert.equal(s.bonusMaxCombo, 0);
+  assert.equal(s.bonusComboTimer, 0);
+  assert.equal(s.bonusCoinsSpawned, 0);
+  assert.equal(s.bonusCoinsCollected, 0);
+  assert.equal(s.bonusRankProgressBoost, 0);
+  assert.equal(s.bonusProps.length, 0);
+  assert.equal(s.bonusFreezeTimer, 0);
+  assert.equal(s.bonusValueMultTimer, 0);
+  assert.equal(s.bonusUpgradeTimer, 0);
+  assert.equal(s.bonusPullBoostTimer, 0);
+  assert.equal(s.bonusGravityBoostTimer, 0);
+  assert.equal(s.bonusFunnelTimer, 0);
+  assert.equal(s.bonusShield, false);
+  assert.equal(s.bonusSummaryBanner, null);
+});

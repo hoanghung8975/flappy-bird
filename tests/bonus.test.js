@@ -321,3 +321,64 @@ test("test_bonus_themes_constants_and_reset", () => {
   assert.equal(s.bonusShield, false);
   assert.equal(s.bonusSummaryBanner, null);
 });
+
+test("test_bonus_viewport_scale_and_portal_timing", () => {
+  for (const vp of [{ vw: 390, vh: 844, name: "Mobile" }, { vw: 1360, vh: 720, name: "PC" }]) {
+    const api = createBonusSandbox({ vw: vp.vw, vh: vp.vh, map: "default", level: "normal" });
+    api.startPortal();
+    const st0 = api.getState();
+    assert.equal(typeof api.getPortalStartX, "function", `${vp.name}: missing getPortalStartX`);
+    assert.equal(typeof api.getBonusPlayBand, "function", `${vp.name}: missing getBonusPlayBand`);
+    assert.equal(st0.portalStartX, api.getPortalStartX(), `${vp.name}: startPortal must store portalStartX`);
+
+    // At end of suction phase, portal still stands at portalStartX
+    api.setConfig({ portalTimer: api.consts.PORTAL_DURATION - api.consts.PORTAL_SUCTION_FRAMES });
+    assert.equal(api.getPortalX(), st0.portalStartX, `${vp.name}: portal must wait at portalStartX during suction`);
+
+    // At end of sweep phase, portal reaches bird.x on both viewports
+    api.setConfig({ portalTimer: 0 });
+    assert.ok(Math.abs(api.getPortalX() - st0.bird.x) <= 2, `${vp.name}: portal must reach bird.x at PORTAL_DURATION`);
+
+    // Formations spawn smoothly offscreen right and stay strictly inside safe vertical band
+    api.setConfig({ bonusPhase: "active", activeBonusType: "standard", coins: [] });
+    const band = api.getBonusPlayBand();
+    api.buildBonusFormation(api.currentPipeSpeed(), "standard");
+    const coins = api.getState().coins;
+    assert.ok(coins.length >= 36, `${vp.name}: formation must spawn generous coin count`);
+    for (const c of coins) {
+      assert.ok(c.x >= st0.W + 20, `${vp.name}: coin spawned too close (${c.x} < ${st0.W + 20})`);
+      assert.ok(c.y >= band.topY && c.y <= band.botY, `${vp.name}: coin y=${c.y} outside safe band [${band.topY}, ${band.botY}]`);
+    }
+  }
+});
+
+test("test_bonus_aspect_locked_waves_and_no_truncation", () => {
+  const api = createBonusSandbox({ vw: 1360, vh: 720, map: "default", level: "hard" });
+  const st = api.getState();
+  const startX = st.W + 40;
+
+  api.setConfig({ coins: [] });
+  const resSlow = api.pushFormationCoins(2.35, 330, startX, "standard", { patternIdx: 4 });
+  const widthSlow = resSlow.endX - startX;
+
+  api.setConfig({ coins: [] });
+  const resFast = api.pushFormationCoins(4.65, 330, startX, "standard", { patternIdx: 4 });
+  const widthFast = resFast.endX - startX;
+
+  assert.ok(Math.abs(widthSlow - widthFast) <= 2, `Formation width must be aspect-locked (slow=${widthSlow}, fast=${widthFast})`);
+
+  for (const mode of ["turbo", "jackpot"]) {
+    api.setConfig({ coins: [], bonusPhase: "active", activeBonusType: mode });
+    const spd = api.currentPipeSpeed();
+    const effSpeed = spd * (mode === "turbo" ? 1.3 : 1.25);
+    api.buildBonusFormation(spd, mode);
+    const s2 = api.getState();
+    const maxCoinX = Math.max(...s2.coins.map(c => c.x));
+    const maxOffset = maxCoinX - s2.bird.x;
+    assert.ok(
+      maxOffset <= effSpeed * s2.bonusMaxDuration - 60,
+      `${mode}: Wave 2 truncated (maxOffset=${maxOffset.toFixed(1)}, travelBudget=${(effSpeed * s2.bonusMaxDuration).toFixed(1)})`
+    );
+  }
+});
+

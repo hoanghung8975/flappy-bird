@@ -4415,28 +4415,54 @@
       }
     }
 
-    function pushFormationCoins(speed, duration, startOffsetX, mode) {
-      let idx = Math.floor(Math.random() * 20);
-      if (idx === lastFormationIndex) {
-        idx = (idx + 1) % 20;
+    function getBonusPlayBand() {
+      const safeTop = Math.min(78, Math.max(24, Math.round(groundY * 0.12)));
+      const safeBot = Math.max(safeTop + 120, groundY - 48);
+      const avail = safeBot - safeTop;
+      const spanY = Math.min(avail, Math.max(260, Math.min(390, Math.round(groundY * 0.64))));
+      const midY = (safeTop + safeBot) / 2;
+      const topY = Math.round(midY - spanY / 2);
+      const botY = Math.round(midY + spanY / 2);
+      return { topY, botY, spanY: botY - topY, midY };
+    }
+
+    function getPortalStartX() {
+      return Math.min(W - 55, Math.max(bird.x + 260, bird.x + Math.min(560, Math.round(W * 0.62))));
+    }
+
+    function computeBonusWaveDuration(startX, totalTravelSpan, effSpeed, mode) {
+      const minDur =
+        mode === "jackpot" ? JACKPOT_DURATION :
+        mode === "magnet" ? MAGNET_DURATION :
+        mode === "turbo" ? TURBO_DURATION : BONUS_DURATION;
+      const exactFrames = Math.ceil((Math.max(0, startX - bird.x) + totalTravelSpan + 90) / Math.max(0.5, effSpeed));
+      return Math.max(minDur, exactFrames);
+    }
+
+    function pushFormationCoins(speed, duration, startOffsetX, mode, opts = {}) {
+      let idx;
+      if (Number.isInteger(opts.patternIdx)) {
+        idx = ((opts.patternIdx % 20) + 20) % 20;
+      } else {
+        idx = Math.floor(Math.random() * 20);
+        if (idx === lastFormationIndex) {
+          idx = (idx + 1) % 20;
+        }
       }
       lastFormationIndex = idx;
 
-      const leadFrames = Math.max(0, (startOffsetX - bird.x) / speed);
-      const activeFrames = Math.max(80, duration - (startOffsetX > bird.x + 225 ? (220 / speed) : leadFrames) - 25);
-      const travelDist = speed * activeFrames;
+      const band = getBonusPlayBand();
+      const patternWidth = Math.round(band.spanY * (opts.compact ? 1.85 : 2.25));
       const startX = startOffsetX;
-      const rawTopY = 85;
-      const rawBotY = groundY - 55;
-      const midBonusY = (rawTopY + rawBotY) / 2;
-      const topY = rawBotY - rawTopY > 330 ? Math.round(midBonusY - 165) : rawTopY;
-      const botY = rawBotY - rawTopY > 330 ? Math.round(midBonusY + 165) : rawBotY;
-      const spanY = botY - topY;
+      const topY = band.topY;
+      const spanY = band.spanY;
 
       const pts = [];
       const pushPt = (nx, ny) => {
-        const x = startX + nx * travelDist;
-        const y = topY + Math.max(0, Math.min(1, ny)) * spanY;
+        const cnx = Math.max(0, Math.min(1, nx));
+        const cny = Math.max(0.06, Math.min(0.94, ny));
+        const x = startX + cnx * patternWidth;
+        const y = topY + cny * spanY;
         pts.push({ x, y });
       };
 
@@ -4667,46 +4693,89 @@
           break;
       }
 
+      const roundNum = Math.max(1, opts.roundCount !== undefined ? opts.roundCount : (bonusRoundCount || 1));
+      const diffMult = BONUS_DIFFICULTY_MULT[selectedLevel] || 1.0;
+      const targetMin = Math.min(64, 46 + (roundNum - 1) * 4);
+      while (pts.length < targetMin) {
+        const k = pts.length;
+        const frac = (k % 12) / 11;
+        pushPt(0.08 + frac * 0.84, 0.5 + Math.sin(frac * Math.PI * 2 + roundNum * 0.7) * 0.24);
+      }
+
       if (mode === "turbo") {
         for (let i = 0; i < 10; i++) {
           const t = i / 9;
-          pushPt(t, 0.5 + Math.cos(t * Math.PI * 4) * 0.35);
+          pushPt(t, 0.5 + Math.cos(t * Math.PI * 4) * 0.28);
         }
       }
 
       const isJackpot = mode === "jackpot";
-      for (const p of pts) {
+      const theme = getBonusMapTheme(selectedMap);
+      const rubyChance = Math.min(0.48, (isJackpot ? 0.34 : (mode === "turbo" ? 0.24 : 0.16)) + (roundNum - 1) * 0.04 + (diffMult - 1) * 0.12);
+      const diamondChance = Math.min(0.28, (isJackpot ? 0.18 : (mode === "standard" ? 0.14 : 0.06)) + (roundNum - 1) * 0.025 + (diffMult - 1) * 0.08);
+      let maxX = startX + patternWidth;
+
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i];
+        if (p.x > maxX) maxX = p.x;
+        const roll = (Math.sin(i * 12.9898 + idx * 78.233 + roundNum * 19.1) * 43758.5453) % 1;
+        const rAbs = Math.abs(roll);
+        const coinTier = rAbs < diamondChance ? 3 : (rAbs < diamondChance + rubyChance ? 2 : 1);
         coins.push({
           x: p.x,
           y: p.y,
-          radius: isJackpot ? 14 : 13,
+          radius: coinTier === 3 ? 15 : (isJackpot || coinTier === 2 ? 14 : 13),
           phase: (p.x + p.y) * 0.02,
           isBonus: true,
           isJackpot,
-          isFire: !isJackpot && selectedMap === "hell",
-          spawnProgress: 0
+          isFire: !isJackpot && theme.defaultFireCoins,
+          isExtra: false,
+          coinTier,
+          spawnProgress: 1
         });
       }
+      return { spawned: pts.length, endX: maxX };
     }
 
     function buildBonusFormation(speed, mode) {
-      if (mode === "jackpot") {
-        const effSpeed = speed * 1.25;
-        const start1 = bird.x + 220;
-        const leadFrames = 220 / effSpeed;
-        const totalActiveFrames = JACKPOT_DURATION - leadFrames - 30;
-        const waveFrames = (totalActiveFrames - 24) / 2; // chừa 24 frames nghỉ giữa 2 đợt
+      const band = getBonusPlayBand();
+      const startX = W + 40;
+      const effSpeed =
+        mode === "turbo" ? speed * 1.3 :
+        mode === "jackpot" ? speed * 1.25 : speed;
+      const roundNum = Math.max(1, bonusRoundCount || 1);
+      let totalSpawned = 0;
+      let lastEndX = startX;
 
-        pushFormationCoins(effSpeed, leadFrames + waveFrames + 25, start1, "jackpot");
-        const start2 = start1 + effSpeed * (waveFrames + 24);
-        pushFormationCoins(effSpeed, leadFrames + waveFrames + 25, start2, "jackpot");
-      } else if (mode === "turbo") {
-        pushFormationCoins(speed * 1.35, TURBO_DURATION, bird.x + 220, "turbo");
-      } else if (mode === "magnet") {
-        pushFormationCoins(speed, MAGNET_DURATION, bird.x + 220, "magnet");
+      if (mode === "jackpot" || mode === "turbo") {
+        const compact = mode === "turbo";
+        const gapPx = Math.round(band.spanY * 0.48);
+        const w1 = pushFormationCoins(effSpeed, 0, startX, mode, { roundCount: roundNum, waveIdx: 0, compact });
+        totalSpawned += w1.spawned;
+        if (typeof spawnBonusPropsForWave === "function") {
+          spawnBonusPropsForWave(mode, startX, w1.endX - startX, 0, effSpeed);
+        }
+        const start2 = w1.endX + gapPx;
+        const w2 = pushFormationCoins(effSpeed, 0, start2, mode, { roundCount: roundNum, waveIdx: 1, compact });
+        totalSpawned += w2.spawned;
+        if (typeof spawnBonusPropsForWave === "function") {
+          spawnBonusPropsForWave(mode, start2, w2.endX - start2, 1, effSpeed);
+        }
+        lastEndX = w2.endX;
       } else {
-        pushFormationCoins(speed, BONUS_DURATION, bird.x + 220, "standard");
+        const w1 = pushFormationCoins(effSpeed, 0, startX, mode, { roundCount: roundNum, waveIdx: 0, compact: false });
+        totalSpawned += w1.spawned;
+        if (typeof spawnBonusPropsForWave === "function") {
+          spawnBonusPropsForWave(mode, startX, w1.endX - startX, 0, effSpeed);
+        }
+        lastEndX = w1.endX;
       }
+
+      const totalTravelSpan = Math.max(0, lastEndX - startX);
+      bonusMaxDuration = computeBonusWaveDuration(startX, totalTravelSpan, effSpeed, mode);
+      bonusTimer = bonusMaxDuration;
+      bonusCoinsSpawned = totalSpawned;
+      return { spawned: totalSpawned, totalTravelSpan };
     }
 
     function shuffleTiers() {
@@ -4725,9 +4794,25 @@
       jackpotMilestone = milestone;
       nextBonusScore += BONUS_TRIGGER_SCORE;
 
+      bonusRoundCount++;
       bonusPhase = "portal";
       portalTimer = PORTAL_DURATION;
+      portalStartX = getPortalStartX();
       bonusTimer = 0;
+      bonusCombo = 0;
+      bonusMaxCombo = 0;
+      bonusComboTimer = 0;
+      bonusCoinsSpawned = 0;
+      bonusCoinsCollected = 0;
+      bonusRankProgressBoost = 0;
+      bonusProps = [];
+      bonusFreezeTimer = 0;
+      bonusValueMultTimer = 0;
+      bonusUpgradeTimer = 0;
+      bonusPullBoostTimer = 0;
+      bonusGravityBoostTimer = 0;
+      bonusFunnelTimer = 0;
+      bonusSummaryBanner = null;
       portalPassed = false;
       portalTiers = shuffleTiers();
       screenShake = 14;
@@ -4779,11 +4864,11 @@
 
     function getPortalX() {
       const elapsed = PORTAL_DURATION - portalTimer;
-      if (elapsed <= RIFT_SUCTION_TIME) {
-        return W - 55;
+      if (elapsed <= PORTAL_SUCTION_FRAMES) {
+        return portalStartX;
       }
-      const sweepProgress = (elapsed - RIFT_SUCTION_TIME) / (PORTAL_DURATION - RIFT_SUCTION_TIME);
-      return (W - 55) - (W + 5) * sweepProgress;
+      const sweepProgress = Math.max(0, Math.min(1, (elapsed - PORTAL_SUCTION_FRAMES) / PORTAL_SWEEP_FRAMES));
+      return portalStartX + (bird.x - portalStartX) * sweepProgress;
     }
 
     function updatePortalPhase(dt, physics, speed) {
@@ -4808,7 +4893,7 @@
       }
       suckedObjects = suckedObjects.filter(obj => obj.scale > 0.05);
 
-      if (!portalPassed && portalX <= bird.x) {
+      if (!portalPassed && (portalX <= bird.x + 1 || portalTimer <= 0)) {
         portalPassed = true;
         portalFlash = 1.0;
         screenShake = isJackpotPortal ? 18 : 10;
@@ -4826,16 +4911,12 @@
 
       if (portalTimer <= 0) {
         if (!portalPassed) {
-          activeBonusType = isJackpotPortal ? "jackpot" : portalTiers[1];
+          const tierIndex = Math.max(0, Math.min(2, Math.floor(bird.y / (groundY / 3))));
+          activeBonusType = isJackpotPortal ? "jackpot" : portalTiers[tierIndex];
         }
         suckedObjects = [];
         bonusPhase = "active";
         bonusCoinsEarned = 0;
-        bonusMaxDuration =
-          activeBonusType === "jackpot" ? JACKPOT_DURATION :
-          activeBonusType === "magnet" ? MAGNET_DURATION :
-          activeBonusType === "turbo" ? TURBO_DURATION : BONUS_DURATION;
-        bonusTimer = bonusMaxDuration;
         fireworkTimer = 10;
         buildBonusFormation(speed, activeBonusType);
       }

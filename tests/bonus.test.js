@@ -382,3 +382,155 @@ test("test_bonus_aspect_locked_waves_and_no_truncation", () => {
   }
 });
 
+test("test_bonus_9_map_signature_props", () => {
+  const assertNoBadParticles = (particles, ctxLabel) => {
+    for (const p of particles) {
+      assert.ok(!FORBIDDEN_PARTICLES.has(p.kind), `${ctxLabel}: forbidden particle kind ${p.kind}`);
+    }
+  };
+
+  // default: woodenChest + rainbowStar
+  {
+    const api = createBonusSandbox({ map: "default" });
+    const b = api.getState().bird;
+    api.setConfig({
+      bonusPhase: "active", activeBonusType: "standard", bonusTimer: 250, bonusMaxDuration: 330,
+      coins: [{ x: b.x + 120, y: b.y, radius: 13, phase: 0, isBonus: true, coinTier: 1, isExtra: false }],
+      particles: []
+    });
+    api.triggerBonusProp({ id: "woodenChest", primitive: "burst", x: b.x, y: b.y, radius: 22, used: false });
+    assert.ok(api.getState().coins.filter(c => c.isExtra).length >= 14, "woodenChest must burst >= 14 coins");
+    api.triggerBonusProp({ id: "rainbowStar", primitive: "modifier", x: b.x, y: b.y, radius: 20, used: false });
+    assert.equal(api.getState().bonusUpgradeTimer, 150);
+    assert.equal(api.getState().coins[0].coinTier, 2, "rainbowStar must upgrade upcoming coinTier +1");
+    assertNoBadParticles(api.getState().particles, "default");
+  }
+
+  // hell: fireCore + thermalUpdraft
+  {
+    const api = createBonusSandbox({ map: "hell" });
+    const b = api.getState().bird;
+    api.setConfig({
+      bonusPhase: "active", activeBonusType: "standard", bonusTimer: 250, bonusMaxDuration: 330,
+      coins: [], particles: [], birdVy: 3.5,
+      bonusProps: [{ id: "thermalUpdraft", primitive: "field", x: b.x, y: b.y, w: 120, radius: 60, used: false }]
+    });
+    api.triggerBonusProp({ id: "fireCore", primitive: "burst", x: b.x, y: b.y, radius: 22, used: false });
+    const fireCoins = api.getState().coins.filter(c => c.isFire);
+    assert.ok(fireCoins.length >= 16, "fireCore must burst >= 16 Fire coins");
+    api.updateBonusProps(1, 3.0);
+    assert.ok(api.getState().bird.velocity < 3.5, "thermalUpdraft must lift bird.velocity gently");
+    assertNoBadParticles(api.getState().particles, "hell");
+  }
+
+  // heaven: angelRing + marbleChalice
+  {
+    const api = createBonusSandbox({ map: "heaven" });
+    const b = api.getState().bird;
+    api.setConfig({ bonusPhase: "active", activeBonusType: "standard", bonusTimer: 250, bonusMaxDuration: 330, coins: [], particles: [] });
+    api.triggerBonusProp({ id: "angelRing", primitive: "gate", x: b.x, y: b.y, radius: 28, used: false });
+    assert.equal(api.getState().bonusGravityBoostTimer, 120);
+    assert.equal(api.getState().bonusPullBoostTimer, 120);
+    api.triggerBonusProp({ id: "marbleChalice", primitive: "burst", x: b.x, y: b.y, radius: 22, used: false });
+    assert.ok(api.getState().bonusRankProgressBoost >= 0.05, "marbleChalice must add >= 0.05 rank progress");
+    assert.ok(api.getState().coins.filter(c => c.isExtra).length >= 10, "marbleChalice must burst gems");
+    assertNoBadParticles(api.getState().particles, "heaven");
+  }
+
+  // abyssalSea: pearlClam
+  {
+    const api = createBonusSandbox({ map: "abyssalSea" });
+    const b = api.getState().bird;
+    api.setConfig({ bonusPhase: "active", activeBonusType: "standard", bonusTimer: 250, bonusMaxDuration: 330, coins: [], particles: [] });
+    api.triggerBonusProp({ id: "pearlClam", primitive: "burst", x: b.x, y: b.y, radius: 22, used: false });
+    assert.ok(api.getState().coins.some(c => c.buoyant === true), "pearlClam must release buoyant Pearl coins");
+    assertNoBadParticles(api.getState().particles, "abyssalSea");
+  }
+
+  // spaceStation: crystalMeteor + plasmaRing
+  {
+    const api = createBonusSandbox({ map: "spaceStation" });
+    const b = api.getState().bird;
+    api.setConfig({ bonusPhase: "active", activeBonusType: "standard", bonusTimer: 250, bonusMaxDuration: 330, coins: [], particles: [], bonusCombo: 0 });
+    api.triggerBonusProp({ id: "crystalMeteor", primitive: "burst", x: b.x, y: b.y, radius: 24, used: false });
+    assert.equal(api.getState().state, "playing", "crystalMeteor must never kill player");
+    assert.ok(api.getState().coins.filter(c => c.homing === true).length >= 10, "crystalMeteor must burst >= 10 homing crystals");
+    assert.ok(api.getState().bonusCombo >= 3, "crystalMeteor must add +3 combo");
+    assertNoBadParticles(api.getState().particles, "spaceStation");
+  }
+
+  // cyberCity: glitchCube
+  {
+    const api = createBonusSandbox({ map: "cyberCity" });
+    const b = api.getState().bird;
+    api.setConfig({
+      bonusPhase: "active", activeBonusType: "standard", bonusTimer: 250, bonusMaxDuration: 330, particles: [],
+      coins: Array.from({ length: 8 }, (_, i) => ({ x: b.x + 80 + i * 25, y: b.y, radius: 13, phase: 0, isBonus: true, coinTier: 1, isExtra: false }))
+    });
+    api.triggerBonusProp({ id: "glitchCube", primitive: "modifier", x: b.x, y: b.y, radius: 22, used: false });
+    assert.equal(api.getState().bonusValueMultTimer, 120);
+    assert.ok(api.getState().coins.filter(c => c.isExtra).length >= 8, "glitchCube must clone parallel coin ribbon");
+    assertNoBadParticles(api.getState().particles, "cyberCity");
+  }
+
+  // mysticForest: magicFruit
+  {
+    const api = createBonusSandbox({ map: "mysticForest" });
+    const b = api.getState().bird;
+    api.setConfig({ bonusPhase: "active", activeBonusType: "standard", bonusTimer: 250, bonusMaxDuration: 330, coins: [], particles: [] });
+    api.triggerBonusProp({ id: "magicFruit", primitive: "burst", x: b.x, y: b.y, radius: 22, used: false });
+    assert.equal(api.getState().bonusPullBoostTimer, 150);
+    assert.ok(api.getState().coins.filter(c => c.homing === true).length >= 10, "magicFruit must burst homing Firefly coins");
+    assertNoBadParticles(api.getState().particles, "mysticForest");
+  }
+
+  // clockworkRealm: chronoHourglass + brassGear
+  {
+    const api = createBonusSandbox({ map: "clockworkRealm" });
+    const b = api.getState().bird;
+    api.setConfig({ bonusPhase: "active", activeBonusType: "standard", bonusTimer: 250, bonusMaxDuration: 330, coins: [], particles: [] });
+    api.triggerBonusProp({ id: "chronoHourglass", primitive: "modifier", x: b.x, y: b.y, radius: 22, used: false });
+    assert.equal(api.getState().bonusFreezeTimer, 90);
+    api.triggerBonusProp({ id: "brassGear", primitive: "burst", x: b.x, y: b.y, radius: 24, used: false });
+    assert.ok(api.getState().coins.filter(c => c.isExtra).length >= 10, "brassGear must spray radial coins");
+    assertNoBadParticles(api.getState().particles, "clockworkRealm");
+  }
+
+  // metroStreet: greenLightGate
+  {
+    const api = createBonusSandbox({ map: "metroStreet" });
+    const b = api.getState().bird;
+    api.setConfig({ bonusPhase: "active", activeBonusType: "standard", bonusTimer: 250, bonusMaxDuration: 330, coins: [], particles: [] });
+    api.triggerBonusProp({ id: "greenLightGate", primitive: "gate", x: b.x, y: b.y, radius: 28, used: false });
+    assert.equal(api.getState().bonusValueMultTimer, 120);
+    assert.equal(api.getState().bonusFunnelTimer, 120);
+    assertNoBadParticles(api.getState().particles, "metroStreet");
+  }
+});
+
+test("test_bonus_timer_freeze_and_boost_caps", () => {
+  const api = createBonusSandbox({ map: "clockworkRealm" });
+  const b = api.getState().bird;
+  api.setConfig({ bonusPhase: "active", activeBonusType: "turbo", bonusTimer: 250, bonusMaxDuration: 330, coins: [], bonusProps: [], particles: [] });
+
+  for (let i = 0; i < 5; i++) {
+    api.triggerBonusProp({ id: "chronoHourglass", primitive: "modifier", x: b.x, y: b.y, radius: 22, used: false });
+  }
+  assert.ok(api.getState().bonusFreezeTimer <= 150, "Chrono Hourglass freeze must clamp <= 150");
+
+  const frozenTimerBefore = api.getState().bonusTimer;
+  const freezeBefore = api.getState().bonusFreezeTimer;
+  api.updateActiveBonus(1, api.currentPhysics(), 3.0);
+  assert.equal(api.getState().bonusTimer, frozenTimerBefore, "bonusTimer must not decrement while frozen");
+  assert.equal(api.getState().bonusFreezeTimer, freezeBefore - 1, "bonusFreezeTimer must decrement while frozen");
+
+  for (let i = 0; i < 15; i++) {
+    api.triggerBonusProp({ id: "boostRing", primitive: "gate", x: b.x, y: b.y, radius: 28, used: false });
+  }
+  assert.ok(api.getState().bonusTimer <= api.consts.BONUS_TIMER_HARD_CAP, "boostRing must clamp bonusTimer <= BONUS_TIMER_HARD_CAP");
+  for (const p of api.getState().particles) {
+    assert.ok(!FORBIDDEN_PARTICLES.has(p.kind), `Forbidden particle kind ${p.kind}`);
+  }
+});
+
+

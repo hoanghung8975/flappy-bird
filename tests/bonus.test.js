@@ -679,6 +679,102 @@ test("test_bonus_renderers_zero_shadowblur_and_balanced_ctx", () => {
   }
 });
 
+test("test_bonus_hud_and_summary_responsive", () => {
+  for (const vp of [{ vw: 390, vh: 844, name: "Mobile" }, { vw: 1360, vh: 720, name: "PC" }]) {
+    const api = createBonusSandbox({ vw: vp.vw, vh: vp.vh, map: "clockworkRealm" });
+    assert.equal(typeof api.drawBonusSummaryBanner, "function", "drawBonusSummaryBanner must be defined");
+    const st = api.getState();
+
+    // Active HUD with freeze, combo x1.5, and active buff chips
+    api.setConfig({
+      bonusPhase: "active", activeBonusType: "turbo", bonusMaxDuration: 360, bonusTimer: 220,
+      bonusCoinsEarned: 145, bonusCoinsCollected: 28, bonusCoinsSpawned: 36,
+      bonusCombo: 22, bonusFreezeTimer: 60, bonusValueMultTimer: 80, bonusUpgradeTimer: 90,
+      bonusPullBoostTimer: 90, bonusGravityBoostTimer: 90, bonusFunnelTimer: 90
+    });
+    api.spy.reset();
+    api.drawBonusUI();
+    assert.equal(api.spy.saveDepth, 0, `${vp.name}: drawBonusUI save/restore imbalance`);
+    assert.equal(api.spy.maxShadowBlur, 0, `${vp.name}: drawBonusUI shadowBlur > 0`);
+    for (const r of api.spy.fillRectCalls) {
+      assert.ok(r.x >= -2 && r.x + r.w <= st.W + 2, `${vp.name}: drawBonusUI rect out of bounds`);
+    }
+    assert.ok(api.spy.textDraws.some(t => t.txt.includes("x1.5")), `${vp.name}: HUD must display combo multiplier`);
+    assert.ok(api.spy.textDraws.some(t => t.txt.includes("❄")), `${vp.name}: HUD must display freeze badge`);
+
+    // Summary banner (S rank with shield)
+    api.setConfig({
+      bonusPhase: "none",
+      bonusSummaryBanner: { rank: "S", totalCoins: 240, maxCombo: 31, clearPct: 92, grantedShield: true, mapName: "Xưởng Bánh Răng", timer: 120, maxTimer: 160 }
+    });
+    api.spy.reset();
+    api.drawBonusSummaryBanner();
+    assert.equal(api.spy.saveDepth, 0, `${vp.name}: drawBonusSummaryBanner save/restore imbalance`);
+    assert.equal(api.spy.maxShadowBlur, 0, `${vp.name}: drawBonusSummaryBanner shadowBlur > 0`);
+    assert.ok(api.spy.textDraws.some(t => t.txt.includes("KHIÊN")), `${vp.name}: summary banner must mention shield on S rank`);
+    assert.ok(api.spy.textDraws.some(t => t.txt.includes("240")), `${vp.name}: summary banner must show total coins`);
+
+    // Countdown expires cleanly inside update(dt)
+    api.update(130);
+    assert.equal(api.getState().bonusSummaryBanner, null, `${vp.name}: summary banner must auto-clear after timer expires`);
+  }
+});
+
+test("test_bonus_all_9_maps_x_4_tiers_e2e_safe", () => {
+  for (const mapId of ALL_MAPS) {
+    for (const tier of ALL_TIERS) {
+      const api = createBonusSandbox({ vw: 1280, vh: 720, map: mapId, level: "normal" });
+      const w0 = api.getState().wallet;
+      api.setConfig({ score: 20, nextBonusScore: tier === "jackpot" ? 100 : 20, pipes: [{ x: 400, gapY: 300, gap: 180, passed: false, broken: false, seed: 1 }] });
+      api.startPortal();
+      api.setConfig({ isJackpotPortal: tier === "jackpot" });
+
+      api.spy.reset();
+      // Step portal phase until active
+      let guard = 0;
+      while (api.getState().bonusPhase === "portal" && guard < 160) {
+        api.update(1);
+        if (guard % 20 === 0) api.draw();
+        guard++;
+      }
+      assert.equal(api.getState().bonusPhase, "active", `${mapId}/${tier}: failed to enter active bonus`);
+      assert.equal(api.getState().state, "playing", `${mapId}/${tier}: died during portal`);
+
+      // Force tier under test and rebuild if non-jackpot shuffled to another tier
+      if (api.getState().activeBonusType !== tier) {
+        api.setConfig({ activeBonusType: tier, coins: [], bonusProps: [] });
+        api.buildBonusFormation(api.currentPipeSpeed(), tier);
+      }
+
+      // Steer bird toward nearest approaching coin/prop and run until endBonus() completes
+      let activeGuard = 0;
+      while (api.getState().bonusPhase === "active" && activeGuard < 950) {
+        const s = api.getState();
+        const target = s.coins.find(c => c.x >= s.bird.x - 10) || s.bonusProps.find(p => p.x >= s.bird.x - 10);
+        if (target) {
+          api.setConfig({ birdY: Math.max(80, Math.min(s.groundY - 60, target.y)), birdVy: 0 });
+        }
+        api.update(1);
+        if (activeGuard % 30 === 0) api.draw();
+        assert.equal(api.getState().state, "playing", `${mapId}/${tier}: died during active bonus at frame ${activeGuard}`);
+        activeGuard++;
+      }
+      api.draw();
+
+      const sEnd = api.getState();
+      assert.equal(sEnd.bonusPhase, "none", `${mapId}/${tier}: bonus did not terminate cleanly`);
+      assert.ok(sEnd.wallet > w0, `${mapId}/${tier}: wallet did not increase after bonus`);
+      assert.ok(sEnd.shieldInvuln >= 72, `${mapId}/${tier}: endBonus must grant >= 72 frames grace invuln`);
+      assert.equal(api.spy.saveDepth, 0, `${mapId}/${tier}: unbalanced save/restore across e2e`);
+      assert.equal(api.spy.maxShadowBlur, 0, `${mapId}/${tier}: shadowBlur used during bonus e2e`);
+      for (const p of sEnd.particles) {
+        assert.ok(!FORBIDDEN_PARTICLES.has(p.kind), `${mapId}/${tier}: forbidden particle ${p.kind}`);
+      }
+    }
+  }
+});
+
+
 
 
 

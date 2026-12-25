@@ -15193,6 +15193,10 @@
       birdBuffAuraAlpha += (targetBuffAura - birdBuffAuraAlpha) * Math.min(1, 0.14 * dt);
       if (Math.abs(birdBuffAuraAlpha - targetBuffAura) < 0.005) birdBuffAuraAlpha = targetBuffAura;
       if (postFxPulse > 0) postFxPulse = Math.max(0, postFxPulse - 0.065 * dt);
+      if (bonusSummaryBanner) {
+        bonusSummaryBanner.timer -= dt;
+        if (bonusSummaryBanner.timer <= 0) bonusSummaryBanner = null;
+      }
       if (flapPulse > 0) flapPulse = Math.max(0, flapPulse - 0.06 * dt);
       if (unlockBanner) {
         unlockBanner.timer -= dt;
@@ -29066,12 +29070,14 @@
         if (prop.id === "thermalUpdraft") {
           const band = getBonusPlayBand();
           const halfW = (prop.w || 120) * 0.5;
-          const g = ctx.createLinearGradient(0, -band.spanY * 0.5, 0, band.spanY * 0.5);
+          const topLocal = band.topY - (prop.y + bob);
+          const botLocal = band.botY - (prop.y + bob);
+          const g = ctx.createLinearGradient(0, topLocal, 0, botLocal);
           g.addColorStop(0, "rgba(251, 146, 60, 0)");
           g.addColorStop(0.5, "rgba(251, 146, 60, 0.24)");
           g.addColorStop(1, "rgba(254, 240, 138, 0.42)");
           ctx.fillStyle = g;
-          ctx.fillRect(-halfW, -band.spanY * 0.45, halfW * 2, band.spanY * 0.9);
+          ctx.fillRect(-halfW, topLocal, halfW * 2, Math.max(0, botLocal - topLocal));
           ctx.strokeStyle = "rgba(254, 240, 138, 0.72)";
           ctx.lineWidth = 2;
           for (let k = -1; k <= 1; k++) {
@@ -29499,58 +29505,184 @@
     }
 
     function drawBonusUI() {
-      const bonusElapsed = bonusMaxDuration - bonusTimer;
+      const bonusElapsed = Math.max(0, bonusMaxDuration - bonusTimer);
       const fadeIn = Math.min(1, Math.max(0, (bonusElapsed - 10) / 16));
       if (fadeIn <= 0) return;
 
       const info = portalTierInfo[activeBonusType];
-      const pillW = 224;
-      const pillH = 46;
+      const theme = getBonusMapTheme(selectedMap);
+      const pillW = Math.min(296, W - 32);
+      const pillH = 58;
       const pillX = Math.round(W / 2 - pillW / 2);
       const pillY = 122;
 
       ctx.save();
       ctx.globalAlpha = fadeIn;
 
-      ctx.fillStyle = "rgba(15, 20, 32, 0.86)";
+      ctx.fillStyle = "rgba(15, 20, 32, 0.88)";
       roundedRect(pillX, pillY, pillW, pillH, 12);
       ctx.fill();
 
-      ctx.strokeStyle = info.color;
+      ctx.strokeStyle = bonusFreezeTimer > 0 ? "#7dd3fc" : info.color;
       ctx.lineWidth = 2;
       roundedRect(pillX, pillY, pillW, pillH, 12);
       ctx.stroke();
 
+      // Row 1: Title | Timer (with freeze badge) | Earned coins
       ctx.textBaseline = "middle";
       ctx.textAlign = "left";
       ctx.fillStyle = info.color;
-      ctx.font = "bold 12px Arial";
-      ctx.fillText(info.title, pillX + 12, pillY + 17);
+      ctx.font = pillW < 270 ? "bold 11px Arial" : "bold 12px Arial";
+      ctx.fillText(info.title, pillX + 10, pillY + 15);
 
       const seconds = Math.ceil(Math.max(0, bonusTimer) / 60);
       ctx.textAlign = "center";
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "bold 14px Arial";
-      ctx.fillText(seconds + "s", pillX + pillW - 56, pillY + 17);
+      ctx.fillStyle = bonusFreezeTimer > 0 ? "#7dd3fc" : "#ffffff";
+      ctx.font = "bold 13px Arial";
+      ctx.fillText((bonusFreezeTimer > 0 ? "❄ " : "") + seconds + "s", pillX + pillW - 68, pillY + 15);
 
       ctx.textAlign = "right";
       ctx.fillStyle = "#fde047";
       ctx.font = "bold 12.5px Arial";
-      ctx.fillText("+" + bonusCoinsEarned + "★", pillX + pillW - 10, pillY + 17);
+      ctx.fillText("+" + bonusCoinsEarned + "★", pillX + pillW - 10, pillY + 15);
 
+      // Row 2: Realm subtitle | Live Combo | S-Rank clear %
+      const clearRate = Math.min(1, (bonusCoinsCollected / Math.max(1, bonusCoinsSpawned)) + (bonusRankProgressBoost || 0));
+      const clearPct = Math.round(clearRate * 100);
+      ctx.textAlign = "left";
+      ctx.fillStyle = theme.accent;
+      ctx.font = "10.5px Arial";
+      ctx.fillText(theme.realmName, pillX + 10, pillY + 32);
+
+      const comboMult = getBonusComboMultiplier(bonusCombo);
+      if (bonusCombo >= 10) {
+        ctx.textAlign = "center";
+        ctx.fillStyle = comboMult >= 2.0 ? "#f43f5e" : (comboMult >= 1.5 ? "#fde047" : "#38bdf8");
+        ctx.font = "bold 10.5px Arial";
+        ctx.fillText("COMBO x" + comboMult, pillX + pillW - 76, pillY + 32);
+      }
+
+      ctx.textAlign = "right";
+      ctx.fillStyle = clearPct >= 85 ? "#fde047" : "#cbd5e1";
+      ctx.font = "bold 10.5px Arial";
+      ctx.fillText((clearPct >= 85 ? "S " : "") + clearPct + "%", pillX + pillW - 10, pillY + 32);
+
+      // Dual bottom bars: time bar + thin S-Rank progress bar with 85% tick
       const barW = pillW - 20;
-      const barH = 4;
       const barX = pillX + 10;
-      const barY = pillY + pillH - 10;
-      const progress = Math.max(0, bonusTimer / bonusMaxDuration);
-
+      const timeBarY = pillY + pillH - 15;
+      const timeProg = Math.max(0, Math.min(1, bonusTimer / Math.max(1, bonusMaxDuration)));
       ctx.fillStyle = "rgba(0, 0, 0, 0.5)";
-      roundedRect(barX, barY, barW, barH, 2);
+      roundedRect(barX, timeBarY, barW, 4, 2);
+      ctx.fill();
+      ctx.fillStyle = bonusFreezeTimer > 0 ? "#7dd3fc" : info.color;
+      roundedRect(barX, timeBarY, barW * timeProg, 4, 2);
       ctx.fill();
 
-      ctx.fillStyle = info.color;
-      roundedRect(barX, barY, barW * progress, barH, 2);
+      const rankBarY = pillY + pillH - 8;
+      ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
+      roundedRect(barX, rankBarY, barW, 3, 1.5);
       ctx.fill();
+      ctx.fillStyle = clearPct >= 85 ? "#fde047" : "#38bdf8";
+      roundedRect(barX, rankBarY, barW * clearRate, 3, 1.5);
+      ctx.fill();
+      const sTickX = barX + barW * 0.85;
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(sTickX, rankBarY - 1);
+      ctx.lineTo(sTickX, rankBarY + 4);
+      ctx.stroke();
+
+      // Active buff chips row below pill, clamped within [8, W - 8]
+      const chips = [];
+      if (bonusValueMultTimer > 0) chips.push({ text: "⚡ x2", color: "#22d3ee" });
+      if (bonusUpgradeTimer > 0) chips.push({ text: "★ NÂNG BẬC", color: "#f472b6" });
+      if (bonusPullBoostTimer > 0) chips.push({ text: "🧲 HÚT+", color: "#5eead4" });
+      if (bonusGravityBoostTimer > 0) chips.push({ text: "🌬 LƯỚT ÊM", color: "#fef3c7" });
+      if (bonusFunnelTimer > 0) chips.push({ text: "🍁 GOM XU", color: "#4ade80" });
+      if (chips.length > 0) {
+        const chipY = pillY + pillH + 6;
+        const chipH = 18;
+        const gap = 4;
+        const availW = W - 16;
+        const chipWidths = chips.map(ch => Math.max(46, Math.min(78, ch.text.length * 6.2 + 12)));
+        let totalW = chipWidths.reduce((s, cw) => s + cw, 0) + gap * (chips.length - 1);
+        const scaleFit = totalW > availW ? availW / totalW : 1;
+        totalW = Math.round(totalW * scaleFit);
+        let cx = Math.max(8, Math.round(W / 2 - totalW / 2));
+        ctx.font = scaleFit < 0.9 ? "bold 9px Arial" : "bold 10px Arial";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        for (let i = 0; i < chips.length; i++) {
+          const cw = Math.round(chipWidths[i] * scaleFit);
+          if (cx + cw > W - 8) break;
+          ctx.fillStyle = "rgba(15, 23, 42, 0.86)";
+          roundedRect(cx, chipY, cw, chipH, 6);
+          ctx.fill();
+          ctx.strokeStyle = chips[i].color;
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+          ctx.fillStyle = chips[i].color;
+          ctx.fillText(chips[i].text, cx + cw / 2, chipY + chipH / 2 + 0.5);
+          cx += cw + Math.round(gap * scaleFit);
+        }
+      }
+
+      ctx.restore();
+    }
+
+    function drawBonusSummaryBanner() {
+      const b = bonusSummaryBanner;
+      if (!b || b.timer <= 0) return;
+      const alpha = b.timer < 30 ? Math.max(0, b.timer / 30) : 1;
+      const bw = Math.min(286, W - 36);
+      const bh = 52;
+      const bx = Math.round(W / 2 - bw / 2);
+      const by = 124;
+      const rankCol = b.rank === "S" ? "#fde047" : (b.rank === "A" ? "#38bdf8" : "#cbd5e1");
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+
+      ctx.fillStyle = "rgba(15, 23, 42, 0.90)";
+      roundedRect(bx, by, bw, bh, 12);
+      ctx.fill();
+      ctx.strokeStyle = rankCol;
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+
+      // Left rank badge
+      const badgeSize = 36;
+      const badgeX = bx + 8;
+      const badgeY = by + 8;
+      ctx.fillStyle = rankCol;
+      roundedRect(badgeX, badgeY, badgeSize, badgeSize, 8);
+      ctx.fill();
+      ctx.fillStyle = "#0f172a";
+      ctx.font = "bold 20px Arial";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(b.rank, badgeX + badgeSize / 2, badgeY + badgeSize / 2 + 1);
+
+      // Center summary text
+      const tx = badgeX + badgeSize + 10;
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#fde047";
+      ctx.font = "bold 13px Arial";
+      ctx.fillText("BONUS +" + b.totalCoins + " XU", tx, by + 18);
+
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "10.5px Arial";
+      ctx.fillText("MAX COMBO " + (b.maxCombo || 0) + " • " + (b.clearPct || 0) + "%", tx, by + 36);
+
+      // Right shield tag for S-Rank
+      if (b.grantedShield) {
+        ctx.textAlign = "right";
+        ctx.fillStyle = "#67e8f9";
+        ctx.font = "bold 11px Arial";
+        ctx.fillText("🛡 +1 KHIÊN", bx + bw - 10, by + 26);
+      }
 
       ctx.restore();
     }
@@ -31143,6 +31275,8 @@
         }
         if (bonusPhase === "active") {
           drawBonusUI();
+        } else if (bonusSummaryBanner) {
+          drawBonusSummaryBanner();
         }
       } else if (state === "over") {
         drawHUD();
